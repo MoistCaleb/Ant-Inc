@@ -199,8 +199,10 @@ export class Country extends City {
   private answer(): void {
     const w = this.world;
     if (!this.alarm || !w.bugs || w.time < this.next) return;
-    this.next = w.time + (this.next ? 30 + this.approval * 75 : 8) + w.random() * 25;
-    if (!this.taken || w.bugs.evicted || w.bugs.list.filter((b) => b.type.city === 'team').length >= 4) return;
+    // With the House itself on the road, there is hardly anybody left to send.
+    const busy = w.bugs.list.some((b) => b.type.boss);
+    this.next = w.time + ((this.next ? 30 + this.approval * 75 : 8) + w.random() * 25) * (busy ? 2 : 1);
+    if (!this.taken || w.bugs.evicted || w.bugs.list.filter((b) => b.type.city === 'team').length >= (busy ? 1 : 4)) return;
     const able = TEAMS.filter(([, trade]) => !trade || !this.owns(trade));
     const [kind, trade] = able[Math.floor(w.random() * able.length)];
     w.bugs.dispatch(kind, 0, 0, trade ? this.list.findIndex((a) => a.trade === trade) : CAPITAL);
