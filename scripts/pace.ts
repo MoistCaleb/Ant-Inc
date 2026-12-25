@@ -10,7 +10,12 @@ const minutes = Number(process.argv[3] ?? 40);
 /** Optionally start from the end of act three, as the automatic player leaves it. */
 const KITCHEN = ['tandem', 'sun', 'crop', 'trunk', 'bivouac', 'team', 'counting', 'mob', 'acid', 'medics', 'snap', 'bomb', 'super', 'depot', 'marks', 'alarm', 'grip'];
 const ALL = [...KITCHEN, 'farm', 'sting', 'swarm', 'raft', 'propaganda'];
-const c = process.argv[4] === 'country'
+const c = process.argv[4] === 'earth'
+  ? Colony.load({
+      v: 3, seed, region: 'country', dividend: 300000, before: 4e9, ants: 4950, food: 8.1e9, soil: 5e6, earned: 4e10, housing: 13, diggers: 0.1, soldiers: 0.2, foodRate: 25000000, chapter: beatIndex('worldwide'), offered: true, biscuit: 0, bugs: { kills: 230, eaten: 0, evicted: true, depot: 0, surveys: 9 },
+      ranks: { queen: 10, jaws: 10, dig: 10, stride: 10, antennae: 10, soldier: 10, size: 5, neck: 8, scaffold: 6, honeydew: 6 }, traits: [...ALL, 'budding', 'bridges', 'shorts', 'quorum', 'candidates', 'stitched', 'larder'], city: Array(25).fill(4),
+    })!
+  : process.argv[4] === 'country'
   ? Colony.load({
       v: 3, seed, region: 'city', dividend: 30000, before: 4e8, ants: 4950, food: 1.01e9, soil: 5e6, earned: 4e9, housing: 13, diggers: 0.1, soldiers: 0.2, foodRate: 900000, chapter: beatIndex('nationwide'), offered: true, biscuit: 0, bugs: { kills: 230, eaten: 0, evicted: true, depot: 0, surveys: 9 },
       ranks: { queen: 10, jaws: 10, dig: 10, stride: 10, antennae: 10, soldier: 10, size: 5, neck: 8, scaffold: 6 }, traits: [...ALL, 'budding', 'bridges', 'shorts'], city: Array(26).fill(3),
@@ -59,7 +64,7 @@ let last = 0;
 let gap = 0;
 let gapAt = 0;
 let at = '';
-const now = () => `${(c.played / 60).toFixed(1).padStart(5)}  ${c.world.count}/${c.capacity}  ${c.foodRate.toFixed(1)}  ${c.soilRate.toFixed(1)}${c.ranks.size ? `  size ${c.ranks.size}${c.world.traffic ? ` cars ${c.world.traffic.stopped} flat ${c.world.traffic.flattened} escaped ${c.world.bugs?.escaped}` : ''}` : ''}${c.world.city ? `  held ${c.world.city.taken} rent ${c.world.city.rent} lost ${c.world.city.lost} repelled ${c.world.city.repelled} boss ${c.world.bugs?.bossDown}` : ''}${c.world.country ? ` votes ${c.world.country.votes} liked ${c.world.country.approval.toFixed(2)} cut ${c.world.country.list.filter((a) => a.cut).length}` : ''}${c.world.bugs ? `  map ${Math.round(c.world.explored * 100)}% bugs ${c.world.bugs.kills} eaten ${c.world.bugs.eaten} lost ${c.world.lost}${c.world.human ? ` walks ${c.world.human.walks} crushed ${c.world.human.crushed}` : ''}` : ''}${c.war ? `  raids ${c.war.raids} kills ${c.war.kills} rival ${Math.round((c.war.health / WAR.nestHealth) * 100)}%` : ''}`;
+const now = () => `${(c.played / 60).toFixed(1).padStart(5)}  ${c.world.count}/${c.capacity}  ${c.foodRate.toFixed(1)}  ${c.soilRate.toFixed(1)}${c.ranks.size ? `  size ${c.ranks.size}${c.world.traffic ? ` cars ${c.world.traffic.stopped} flat ${c.world.traffic.flattened} escaped ${c.world.bugs?.escaped}` : ''}` : ''}${c.world.city ? `  held ${c.world.city.taken} rent ${c.world.city.rent} lost ${c.world.city.lost} repelled ${c.world.city.repelled} boss ${c.world.bugs?.bossDown}` : ''}${c.world.earth ? ` signed ${c.world.earth.signed} people ${c.world.earth.people}` : ''}${c.world.country ? ` votes ${c.world.country.votes} liked ${c.world.country.approval.toFixed(2)} cut ${c.world.country.list.filter((a) => a.cut).length}` : ''}${c.world.bugs ? `  map ${Math.round(c.world.explored * 100)}% bugs ${c.world.bugs.kills} eaten ${c.world.bugs.eaten} lost ${c.world.lost}${c.world.human ? ` walks ${c.world.human.walks} crushed ${c.world.human.crushed}` : ''}` : ''}${c.war ? `  raids ${c.war.raids} kills ${c.war.kills} rival ${Math.round((c.war.health / WAR.nestHealth) * 100)}%` : ''}`;
 for (let s = 1; s <= minutes * 60 && c.beat; s++) {
   for (let i = 0; i < 1 / CFG.dt; i++) c.step();
   if (autoplay(c)) {

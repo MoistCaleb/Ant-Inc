@@ -1,6 +1,6 @@
 import { packBits, unpackBits } from './pack';
 import {
-  HONEY, NECK, SCAFFOLD, SIZE, CARRY, DIG, LAY, POWER, RANKS, SMELL, SPEED, TRAITS, VALUE, type RankId, type TraitId,
+  FREIGHT, HONEY, NECK, SCAFFOLD, SIZE, CARRY, DIG, LAY, POWER, RANKS, SMELL, SPEED, TRAITS, VALUE, type RankId, type TraitId,
 } from './abilities';
 import type { Bugs } from './bugs';
 import { CFG, type RegionId, REGIONS } from './config';
@@ -10,13 +10,13 @@ import { World, type Source, type Crew } from './world';
 
 export const EGG_COST = 3;
 /** What a squad brings home, in single ants' loads. */
-const HAUL = { city: 60, country: 400 };
+const HAUL = { city: 60, country: 400, earth: 4000 };
 /** What it costs to move head office into each place. */
-export const MOVE_COST = { kitchen: 300000, pantry: 1500000, street: 12000000, city: 120000000, country: 1000000000 };
-const DOORS = { move: 'kitchen', enter: 'pantry', outside: 'street', commute: 'city', nationwide: 'country' } as const satisfies Record<Door, RegionId>;
+export const MOVE_COST = { kitchen: 300000, pantry: 1500000, street: 12000000, city: 120000000, country: 1000000000, earth: 8000000000 };
+const DOORS = { move: 'kitchen', enter: 'pantry', outside: 'street', commute: 'city', nationwide: 'country', worldwide: 'earth' } as const satisfies Record<Door, RegionId>;
 export const isDoor = (offer: Beat['offer']): offer is Door => typeof offer === 'string' && offer !== 'digging';
 /** Who runs each place, and when they turn up. */
-const BOSS: Record<RegionId, string> = { yard: 'landlord', kitchen: 'automation', pantry: 'chairman', street: 'agency', city: 'mayor', country: 'president' };
+const BOSS: Record<RegionId, string> = { yard: 'landlord', kitchen: 'automation', pantry: 'chairman', street: 'agency', city: 'mayor', country: 'president', earth: 'summit' };
 /** Share of the old income that a place still sends after head office has left it. */
 const DIVIDEND = 0.3;
 export const HATCH_SECONDS = 14;
@@ -92,7 +92,7 @@ export class Colony {
   laying = true;
   /** Seconds until each egg hatches, oldest first. */
   eggs: number[] = [];
-  readonly ranks: Record<RankId, number> = { jaws: 0, stride: 0, queen: 0, dig: 0, antennae: 0, soldier: 0, size: 0, neck: 0, scaffold: 0, honeydew: 0 };
+  readonly ranks: Record<RankId, number> = { jaws: 0, stride: 0, queen: 0, dig: 0, antennae: 0, soldier: 0, size: 0, neck: 0, scaffold: 0, honeydew: 0, freight: 0 };
   readonly traits = new Set<TraitId>();
   crumbs = CRUMB_CHARGES;
   private crumbClock = 0;
@@ -220,7 +220,7 @@ export class Colony {
     if (b.id === 'rivals') this.openWar();
     if (b.id === 'headhunters') this.openYard();
     if (b.id === BOSS[this.world.region]) this.openYard().openBoss();
-    if ((b.id === 'notice' || b.id === 'address') && this.world.city) this.world.city.alarm = true;
+    if ((b.id === 'notice' || b.id === 'address' || b.id === 'letter') && this.world.city) this.world.city.alarm = true;
     if (b.id === 'human' || b.id === 'paw') this.world.startHuman();
     // The arm is attached to somebody, and now all of it is here.
     if (b.id === 'chairman') this.world.human = undefined;
@@ -351,18 +351,24 @@ export class Colony {
     t.propaganda = this.traits.has('propaganda');
     t.size = SIZE(this.ranks.size);
     t.neck = NECK(this.ranks.neck);
-    t.squad = this.world.country ? HAUL.country : this.world.city ? HAUL.city : 1;
+    t.squad = this.world.earth ? HAUL.earth : this.world.country ? HAUL.country : this.world.city ? HAUL.city : 1;
     t.scaffold = SCAFFOLD(this.ranks.scaffold);
     t.shorts = this.traits.has('shorts');
     t.honey = HONEY(this.ranks.honeydew);
     t.quorum = this.traits.has('quorum');
     t.candidates = this.traits.has('candidates');
     t.stitched = this.traits.has('stitched');
+    t.freight = FREIGHT(this.ranks.freight);
+    t.union = this.traits.has('union');
+    t.gardens = this.traits.has('gardens');
+    t.drivers = this.traits.has('drivers');
+    t.antifreeze = this.traits.has('antifreeze');
+    const whole = this.world.earth?.whole ?? [];
     t.budding = this.traits.has('budding');
     if (t.budding) this.world.city?.branchOut();
-    t.sting = this.traits.has('sting') ? 2 : 1;
-    t.carry = CARRY(this.ranks.jaws) * t.size * (this.traits.has('crop') ? 1.5 : 1);
-    t.speed = SPEED(this.ranks.stride) * (this.traits.has('bridges') ? 1.4 : 1) * (this.weather === 'heat' ? 0.8 : 1);
+    t.sting = (this.traits.has('sting') ? 2 : 1) * (this.traits.has('bulldog') ? 2 : 1) * (whole[5] ? 1.5 : 1);
+    t.carry = CARRY(this.ranks.jaws) * t.size * (this.traits.has('crop') ? 1.5 : 1) * (whole[1] ? 1.5 : 1);
+    t.speed = SPEED(this.ranks.stride) * (this.traits.has('bridges') ? 1.4 : 1) * (whole[0] ? 1.15 : 1) * (this.weather === 'heat' ? 0.8 : 1);
     t.marks = this.traits.has('marks');
     t.alarm = this.traits.has('alarm');
     t.grip = this.traits.has('grip') ? 2.5 : 1;
@@ -399,6 +405,10 @@ export class Colony {
     this.food += f;
     this.earned += f;
     this.soil += s;
+    if (w.earth?.changed) {
+      w.earth.changed = false;
+      this.applyTraits();
+    }
     if (w.country) {
       this.food = Math.max(0, this.food - w.country.bill);
       w.country.bill = 0;
@@ -508,7 +518,7 @@ export class Colony {
       c.world.startTraffic(Math.floor(num(d.walks, 0, 1e9, 0)));
     }
     if (c.world.city) {
-      c.chapter = Math.max(c.chapter, beatIndex(c.world.country ? 'nationwide' : 'commute'));
+      c.chapter = Math.max(c.chapter, beatIndex(c.world.earth ? 'worldwide' : c.world.country ? 'nationwide' : 'commute'));
       c.world.city.unpack(d.city);
       c.world.city.repelled = Math.floor(num(d.repelled, 0, 1e9, 0));
       if (c.world.country) {
@@ -534,7 +544,7 @@ export class Colony {
     c.world.surveys = Math.floor(num(d.bugs?.surveys, 0, 1e9, 0));
     c.world.lost = Math.floor(num(d.war?.lost, 0, 1e9, 0));
     const past = (id: string) => c.chapter > beatIndex(id) || (c.chapter === beatIndex(id) && c.offered);
-    if (c.world.city) c.world.city.alarm = past(c.world.country ? 'address' : 'notice');
+    if (c.world.city) c.world.city.alarm = past(c.world.earth ? 'letter' : c.world.country ? 'address' : 'notice');
     if (past('headhunters')) {
       const bugs = c.openYard();
       bugs.kills = Math.floor(num(d.bugs?.kills, 0, 1e9, 0));

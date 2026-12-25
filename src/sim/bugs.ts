@@ -1,9 +1,10 @@
 import type { World } from './world';
 import { CITY, COUNTRY, STREET } from './config';
+import { BERTHS, BUOYS, LANES } from './atlas';
 import { CAPITAL } from './country';
 import { WAR } from './war';
 
-export type BugKind = 'headhunter' | 'hiddenfee' | 'auditor' | 'fasttrack' | 'identity' | 'consultant' | 'spy' | 'downsizer' | 'redtape' | 'landlord' | 'roach' | 'corner' | 'upward' | 'freelunch' | 'multitasker' | 'automation' | 'papertrail' | 'moonlighter' | 'vested' | 'handcuffs' | 'ratrace' | 'chairman' | 'commuter' | 'jogger' | 'courier' | 'neighbour' | 'gardener' | 'inspector' | 'agency' | 'rush' | 'bus' | 'riot' | 'engine' | 'copter' | 'security' | 'mayor' | 'holiday' | 'rig' | 'convoy' | 'tanks' | 'duster' | 'president';
+export type BugKind = 'headhunter' | 'hiddenfee' | 'auditor' | 'fasttrack' | 'identity' | 'consultant' | 'spy' | 'downsizer' | 'redtape' | 'landlord' | 'roach' | 'corner' | 'upward' | 'freelunch' | 'multitasker' | 'automation' | 'papertrail' | 'moonlighter' | 'vested' | 'handcuffs' | 'ratrace' | 'chairman' | 'commuter' | 'jogger' | 'courier' | 'neighbour' | 'gardener' | 'inspector' | 'agency' | 'rush' | 'bus' | 'riot' | 'engine' | 'copter' | 'security' | 'mayor' | 'holiday' | 'rig' | 'convoy' | 'tanks' | 'duster' | 'president' | 'cruise' | 'freighter' | 'hovercraft' | 'jets' | 'blimp' | 'summit';
 
 export interface BugType {
   id: BugKind;
@@ -26,7 +27,7 @@ export interface BugType {
   /** Closest it lives to the nest. */
   from: number;
   /** Lives here instead of the yard. */
-  region?: 'kitchen' | 'pantry' | 'street' | 'city' | 'country';
+  region?: 'kitchen' | 'pantry' | 'street' | 'city' | 'country' | 'earth';
   /** In the City: people going about their day, or a team sent to take an address back. */
   city?: 'prey' | 'team' | 'boss';
   /** A human. Runs, tires, hides indoors, and is carried home whole. Brave ones come at you instead. */
@@ -293,6 +294,42 @@ const list: BugType[] = [
     fact: 'An ant colony has no president. When rock ants choose a new home, scouts vote with their feet, and the place with enough feet in it wins.',
     hp: 10000000, bite: 16, every: 1.7, speed: 7, radius: 12, sight: 40, range: 999, food: 6000, from: 0, after: Infinity, many: 0, splash: 12, boss: { x: COUNTRY.capital.x, y: COUNTRY.capital.y + COUNTRY.ring },
   },
+  {
+    id: 'cruise', region: 'earth', city: 'prey', name: 'The Cruise', species: 'Humans, four thousand, all inclusive',
+    how: 'Nineteen decks and one buffet. It goes round in circles until somebody boards it.',
+    fact: 'Some ants can swim. One that lives in the mangroves of Australia nests in mud that the tide covers, and paddles across the pools.',
+    hp: 200000, bite: 0, every: 9, speed: 8, radius: 5, sight: 14, range: 999, food: 90, from: 0, after: 0, many: 5,
+  },
+  {
+    id: 'freighter', region: 'earth', city: 'prey', name: 'Container Ship', species: 'Ship, four hundred metres',
+    how: 'Everything anybody ever ordered is on it. Slow, and it cannot turn round.',
+    fact: 'Ants travel the world as cargo. Fire ants and Argentine ants both reached new continents hidden in freight.',
+    hp: 500000, bite: 0, every: 9, speed: 7, radius: 6, sight: 14, range: 999, food: 260, from: 0, after: 3, many: 4,
+  },
+  {
+    id: 'hovercraft', region: 'earth', city: 'team', name: 'Peacekeepers', species: 'Humans, blue hats, hovercraft',
+    how: 'They go over land and sea alike, and keep the peace at you until you leave.',
+    fact: 'Neighbouring colonies of Australian meat ants settle their borders by standing tall at each other. Hardly anybody gets hurt.',
+    hp: 900000, bite: 8, every: 0.7, speed: 17, radius: 5, sight: 22, range: 999, food: 200, from: 0, after: Infinity, many: 0, splash: 6,
+  },
+  {
+    id: 'jets', region: 'earth', city: 'team', name: 'Fighter Jets', species: 'Humans, very fast, not sure why',
+    how: 'Loud, quick, and always low on fuel. Get them when they come down. Own all of Europe and they are grounded.',
+    fact: 'In most ants only young queens and males have wings. After her one flight the queen breaks hers off for good.',
+    hp: 700000, bite: 9, every: 1, speed: 42, radius: 5, sight: 24, range: 999, food: 160, from: 0, after: Infinity, many: 0, splash: 6,
+  },
+  {
+    id: 'blimp', region: 'earth', city: 'team', name: 'The Big Can', species: 'Blimp, full of ant spray',
+    how: 'Slow as a cloud, and it leaks on everybody. Jump when it sinks. Own all of Asia and nobody is left to blow it up.',
+    fact: 'Ants have no lungs. Air comes in through a row of small holes along the sides of the body.',
+    hp: 1200000, bite: 9, every: 0.8, speed: 11, radius: 6, sight: 26, range: 999, food: 240, from: 0, after: Infinity, many: 0, splash: 9,
+  },
+  {
+    id: 'summit', region: 'earth', city: 'boss', name: 'The Emergency Summit', species: 'Every leader left, one icebreaker',
+    how: 'It goes up and down the coast of Ant-arctica, still in session, and brings the gavel down on anything with six legs.',
+    fact: 'Antarctica is the only continent with no native ants.',
+    hp: 26000000, bite: 17, every: 1.7, speed: 7, radius: 12, sight: 40, range: 999, food: 8000, from: 0, after: Infinity, many: 0, splash: 12, boss: { x: BERTHS[3][0], y: BERTHS[3][1] },
+  },
 ];
 export const BUGS = Object.fromEntries(list.map((t) => [t.id, t])) as Record<BugKind, BugType>;
 
@@ -365,6 +402,12 @@ export class Bugs {
     const t = BUGS[kind];
     if (w.country) {
       this.dispatch(kind, 0, 0, Math.floor(w.random() * CAPITAL));
+      return;
+    }
+    if (w.earth) {
+      const k = Math.floor(w.random() * BUOYS.length);
+      const b = this.add(t, BUOYS[k][0], BUOYS[k][1], 1);
+      b.node = b.next = k;
       return;
     }
     if (t.city) {
@@ -484,6 +527,17 @@ export class Bugs {
     }
     return false;
   }
+  /** Straight there, turning as it goes. True on arrival. */
+  private sail(b: Bug, x: number, y: number, pace: number): boolean {
+    const d = Math.hypot(x - b.x, y - b.y);
+    if (d > 0.01) {
+      const want = Math.atan2(y - b.y, x - b.x);
+      b.h += Math.max(-0.07, Math.min(0.07, Math.atan2(Math.sin(want - b.h), Math.cos(want - b.h))));
+      b.x += ((x - b.x) / d) * Math.min(d, pace);
+      b.y += ((y - b.y) / d) * Math.min(d, pace);
+    }
+    return d < 1;
+  }
   /** Soaks or stamps on whoever is closest, and everybody round them. */
   private strikeOut(b: Bug): void {
     const w = this.world;
@@ -507,7 +561,21 @@ export class Bugs {
     const city = w.city!;
     const pace = t.speed * dt * (b.calm < 0.5 ? 0.3 : 1);
     if (t.city !== 'team') {
-      if (w.country) {
+      if (w.earth) {
+        if (t.city === 'boss') {
+          // Up the coast and down again, one berth at a time.
+          if (b.next < 0 || this.sail(b, BERTHS[b.next][0], BERTHS[b.next][1], pace)) {
+            const at = b.next < 0 ? 3 : b.next;
+            b.next = Math.max(0, Math.min(BERTHS.length - 1, at + (w.random() < 0.5 ? -1 : 1)));
+          }
+        } else if (this.sail(b, BUOYS[b.next][0], BUOYS[b.next][1], pace)) {
+          const on = LANES.filter((l) => l.includes(b.next)).map(([p, q]) => (p === b.next ? q : p));
+          const fresh = on.filter((k) => k !== b.node);
+          const go = fresh.length ? fresh : on;
+          b.node = b.next;
+          b.next = go[Math.floor(w.random() * go.length)];
+        }
+      } else if (w.country) {
         // The Big White House never goes far. Everybody else is on their way across the country.
         if (b.goal < 0 || this.follow(b, b.goal, pace)) {
           const around = t.city !== 'boss' ? [...w.country.nodes.keys()] : b.node === CAPITAL ? w.country.neighbours(CAPITAL) : [CAPITAL];
@@ -523,7 +591,7 @@ export class Bugs {
       return;
     }
     let a = city.list[b.goal];
-    if (!a || a.state !== 'ours') {
+    if (!a || a.state !== 'ours' || (w.earth && !a.threat && w.earth.cold(a.y))) {
       a = city.prize(b.x, b.y)!;
       b.goal = a ? a.id : -1;
     }
@@ -531,8 +599,8 @@ export class Bugs {
     if (!a) return;
     // Helicopters take the short way, and come down low now and then.
     let there: boolean;
-    if (t.id === 'copter' || t.id === 'duster') {
-      const [dx, dy] = [a.dx - b.x, a.dy + (w.country ? 4 : 12) - b.y];
+    if (t.id === 'copter' || t.id === 'duster' || t.id === 'jets' || t.id === 'blimp') {
+      const [dx, dy] = [a.dx - b.x, a.dy + (w.country || w.earth ? 4 : 12) - b.y];
       const d = Math.hypot(dx, dy);
       there = d < 3;
       if (!there) {
@@ -543,7 +611,8 @@ export class Bugs {
       }
       const high = there ? ((w.time + b.id * 3) % 12 < 5 ? 11 : 0.4) : a.tall + 14;
       b.lift += (Math.max(high, there ? 0 : 24) - b.lift) * Math.min(1, dt * 1.6);
-    } else if (w.country) there = this.follow(b, a.id, pace);
+    } else if (w.earth) there = this.sail(b, a.dx, a.dy + 4, pace);
+    else if (w.country) there = this.follow(b, a.id, pace);
     else there = this.drive(b, a.x + (b.id % 3) * 7 - 7, a.y + 40, pace);
     if (there) city.press(a, dt);
   }

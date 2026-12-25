@@ -65,7 +65,7 @@ export const CFG = {
   farRocks: 55,
 } as const;
 
-export type RegionId = 'yard' | 'kitchen' | 'pantry' | 'street' | 'city' | 'country';
+export type RegionId = 'yard' | 'kitchen' | 'pantry' | 'street' | 'city' | 'country' | 'earth';
 interface Ring {
   piles: number;
   from: number;
@@ -122,6 +122,8 @@ export const REGIONS: Record<RegionId, Region> = {
   city: { name: 'city', north: -292, south: 60, west: -296, east: 296, larder: [] },
   // Head office is in the exact middle, where nobody looks. Everybody on screen is now a whole colony.
   country: { name: 'country', north: -200, south: 200, west: -304, east: 304, larder: [] },
+  // The whole thing. Head office stays where it was, and the map moves.
+  earth: { name: 'Earth', north: -134, south: 286, west: -308, east: 308, larder: [] },
 };
 /** Blocks 80 apart, with a park in the middle for head office. */
 export const CITY = {
@@ -161,6 +163,20 @@ export const COUNTRY = {
   sulk: 420,
   /** Votes needed to win. */
   win: 270,
+};
+/** The world, from far enough up that a country is a dot. */
+export const EARTH = {
+  radius: 10,
+  /** How many staff one ant on screen stands for, by whole continents. Full house, that is every ant alive: 20 quadrillion. */
+  squads: [1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 4e12, 4e12] as const,
+  /** Food a second for every twenty million people. */
+  tax: 75000,
+  /** Walking pace on water, how far a landing party will go, and how far with a ship to hide in. */
+  wade: 0.55,
+  range: 125,
+  farRange: 180,
+  /** Seconds from one summer to the next. */
+  year: 400,
 };
 /** Where things are on the Street. The road runs east to west, with a pavement on either side. */
 export const STREET = {

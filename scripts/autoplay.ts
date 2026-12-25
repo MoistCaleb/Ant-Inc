@@ -27,6 +27,12 @@ function explore(c: Colony): void {
       if (key) country.pick(key);
     }
   }
+  if (w.earth && !w.earth.picked) {
+    // Europe and Asia first once the planes start coming, but never into the snow.
+    const { earth } = w;
+    const go = earth.list.filter((a) => a.state === 'shut' && earth.reachable(a) && w.isKnown(a.dx, a.dy) && !earth.cold(a.y) && earth.members(earth.on[a.id]).filter((k) => k.state !== 'ours').length === 1)[0];
+    if (go) earth.pick(go);
+  }
   if (w.city) {
     // Quiet the phones first, then whatever is closest.
     const { city } = w;

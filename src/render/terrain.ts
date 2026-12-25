@@ -173,6 +173,21 @@ const MAP = `
           float rim = length(vPlace) - (13.5 + 1.2 * sin(turn * 5.0) + 0.9 * sin(turn * 11.0 + 1.0) + speck);
           diffuseColor.rgb = mix(diffuseColor.rgb, land, smoothstep(-0.6, 0.6, rim));`;
 
+/** The planet, off a printed map, with winter coming and going. */
+const GLOBE = `
+          float speck = fract(sin(dot(floor(vPlace * 1.4), vec2(12.99, 78.23))) * 43758.5);
+          vec3 paper = texture2D(uPaper, vGround).rgb;
+          float wet = smoothstep(0.0, 0.08, paper.b - paper.r);
+          float waves = step(0.93, sin(vPlace.x * 0.5 + sin(vPlace.y * 0.21) * 3.0) * sin(vPlace.y * 0.9 + vPlace.x * 0.06));
+          paper += vec3(0.05) * waves * wet;
+          paper *= 1.0 - (1.0 - wet) * speck * 0.05;
+          float blur = sin(vPlace.x * 0.06 + sin(vPlace.y * 0.09)) * 5.0 + sin(vPlace.x * 0.17) * 2.5;
+          float snow = max(1.0 - smoothstep(-4.0, 4.0, vPlace.y + blur - uSnow.x), smoothstep(-4.0, 4.0, vPlace.y + blur - uSnow.y));
+          paper = mix(paper, mix(vec3(0.90, 0.94, 0.98), vec3(0.30, 0.55, 0.70), wet), snow * 0.86);
+          float turn = atan(vPlace.y, vPlace.x);
+          float rim = length(vPlace) - (13.5 + 1.2 * sin(turn * 5.0) + 0.9 * sin(turn * 11.0 + 1.0) + speck);
+          diffuseColor.rgb = mix(diffuseColor.rgb, paper, smoothstep(-0.6, 0.6, rim));`;
+
 export class Terrain {
   readonly mesh: THREE.Mesh;
   private readonly data: Uint8Array;
@@ -182,10 +197,12 @@ export class Terrain {
   /** Weather on the ground: colour, and how much. */
   readonly tint = { value: new THREE.Color('#ffffff') };
   readonly tinted = { value: 0 };
+  /** How far winter has come down from the top of the map, and up from the bottom. */
+  private readonly snow = { value: new THREE.Vector2(-400, 400) };
   /** The rival entrance: x, z, and 1 if there is one. */
   private readonly den = { value: new THREE.Vector3() };
 
-  constructor(size: number, scentSize: number, region: RegionId = 'yard') {
+  constructor(size: number, scentSize: number, region: RegionId = 'yard', private readonly paper?: THREE.Texture) {
     indoors = region !== 'yard';
     const cells = scentSize * scentSize;
     this.data = new Uint8Array(cells * 2);
@@ -244,15 +261,17 @@ export class Terrain {
       s.uniforms.uTint = this.tint;
       s.uniforms.uTinted = this.tinted;
       s.uniforms.uDen = this.den;
+      s.uniforms.uPaper = { value: this.paper ?? null };
+      s.uniforms.uSnow = this.snow;
       s.vertexShader = s.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec2 vGround, vPlace;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGround = uv;\nvPlace = position.xz;');
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec2 vGround, vPlace;\nuniform sampler2D uTrail;\nuniform float uGlow, uTinted;\nuniform vec3 uTint, uDen;')
+        .replace('#include <common>', '#include <common>\nvarying vec2 vGround, vPlace;\nuniform sampler2D uTrail;\nuniform float uGlow, uTinted;\nuniform vec3 uTint, uDen;\nuniform sampler2D uPaper;\nuniform vec2 uSnow;')
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
-          ${region === 'country' ? MAP : region === 'city' ? GRID : region === 'street' ? TARMAC : region === 'pantry' ? BOARDS : indoors ? TILES : `// Paving, with gaps.
+          ${region === 'earth' ? GLOBE : region === 'country' ? MAP : region === 'city' ? GRID : region === 'street' ? TARMAC : region === 'pantry' ? BOARDS : indoors ? TILES : `// Paving, with gaps.
           vec2 edge = vec2(${CFG.patio.x.toFixed(1)} - abs(vPlace.x), min(vPlace.y - ${(CFG.patio.from - 40).toFixed(1)}, ${CFG.patio.to.toFixed(1)} - vPlace.y));
           if (min(edge.x, edge.y) > 0.0) {
             vec2 slab = vec2(vPlace.x + 14.0 * mod(floor((vPlace.y + 400.0) / 28.0), 2.0), vPlace.y + 400.0) / 28.0;
@@ -304,6 +323,7 @@ export class Terrain {
 
   /** Copies scent and worn paths to the graphics card. Only squares with something on them are looked at. */
   update(world: World): void {
+    if (world.earth) this.snow.value.set(...world.earth.snow);
     const { scent, wear, awake, scentSize: n } = world;
     const across = Math.ceil(n / 16);
     let any = false;

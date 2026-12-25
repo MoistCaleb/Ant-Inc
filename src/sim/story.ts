@@ -4,10 +4,10 @@ import { COUNTRY, TUB } from './config';
 import { WAR } from './war';
 
 export type Weather = 'clear' | 'cold' | 'heat' | 'rain' | 'flood';
-export type Hat = 'crown' | 'letter' | 'hardhat' | 'shades' | 'chef' | 'helmet' | 'cap' | 'bandana' | 'scarf' | 'tie' | 'medic' | 'fuse' | 'big' | 'visor' | 'top' | 'robot' | 'leaf' | 'sweatband' | 'cat' | 'straw' | 'beret' | 'raft' | 'megaphone' | 'gasmask' | 'crane' | 'goggles' | 'keys' | 'bolt' | 'sash' | 'stetson' | 'poll' | 'flagtie' | 'rosette' | 'thimble' | 'jar' | 'none';
+export type Hat = 'crown' | 'letter' | 'hardhat' | 'shades' | 'chef' | 'helmet' | 'cap' | 'bandana' | 'scarf' | 'tie' | 'medic' | 'fuse' | 'big' | 'visor' | 'top' | 'robot' | 'leaf' | 'sweatband' | 'cat' | 'straw' | 'beret' | 'raft' | 'megaphone' | 'gasmask' | 'crane' | 'goggles' | 'keys' | 'bolt' | 'sash' | 'stetson' | 'poll' | 'flagtie' | 'rosette' | 'thimble' | 'jar' | 'container' | 'lemon' | 'headlamp' | 'cork' | 'earmuffs' | 'laurel' | 'none';
 
 /** Offers that move head office somewhere else. */
-export type Door = 'move' | 'enter' | 'outside' | 'commute' | 'nationwide';
+export type Door = 'move' | 'enter' | 'outside' | 'commute' | 'nationwide' | 'worldwide';
 
 export interface Person {
   name: string;
@@ -45,6 +45,8 @@ const SEVEN = 'Act seven: The pantry';
 const EIGHT = 'Act eight: The Street';
 const NINE = 'Act nine: The City';
 const TEN = 'Act ten: Antmerica';
+const ELEVEN = 'Act eleven: The Earth';
+const lands = (c: Colony) => (c.world.earth ? c.world.earth.taken : 0);
 const votes = (c: Colony) => c.world.country?.votes ?? 0;
 const held = (c: Colony) => c.world.city?.taken ?? 0;
 const caught = (c: Colony) => (c.world.region === 'street' ? (c.world.bugs?.kills ?? 0) : 0);
@@ -385,6 +387,56 @@ export const BEATS: Beat[] = [
     id: 'inauguration', act: TEN, who: queen, title: 'I do solemnly swear',
     memo: 'I put four hands on the book, to be safe. So that is Antmerica. It has my face on the money, which was not hard, as there was already an eagle on it and eagles are easy to move. It is the second house we have taken, and I notice they were both full of people who said it was theirs. Then the telephones rang. All of them. France, then Japan, then one hundred and ninety others, all asking the same thing in different voices: "Are you coming here next?" I said I would have to look at a globe.',
     goal: 'Bring down the Big White House', progress: (c) => [c.world.country ? (c.world.bugs?.bossDown ?? 0) : 0, 100],
+  },
+  {
+    id: 'worldwide', act: ELEVEN, who: queen, title: 'I have looked at the globe',
+    memo: 'I sent for a globe. It is round, which I have asked them to fix. I had it flattened, and I had it redrawn with us in the middle, because every country I telephoned had a map with itself in the middle and I did not want to look foolish. It is mostly water. Somebody will have to look into the water. Now, I am told there are eight billion humans on it. I am also told there are twenty quadrillion ants. I would like both numbers on one payslip.',
+    goal: 'Hold 18 cities', progress: (c) => [c.world.country ? c.world.country.taken : 18, 18], offer: 'worldwide',
+  },
+  {
+    id: 'stowaway', act: ELEVEN, who: { name: 'Boxy', job: 'Crazy ant, freight', color: '#5a4636', hat: 'container' }, title: 'Declare nothing',
+    memo: 'You are ROWING? You have got everybody holding hands on the ocean, paddling, like it is a team day? Listen. There is a ship leaving in ten minutes. There is always a ship leaving in ten minutes. You get in the box with the bananas and you go to sleep. I have been to every port in the world and I have never once bought a ticket. Get in the box.',
+    goal: 'Bring in 1 country', progress: (c) => [lands(c), 1], offer: { rank: 'freight' }, walksIn: true,
+  },
+  {
+    id: 'union', act: ELEVEN, who: linda, title: 'About my cousins',
+    memo: 'Hello. It is Linda, from the yard division. I have not wanted to make a fuss, but you keep breaking into places where I have family. I have family in Spain. I have family in Italy, and California, and Japan. All one family. Nobody has met, and nobody has ever had an argument. I could just ring them. They could just open the door. I did put this in my quarterly report. Twice.',
+    goal: 'Hold 4 countries', progress: (c) => [lands(c), 4], offer: { trait: 'union' }, walksIn: true,
+  },
+  {
+    id: 'letter', act: ELEVEN, who: { name: 'The Secretary-General', job: 'Chair, of all the chairs', color: '#b8bec3', hat: 'laurel' }, title: 'A strongly worded letter',
+    memo: 'Dear Queen. The nations of the world have met, and I am pleased to say that all of them agreed, which has never happened before and has rather frightened us. We are concerned. We are gravely concerned. We are sending hovercraft, some jets, and a very large blimp full of ant spray. Nobody will be sent anywhere that it is snowing, as we have all read about how that goes. Yours, with concern.',
+    goal: 'Sign 1 whole continent', progress: (c) => [c.world.earth?.signed ?? 0, 1],
+  },
+  {
+    id: 'lemon', act: ELEVEN, who: { name: 'Citra', job: 'Lemon ant, groundskeeper', color: '#c9a227', hat: 'lemon' }, title: 'Weeds',
+    memo: 'You have half a continent there. Half. I can see somebody else\'s flag from here, and do you know what I call that? I call that a weed. At home we have a garden with one kind of tree in it. Our kind. Anything else comes up, we give it a little bite and a little squirt, and it is brown by teatime. Eight hundred years we have kept it nice. People say it is the Devil\'s garden. He wishes.',
+    goal: 'Hold 9 countries', progress: (c) => [lands(c), 9], offer: { trait: 'gardens' }, walksIn: true,
+  },
+  {
+    id: 'safari', act: ELEVEN, who: { name: 'Major Rush', job: 'Driver ant, crowds', color: '#3a1f18', hat: 'headlamp' }, title: 'Everybody means everybody',
+    memo: 'WHO IS THAT. Sorry. I cannot see. None of us can. We do not need to. You people send a team. You send a delegation. When my mother says we are going out, twenty million of us go out, and we are as wide as a motorway, and the elephants move. I have come to a border today and there were four of your staff there, waiting to be let in. Waiting! Turn round. Get your cousins. ALL of your cousins.',
+    goal: 'Hold 13 countries', progress: (c) => [lands(c), 13], offer: { trait: 'drivers' }, walksIn: true,
+  },
+  {
+    id: 'bull', act: ELEVEN, who: { name: 'Shaz', job: 'Bull ant, crowd control', color: '#a33b1c', hat: 'cork' }, title: 'I saw that',
+    memo: 'G\'day. I have been watching you. No, really, I have, I have been following you since the airport. You did not notice. That is your problem right there. Your lot find things by bumping into them. I pick a bloke, I look at him, and I walk at him until one of us is sorry. And you get ONE sting out of a bee. You know what you get out of me? How long have you got?',
+    goal: 'See off 5 coalitions', progress: (c) => [c.world.earth?.repelled ?? 0, 5], offer: { trait: 'bulldog' }, walksIn: true,
+  },
+  {
+    id: 'frost', act: ELEVEN, who: { name: 'Crisp', job: 'Slender ant, cold storage', color: '#8a5a3c', hat: 'earmuffs' }, title: 'It is not that cold',
+    memo: 'I see you stop when it snows. That is fine. Where I live the nest has ice in it, and we call that indoors. The trick is not to be warm. The trick is not to mind. There is one more continent, you know. At the bottom. It is the only one in the world that has never had any ants of its own. I think about that a lot. All that room, and nobody to queue.',
+    goal: 'Sign 4 whole continents', progress: (c) => [c.world.earth?.signed ?? 0, 4], offer: { trait: 'antifreeze' }, walksIn: true,
+  },
+  {
+    id: 'summit', act: ELEVEN, who: { name: 'The Secretary-General', job: 'Chair, of the last table', color: '#b8bec3', hat: 'laurel' }, title: 'The emergency summit',
+    memo: 'Dear Queen. This is the last headed paper. Every leader we have left is now on one ship, at one round table, off the coast of Ant-arctica, because it is the only place you had not been. We have voted to stay in session until you go away. We have an icebreaker. We have one hundred and ninety-three chairs. We also have the gavel, and since nobody would stop talking we have had it made much, much bigger. Order. ORDER.',
+    goal: 'Sign 6 whole continents', progress: (c) => [c.world.earth?.signed ?? 0, 6],
+  },
+  {
+    id: 'earthed', act: ELEVEN, who: queen, title: 'Planet, singular',
+    memo: 'So that is all of it. They have signed. I had them each sign six times, once for every leg. I went out this evening and stood on top of the mound, and for the first time there was nobody in any direction to be more important than. It was very quiet. Then Brenda from accounts stood up. I do not mean she spoke. I mean she stood up, on the back two, and she stayed there. She said the view was better. She asked if there was a jacket that went with it. By morning there was a queue. I have ordered twenty quadrillion suits.',
+    goal: 'Bring down the Emergency Summit', progress: (c) => [c.world.earth ? (c.world.bugs?.bossDown ?? 0) : 0, 100],
   },
 ];
 

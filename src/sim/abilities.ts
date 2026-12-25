@@ -1,7 +1,7 @@
 /** Everything the colony can evolve. Each one is a real ant trait. Data only: effects live in Colony.applyTraits. */
 
-export type RankId = 'jaws' | 'stride' | 'queen' | 'dig' | 'antennae' | 'soldier' | 'size' | 'neck' | 'scaffold' | 'honeydew';
-export type TraitId = 'tandem' | 'sun' | 'crop' | 'trunk' | 'bivouac' | 'team' | 'acid' | 'medics' | 'snap' | 'bomb' | 'super' | 'counting' | 'mob' | 'depot' | 'marks' | 'alarm' | 'grip' | 'farm' | 'sting' | 'swarm' | 'raft' | 'propaganda' | 'budding' | 'bridges' | 'shorts' | 'quorum' | 'candidates' | 'stitched' | 'larder';
+export type RankId = 'jaws' | 'stride' | 'queen' | 'dig' | 'antennae' | 'soldier' | 'size' | 'neck' | 'scaffold' | 'honeydew' | 'freight';
+export type TraitId = 'tandem' | 'sun' | 'crop' | 'trunk' | 'bivouac' | 'team' | 'acid' | 'medics' | 'snap' | 'bomb' | 'super' | 'counting' | 'mob' | 'depot' | 'marks' | 'alarm' | 'grip' | 'farm' | 'sting' | 'swarm' | 'raft' | 'propaganda' | 'budding' | 'bridges' | 'shorts' | 'quorum' | 'candidates' | 'stitched' | 'larder' | 'union' | 'gardens' | 'drivers' | 'bulldog' | 'antifreeze';
 
 export interface Rank {
   id: RankId;
@@ -36,6 +36,8 @@ export const SIZE = (r: number) => 1 + 0.3 * r;
 export const SCAFFOLD = (r: number) => 1 + 0.5 * r;
 /** What a city pays, once it is looked after. */
 export const HONEY = (r: number) => 1 + 0.25 * r;
+/** Pace at sea, and what overseas pays, with everybody hidden in the cargo. */
+export const FREIGHT = (r: number) => 1 + 0.25 * r;
 /** What a human is worth once we can carry all of it. */
 export const NECK = (r: number) => 1 + 0.25 * r;
 export const SMELL = (r: number) => 1 + 0.35 * r;
@@ -92,6 +94,11 @@ export const RANKS: Rank[] = [
     id: 'honeydew', name: 'Honeydew ranching', species: 'Cornfield ant, Lasius neoniger',
     fact: 'Cornfield ants got their name from a tiny louse on the roots of corn. They look after it like cattle, and drink the sugar that comes out.',
     cost: 400000000, growth: 1.8, max: 6, effect: (r) => `Every city is kept fed and calm, and pays ${times(HONEY(r))} the tax`,
+  },
+  {
+    id: 'freight', name: 'Stowaways', species: 'Longhorn crazy ant, Paratrechina longicornis',
+    fact: 'Longhorn crazy ants are among the most widespread ants on Earth. They got there by hiding in our ships.',
+    cost: 3000000000, growth: 1.8, max: 6, effect: (r) => `${times(FREIGHT(r))} the pace at sea and ${times(FREIGHT(r))} the pay from every country overseas. The first helping also lands you half as far away again`,
   },
 ];
 
@@ -240,5 +247,30 @@ export const TRAITS: Trait[] = [
     id: 'larder', name: 'Living larder', species: 'Honeypot ant, Myrmecocystus',
     fact: 'Some honeypot ants are the pantry. They hang from the ceiling, filled until they are round as grapes, and feed the others when there is nothing else.',
     cost: 9000000000, effect: 'Somebody has always put some by. Time away pays in full instead of half.',
+  },
+  {
+    id: 'union', name: 'The merger', species: 'Argentine ant, Linepithema humile',
+    fact: 'Argentine ants from the biggest colonies in Europe, California and Japan do not fight when they meet. They treat each other as family.',
+    cost: 4000000000, effect: 'We already have people inside. Half as much pressure again on every border in the world.',
+  },
+  {
+    id: 'gardens', name: "Devil's gardens", species: 'Lemon ant, Myrmelachista schumanni',
+    fact: 'Lemon ants poison every plant except the trees they live in. The biggest of these gardens is thought to be about 800 years old.',
+    cost: 9000000000, effect: 'Nothing else grows on a whole continent. It pays double instead of half as much again, and holds out three times as long.',
+  },
+  {
+    id: 'drivers', name: 'Rush of drivers', species: 'Driver ant, Dorylus',
+    fact: 'A driver ant colony can hold 20 million ants, and one hunting swarm can be 30 metres wide.',
+    cost: 15000000000, effect: 'Everyone turns up at once. Twice the pressure on every border.',
+  },
+  {
+    id: 'bulldog', name: 'Bulldog stare', species: 'Bull ant, Myrmecia',
+    fact: 'Bull ants see so well that they will follow an intruder from a metre away. They can also sting again and again.',
+    cost: 20000000000, effect: 'Everyone hits twice as hard, whatever they are hitting.',
+  },
+  {
+    id: 'antifreeze', name: 'Winter coats', species: 'Slender ant, Leptothorax',
+    fact: 'In the far north some slender ants spend the winter in nests with ice in them, at more than 20 below.',
+    cost: 30000000000, effect: 'Winter no longer slows anybody down, and we can land on Ant-arctica.',
   },
 ];

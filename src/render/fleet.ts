@@ -138,3 +138,56 @@ export function house(): THREE.BufferGeometry[] {
   out.push(...mini(0, 0, '#1b2435', '#d8d2c8', 0).map((g) => g.scale(1.8, 1.8, 1.8).translate(3, 15.6, 4)), box(0.3, 3, 0.7, 3.5, 18.6, 4, '#1b3876'));
   return out;
 }
+
+export function cruise(): THREE.BufferGeometry[] {
+  return [
+    box(17, 2.6, 5, 0, 1.3, 0, '#ffffff'), part(new THREE.ConeGeometry(2.7, 5, 4).rotateY(Math.PI / 4).rotateZ(-Math.PI / 2).scale(1, 0.72, 1.3).translate(10.6, 1.5, 0), col('#ffffff')), box(17.1, 0.5, 5.1, 0, 0.7, 0, '#1f4e8c'), ...[0, 1, 2].map((k) => box(13 - k * 2, 1.5, 4.4 - k * 0.3, -0.6, 3.4 + k * 1.6, 0, k % 2 ? '#e9ecee' : '#ffffff')),
+    ...[0, 1, 2].flatMap((k) => [-1, 1].map((s) => box(12 - k * 2, 0.5, 0.1, -0.6, 3.5 + k * 1.6, s * (2.25 - k * 0.15), '#3f5a6b'))), part(new THREE.CylinderGeometry(1, 1.2, 3, 8).translate(-3, 9, 0), col('#c4262e')), box(3, 0.2, 2, 2.4, 7.5, 0, '#57c7e8'), part(new THREE.TorusGeometry(1.4, 0.3, 5, 10, 4).translate(5.4, 7, 0), col('#ffc81f')),
+  ];
+}
+
+export function freighter(): THREE.BufferGeometry[] {
+  const hues = ['#c4262e', '#1f4e8c', '#ffc81f', '#4f8a34', '#e2551d', '#5fa893'];
+  const out = [box(24, 3, 6, 0, 1.5, 0, '#26292d'), part(new THREE.ConeGeometry(3.4, 4, 4).rotateY(Math.PI / 4).rotateZ(-Math.PI / 2).scale(1, 0.6, 1.2).translate(13.8, 1.7, 0), col('#26292d')), box(24.1, 0.8, 6.1, 0, 0.5, 0, '#8d1a20'), box(2.6, 7, 5.6, -9.6, 6, 0, '#ffffff'), box(2.7, 1, 5.7, -9.5, 8, 0, '#28353f')];
+  for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) for (let k = 0; k < 2 + ((i + j) % 2); k++) out.push(box(3.2, 1.5, 1.7, -5.4 + i * 3.5, 3.9 + k * 1.6, (j - 1) * 1.9, hues[(i * 5 + j * 3 + k * 7) % 6]));
+  return out;
+}
+
+export function hovercraft(): THREE.BufferGeometry[] {
+  const out = [part(new THREE.CylinderGeometry(4, 4.4, 1.8, 12).scale(1.7, 1, 1).translate(0, 0.9, 0), col('#26292d')), box(11, 1, 6, 0, 2.2, 0, '#ffffff'), box(4, 2.6, 4.4, 1.4, 3.8, 0, '#ffffff'), box(0.2, 1.2, 3.8, 3.5, 4.2, 0, '#28353f'), box(11.1, 0.4, 6.1, 0, 2.2, 0, '#5b92e5')];
+  for (const s of [-1, 1]) out.push(part(new THREE.TorusGeometry(1.7, 0.3, 5, 14).rotateY(Math.PI / 2).translate(-5, 4.8, s * 1.9), col('#4b4f57')), box(0.2, 3, 0.4, -5, 4.8, s * 1.9, '#17181b'), box(0.2, 0.4, 3, -5, 4.8, s * 1.9, '#17181b'));
+  for (let k = 0; k < 6; k++) out.push(...mini(-2.4 + Math.floor(k / 3) * -1.2, ((k % 3) - 1) * 1.7, '#4d6a94', '#5b92e5', k).map((g) => g.translate(0, 2.4, 0)));
+  return out;
+}
+
+export function jets(): THREE.BufferGeometry[] {
+  const jet = (x: number, z: number) => [
+    part(new THREE.ConeGeometry(0.9, 9, 7).rotateZ(-Math.PI / 2).translate(x + 1, 3, z), col('#7d8790')), part(new THREE.CylinderGeometry(6, 6, 0.3, 3).rotateY(Math.PI / 2).scale(0.8, 1, 0.75).translate(x - 1.6, 2.9, z), col('#8f99a1')), ...[-1, 1].map((s) => box(1.6, 1.8, 0.2, x - 3, 4, z + s * 1.2, '#6a747d')),
+    part(new THREE.SphereGeometry(0.7, 8, 5).scale(1.7, 0.7, 0.8).translate(x + 1.4, 3.7, z), col('#ffc81f')), part(new THREE.ConeGeometry(0.6, 2.4, 6).rotateZ(Math.PI / 2).translate(x - 4.6, 3, z), col('#ff7a2a')),
+  ];
+  return [...jet(5, 0), ...jet(-3, -6), ...jet(-3, 6)];
+}
+
+export function blimp(): THREE.BufferGeometry[] {
+  return [
+    part(new THREE.SphereGeometry(4.4, 14, 10).scale(2, 1, 1).translate(0, 7, 0), col('#4f8a34')), part(new THREE.CylinderGeometry(4.45, 4.45, 5, 14).rotateZ(Math.PI / 2).translate(0, 7, 0), col('#ffc81f')), part(new THREE.CylinderGeometry(1.1, 1.8, 1.8, 8).rotateZ(-Math.PI / 2).translate(9.4, 7, 0), col('#c4262e')),
+    ...[-1, 1].map((s) => box(3, 0.3, 3, -7.4, 7, s * 3, '#c4262e')), box(3, 6, 0.3, -7.4, 8, 0, '#c4262e'), box(5, 1.8, 2, 0, 1.8, 0, '#4b4f57'), box(5.1, 0.7, 2.1, 0, 2, 0, '#b8d4e0'),
+    // An ant, crossed out.
+    ...[-1, 1].flatMap((s) => [part(new THREE.SphereGeometry(0.9, 6, 4).translate(-1, 7, s * 4.3), col('#17181b')), part(new THREE.SphereGeometry(0.7, 6, 4).translate(0.4, 7, s * 4.3), col('#17181b')), part(new THREE.BoxGeometry(5, 0.6, 0.3).rotateZ(0.7).translate(0, 7, s * 4.9), col('#c4262e'))]),
+  ];
+}
+
+/** An icebreaker with the whole world's leaders on it, round one table. The gavel hangs from it separately. */
+export function summit(): THREE.BufferGeometry[] {
+  const out = [
+    box(26, 6, 14, -2, 3, 0, '#c4262e'), part(new THREE.ConeGeometry(9, 12, 4).rotateY(Math.PI / 4).rotateZ(-Math.PI / 2).scale(1, 0.48, 1.1).translate(17, 3.2, 0), col('#c4262e')), box(26.2, 1.2, 14.2, -2, 0.8, 0, '#26292d'), box(5, 9, 10, -11, 10, 0, '#ffffff'), box(5.2, 1.6, 10.2, -10.8, 12, 0, '#28353f'), part(new THREE.CylinderGeometry(1.6, 2, 5, 8).translate(-12, 16.6, 0), col('#1f4e8c')),
+    part(new THREE.CylinderGeometry(6.2, 6.2, 0.7, 24).translate(2, 8.4, 0), col('#8a5c3a')), part(new THREE.CylinderGeometry(3.6, 3.6, 0.8, 20).translate(2, 8.5, 0), col('#5b92e5')), part(new THREE.CylinderGeometry(1.4, 2, 2.4, 10).translate(2, 7, 0), col('#5b3a24')),
+    part(stick(new THREE.Vector3(-8, 14, 0), new THREE.Vector3(20, 46, 0), 0.8), col('#ffc81f')),
+  ];
+  const suits = ['#1b2435', '#4b4f57', '#5a2f3a', '#2f4a3a', '#6a5a3a'];
+  for (let k = 0; k < 12; k++) {
+    const a = (k / 12) * Math.PI * 2;
+    out.push(...mini(0, 0, suits[k % 5], ['#d8d2c8', '#3a2a20', '#c4262e'][k % 3], k).map((g) => g.scale(1.5, 1.5, 1.5).rotateY(-a + Math.PI).translate(2 + Math.cos(a) * 7.2, 6, Math.sin(a) * 7.2)));
+  }
+  return out;
+}

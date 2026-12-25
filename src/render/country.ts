@@ -7,10 +7,10 @@ import { box, drum, paint, winch } from './city';
 import { misty } from './mist';
 
 const P = REGIONS.country;
-const solid = () => misty(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 'band');
+export const solid = () => misty(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 'band');
 type Geo = THREE.BufferGeometry;
-const ball = (r: number, x: number, y: number, z: number, c: string, sy = 1) => paint(new THREE.IcosahedronGeometry(r, 1).scale(1, sy, 1).translate(x, y, z), c);
-const cone = (r: number, h: number, x: number, y: number, z: number, c: string, sides = 6) => paint(new THREE.ConeGeometry(r, h, sides).translate(x, y + h / 2, z), c);
+export const ball = (r: number, x: number, y: number, z: number, c: string, sy = 1) => paint(new THREE.IcosahedronGeometry(r, 1).scale(1, sy, 1).translate(x, y, z), c);
+export const cone = (r: number, h: number, x: number, y: number, z: number, c: string, sides = 6) => paint(new THREE.ConeGeometry(r, h, sides).translate(x, y + h / 2, z), c);
 
 /** What every place is famous for. It stands in the middle of town. */
 const SIGHTS: Record<string, () => Geo[]> = {
@@ -54,8 +54,8 @@ const WALLS = ['#c9a27e', '#b5573f', '#8fa3ad', '#d9c7a4', '#7d8b96', '#a8705a',
 const ROOFS = ['#8d3b2c', '#5b4a3f', '#4b5a66', '#7a5a3a'];
 
 /** Little houses round the edge, taller towards the middle, and whatever the place is famous for. */
-function town(name: string, votes: number, dice: Rng): Geo[] {
-  const out: Geo[] = [paint(new THREE.CylinderGeometry(12.4, 12.8, 0.35, 28).translate(0, 0.17, 0), '#b9b4a8'), ...SIGHTS[name]()];
+export function town(sights: Geo[], votes: number, dice: Rng): Geo[] {
+  const out: Geo[] = [paint(new THREE.CylinderGeometry(12.4, 12.8, 0.35, 28).translate(0, 0.17, 0), '#b9b4a8'), ...sights];
   const most = Math.min(22, 9 + Math.floor(votes / 3));
   for (let k = 0; k < most; k++) {
     const a = k * 2.4 + dice.range(-0.15, 0.15);
@@ -71,7 +71,7 @@ function town(name: string, votes: number, dice: Rng): Geo[] {
   return out;
 }
 
-const LAND: Record<string, (r: number, dice: Rng) => Geo[]> = {
+export const LAND: Record<string, (r: number, dice: Rng) => Geo[]> = {
   mountain: (r, dice) => {
     const h = r * dice.range(1.5, 2);
     const g = [cone(r * 1.08, h, 0, -0.3, 0, '#857b6d', 7), cone(r * 0.42, h * 0.385, 0, h * 0.63 - 0.3, 0, '#ffffff', 7)];
@@ -105,7 +105,7 @@ export function buildCountry(world: World): THREE.Group {
   const mat = solid();
   const parts: Geo[] = [];
   const at = (list: Geo[], x: number, z: number) => parts.push(...list.map((k) => k.translate(x, 0, z)));
-  for (const a of country.list) at(town(a.name, a.votes, dice), a.x, a.y);
+  for (const a of country.list) at(town(SIGHTS[a.name](), a.votes, dice), a.x, a.y);
   at(capital(), COUNTRY.capital.x, COUNTRY.capital.y);
   for (const r of world.rocks) if (r.thing && LAND[r.thing]) at(LAND[r.thing](r.r, dice), r.x, r.y);
   const m = new THREE.Mesh(mergeGeometries(parts)!, mat);

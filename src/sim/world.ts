@@ -3,7 +3,9 @@ import { CFG, CITY, COUNTRY, REGIONS, STREET, TUB, type Region, type RegionId } 
 import { Human } from './human';
 import { Traffic } from './traffic';
 import { City, type Address } from './city';
+import { land } from './atlas';
 import { Country } from './country';
+import { Earth } from './earth';
 import { Rng } from './rng';
 import { Bugs, type Bug, type BugKind } from './bugs';
 import { War, WAR } from './war';
@@ -90,6 +92,12 @@ export interface Traits {
   quorum: boolean;
   candidates: boolean;
   stitched: boolean;
+  union: boolean;
+  gardens: boolean;
+  drivers: boolean;
+  antifreeze: boolean;
+  /** Pace at sea, and what overseas pays. */
+  freight: number;
   /** What a city pays. */
   honey: number;
   moundRadius: number;
@@ -205,7 +213,7 @@ export class World {
   readonly rocks: Rock[] = [];
   readonly hauls: Haul[] = [];
   readonly traits: Traits = {
-    carry: 1, speed: 1, dig: 1, smell: 1, washout: 1, value: 1, tandem: false, trunk: false, team: false, diggers: 0, soldiers: 0, power: 1, acid: false, snap: false, medics: false, bomb: false, mob: 1, counting: false, marks: false, alarm: false, grip: 1, sting: 1, size: 1, neck: 1, swarm: false, raft: false, propaganda: false, squad: 1, scaffold: 1, budding: false, shorts: false, quorum: false, candidates: false, stitched: false, honey: 1,
+    carry: 1, speed: 1, dig: 1, smell: 1, washout: 1, value: 1, tandem: false, trunk: false, team: false, diggers: 0, soldiers: 0, power: 1, acid: false, snap: false, medics: false, bomb: false, mob: 1, counting: false, marks: false, alarm: false, grip: 1, sting: 1, size: 1, neck: 1, swarm: false, raft: false, propaganda: false, squad: 1, scaffold: 1, budding: false, shorts: false, quorum: false, candidates: false, stitched: false, union: false, gardens: false, drivers: false, antifreeze: false, freight: 1, honey: 1,
     moundRadius: 5,
   };
   /** How worn the ground is, 0 to 1, on the scent grid. */
@@ -267,6 +275,11 @@ export class World {
     return this.city instanceof Country ? this.city : undefined;
   }
 
+  /** Or a whole planet. */
+  get earth(): Earth | undefined {
+    return this.city instanceof Earth ? this.city : undefined;
+  }
+
   constructor(readonly seed: number, readonly region: RegionId = 'yard') {
     this.place = REGIONS[region];
     this.rng = new Rng(seed);
@@ -285,6 +298,7 @@ export class World {
       for (const a of [...this.city.list, CITY.hall]) this.rocks.push({ x: a.x, y: a.y, r: CITY.radius, thing: 'building' });
     }
     else if (region === 'country') this.chartLand();
+    else if (region === 'earth') this.chartEarth();
     else this.placeRocks();
     this.reveal(0, 0, CFG.firstView);
     // A few crumbs by the door, so even a single ant finds something soon.
@@ -343,6 +357,22 @@ export class World {
       const y = south ? dice.range(-50, 82) : dice.range(-210, -174);
       if (dice.next() < 0.3) put(x, y, 5, 'tree');
       else put(x, y, dice.range(4, 7), 'bush');
+    }
+  }
+
+  /** Countries where the map says, with mountains and woods on dry land between them. */
+  private chartEarth(): void {
+    const earth = new Earth(this);
+    this.city = earth;
+    for (const a of earth.list) this.rocks.push({ x: a.x, y: a.y, r: earth.radius, thing: 'building' });
+    const dice = new Rng(this.seed ^ 0xea7);
+    for (let tries = 0, left = 64; tries < 4000 && left > 0; tries++) {
+      const r = dice.range(4, 8);
+      const x = dice.range(this.place.west, this.place.east);
+      const y = dice.range(this.place.north, 226);
+      if (Math.hypot(x, y) < 30 + r || ![[r, r], [-r, r], [r, -r], [-r, -r]].every(([a, b]) => land(x + a, y + b)) || this.rocks.some((k) => Math.hypot(k.x - x, k.y - y) < k.r + r + (k.thing === 'building' ? 7 : 5))) continue;
+      this.rocks.push({ x, y, r, thing: dice.next() < 0.45 ? 'mountain' : 'wood' });
+      left--;
     }
   }
 
@@ -534,7 +564,7 @@ export class World {
     const dy = to.y - y;
     const d = Math.hypot(dx, dy);
     let want = Math.atan2(dy, dx) + this.wob[i] * 0.7;
-    let pace = CFG.speed * this.traits.speed * this.pace[i] * (survey && this.traits.counting ? 1.6 : 1.1);
+    let pace = CFG.speed * this.traits.speed * this.pace[i] * (survey && this.traits.counting ? 1.6 : 1.1) * (this.earth?.going(x, y) ?? 1);
     if (survey) {
       if ((this.tick + i) % 10 === 0) {
         const range = CFG.surveyView * (this.traits.counting ? 1.5 : 1);
@@ -1300,7 +1330,7 @@ export class World {
   }
 
   private road(x: number, y: number): number {
-    return this.traits.trunk ? 1 + CFG.roadBonus * this.wear[this.scentCell(x, y)] : 1;
+    return (this.traits.trunk ? 1 + CFG.roadBonus * this.wear[this.scentCell(x, y)] : 1) * (this.earth?.going(x, y) ?? 1);
   }
 
   // -------------------------------------------------------------- digging
@@ -1376,7 +1406,7 @@ export class World {
     }
     this.clock[i] += dt;
     this.wob[i] = this.wob[i] * 0.94 + (this.rng.next() - 0.5) * CFG.wobble;
-    let pace = CFG.speed * 1.1 * traits.speed;
+    let pace = CFG.speed * 1.1 * traits.speed * (this.earth?.going(x, y) ?? 1);
     let want = this.heading[i] + this.wob[i] * 0.5;
     const foe = war ? war.nearestFoe(x, y, WAR.sight) : -1;
     // On a march, soldiers stand in rings around the entrance and let the enemy come out to them.
