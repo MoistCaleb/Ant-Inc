@@ -1,7 +1,7 @@
 import './style.css';
 import { RANKS, TRAITS, type RankId, type TraitId } from './sim/abilities';
 import { Colony, EGG_COST, isDoor, MOVE_COST } from './sim/colony';
-import { CFG, COUNTRY, MOON, SPACE } from './sim/config';
+import { CFG, COUNTRY, MOON, SPACE, type RegionId } from './sim/config';
 import { CONTINENTS } from './sim/earth';
 import type { Address } from './sim/city';
 import { State } from './sim/world';
@@ -49,7 +49,10 @@ function duration(s: number): string {
 
 const encode = (c: Colony) => btoa(JSON.stringify(c.save(Date.now())));
 /** For copying by hand: everything but the trails, which would make it far too long. */
-const encodeShort = (c: Colony) => btoa(JSON.stringify({ ...c.save(Date.now()), crew: undefined }));
+const encodeShort = (c: Colony) => {
+  const d = c.save(Date.now());
+  return btoa(JSON.stringify({ ...d, crew: undefined, front: d.front && { ...d.front, crew: undefined } }));
+};
 function decode(code: string): { colony: Colony; at: number } | undefined {
   try {
     const data = JSON.parse(atob(code.trim()));
@@ -83,6 +86,23 @@ function price(el: HTMLElement, have: number, cost: number): void {
   el.style.setProperty('--p', String(Math.min(1, have / cost)));
 }
 
+/** What each place is called, and how to say that somebody is in it. */
+const WHERE: Record<RegionId, [string, string]> = {
+  yard: ['The yard', 'in the yard'], kitchen: ['The kitchen', 'in the kitchen'], pantry: ['The pantry', 'in the pantry'], street: ['The Street', 'on the Street'], city: ['The City', 'in the City'],
+  country: ['Antmerica', 'in Antmerica'], earth: ['The Earth', 'on Earth'], campus: ['The office', 'at the office'], moon: ['The Moon', 'on the Moon'], space: ['Space', 'out in space'],
+};
+/** What it is like to go back. */
+const BACK: Partial<Record<RegionId, string>> = {
+  yard: 'Back in the yard. This is the hole. It is smaller than you remember.',
+  kitchen: 'Back in the kitchen. The floor has been swept, by us.',
+  pantry: 'Back in the pantry. It still smells of vanilla.',
+  street: 'Back on the Street. People cross the road when they see you, to say hello.',
+  city: 'Back in the City. The rent has gone up. Well done.',
+  country: 'Back in Antmerica. You are still ahead in the polls. There is nobody else in them.',
+  earth: 'Back on the Earth. It looks bigger from up there.',
+  campus: 'Back in the office. The meeting you left is still going on.',
+  moon: 'Back on the Moon. Somebody has been at the cheese. It was us.',
+};
 const SHOUTS = ['AAAH!', 'NOPE', 'They have HATS', 'Not today', 'Take Gary!', 'I have a meeting!', 'HELP', 'Is that a briefcase?', 'My lunch!', 'Run, Denise!'];
 
 function boot(): void {
@@ -100,7 +120,7 @@ function boot(): void {
       openDept('');
       view.load(c);
       view.resetCamera();
-      say(c.world.space ? 'Welcome to space. Legal has folded it. Tap a world to send everybody there.' : c.world.moon ? 'Welcome to the Moon. It is cheese. Tap a crater to send everybody there.' : c.world.campus ? 'Welcome to the office. Everybody is on two legs. Tap a meeting to break it up.' : c.world.earth ? 'Welcome to the Earth. One ant on screen is now 10 million of us.' : c.world.country ? 'Welcome to Antmerica. One ant on screen is now 100,000 of us.' : c.world.city ? 'Welcome to the City. One ant on screen is now a squad of 100.' : c.world.region === 'street' ? 'Welcome to the Street. Lunch has legs out here.' : c.world.region === 'pantry' ? 'Welcome to the pantry. Something smells of vanilla.' : 'Welcome to the kitchen. Mind the gap.', 7000);
+      say(c.visiting ? BACK[c.world.region] ?? 'Everybody here was sure you had forgotten.' : c.returned ? `Back at head office. ${WHERE[c.world.region][0]} did not notice you had gone.` : c.world.space ? 'Welcome to space. Legal has folded it. Tap a world to send everybody there.' : c.world.moon ? 'Welcome to the Moon. It is cheese. Tap a crater to send everybody there.' : c.world.campus ? 'Welcome to the office. Everybody is on two legs. Tap a meeting to break it up.' : c.world.earth ? 'Welcome to the Earth. One ant on screen is now 10 million of us.' : c.world.country ? 'Welcome to Antmerica. One ant on screen is now 100,000 of us.' : c.world.city ? 'Welcome to the City. One ant on screen is now a squad of 100.' : c.world.region === 'street' ? 'Welcome to the Street. Lunch has legs out here.' : c.world.region === 'pantry' ? 'Welcome to the pantry. Something smells of vanilla.' : 'Welcome to the kitchen. Mind the gap.', 7000);
     };
     closeMemo();
     openDept('');
@@ -323,6 +343,29 @@ function boot(): void {
     $('yardName').textContent = w.place.name[0].toUpperCase() + w.place.name.slice(1);
     $('dividend').hidden = !colony.dividend;
     $('dividend').textContent = `${w.space ? 'The Moon, and the Earth under it, send' : w.moon ? 'The Earth, all of it, sends' : w.campus ? 'The rest of the Earth, and everything before it, sends' : w.earth ? 'Antmerica, the City, the Street, the House and the yard send' : w.country ? 'The City, the Street, the House and the yard send' : w.city ? 'The Street, the House and the yard send' : w.region === 'street' ? 'Everything indoors, and the yard, sends' : w.region === 'pantry' ? 'The yard and the kitchen send' : "Linda's yard division sends"} ${fmt(colony.dividend)} food every second.`;
+    $('chart').hidden = colony.chart.length < 2;
+    const list = $('chartPlaces');
+    while (list.children.length < colony.chart.length) {
+      const b = document.createElement('button');
+      b.innerHTML = '<b></b><small></small>';
+      b.addEventListener('click', () => {
+        if (colony.visit(b.dataset.region as RegionId)) store(encode(colony));
+      });
+      list.append(b);
+    }
+    // Newest at the top, the first hole at the bottom.
+    const places = [...colony.chart].reverse();
+    [...list.children].forEach((el, k) => {
+      const b = el as HTMLButtonElement;
+      const id = places[k];
+      b.hidden = !id;
+      if (!id) return;
+      b.dataset.region = id;
+      b.children[0].textContent = WHERE[id][0];
+      b.children[1].textContent = id === colony.office ? 'Head office' : id === w.region ? 'You are here' : 'Go and see';
+      b.setAttribute('aria-pressed', String(id === w.region));
+    });
+    if (colony.visiting) $('dividend').textContent = `Head office and everywhere else send ${fmt(colony.elsewhere)} food every second.`;
     $('charted').textContent = `${Math.floor(w.explored * 100)}%`;
     $('surveyNews').textContent = w.survey ? 'A survey party is out in the mist.' : w.space ? 'Tap any misty space to send a survey party. Tap a world to send everybody there.' : w.moon ? 'Tap any misty ground to send a survey party. Tap a crater to send everybody there.' : w.campus ? 'Tap any misty ground to send a survey party. Tap a department to take it over next, or a meeting to end it.' : w.earth ? 'Tap any misty ground to send a survey party. Tap a country to send everyone there.' : w.country ? 'Tap any misty ground to send a survey party. Tap a city to go there next.' : w.city ? 'Tap any misty ground to send a survey party. Tap a building to send the squads there.' : w.region === 'street' ? 'Tap any misty ground to send a survey party. Staff only chase humans on ground they know.' : 'Tap any misty ground to send a survey party. Food never grows back, and the big piles are far out.';
     const { bugs, strike, city } = w;
@@ -529,6 +572,10 @@ function boot(): void {
   $('memoBuy').addEventListener('click', () => accept(reading));
   $('nowBuy').addEventListener('click', () => accept(colony.beat));
   $('nowMore').addEventListener('click', () => {
+    if (colony.visiting) {
+      if (colony.visit(colony.office)) store(encode(colony));
+      return;
+    }
     if (colony.beat?.offer === 'digging' && !colony.visitor) openDept('nest');
     else if (colony.visitor) {
       if (view.inside) look(false);
@@ -552,13 +599,13 @@ function boot(): void {
     const v = c.visitor;
     if (reading && deal(reading)?.owned()) closeMemo();
     if (reading) paintDeal($('memoBuy'), reading);
-    const open = b && c.offered && b.offer ? b : undefined;
+    const open = !c.visiting && b && c.offered && b.offer ? b : undefined;
     const face = open ? open.who : undefined;
     if ($('nowFace').dataset.who !== (face?.name ?? '')) {
       $('nowFace').dataset.who = face?.name ?? '';
       $('nowFace').innerHTML = face ? portrait(face) : '';
     }
-    $('act').textContent = b ? b.act : 'End of act fourteen';
+    $('act').textContent = c.visiting ? 'The org chart' : b ? b.act : 'End of act fourteen';
     const steps = !!c.world.human?.walking;
     if (steps && !footsteps && !reading) say(c.world.human?.paw ? 'The purring has stopped.' : 'Footsteps. The Human is on its way to the fridge.');
     footsteps = steps;
@@ -568,9 +615,13 @@ function boot(): void {
       : c.unlocked('counting') ? `Food nearby is running out. Chart new ground${c.world.bugs ? ' or hunt a bug' : ''}.`
       : 'Food nearby is running out. Scouts are looking farther out.';
     paintDeal($('nowBuy'), open);
-    $('nowMore').hidden = !(open || v);
+    $('nowMore').hidden = !(open || v || c.visiting);
     let share = -1;
-    if (!b) {
+    if (c.visiting) {
+      $('nowTitle').textContent = c.world.region === 'yard' ? 'Where it all started' : `Visiting: ${WHERE[c.world.region][0].toLowerCase().replace(/street|city|antmerica|earth|moon/, (n) => n[0].toUpperCase() + n.slice(1))}`;
+      $('nowText').textContent = `Head office is ${WHERE[c.office][1]}, carrying on without you. The story waits until you are back.`;
+      $('nowMore').textContent = 'Back to head office';
+    } else if (!b) {
       $('nowTitle').textContent = 'That is everywhere';
       $('nowText').textContent = 'One crumb, one hole, seven planets, and they all report to you. Everything goes on paying. That is the end of the story for now, unless somebody very big has other plans.';
     } else if (v) {

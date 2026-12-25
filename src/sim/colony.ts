@@ -82,9 +82,25 @@ export interface Save {
   /** How many ants each one on the map stands for. */
   crowd?: number;
   crew: Crew;
+  /** Places we have left, as we left them. */
+  divisions?: Partial<Record<RegionId, Partial<Place>>>;
+  /** While visiting one of them: head office, and what it earns by itself. */
+  front?: Partial<Place> & { region: RegionId; rate: number };
   bugs: { kills: number; eaten: number; evicted: boolean; depot: number; surveys: number };
   war: { health: number; kills: number; raids: number; lost: number; branch: number };
 }
+
+/** Every place there is, in the order the company got to them. */
+export const LADDER: RegionId[] = ['yard', 'kitchen', 'pantry', 'street', 'city', 'country', 'earth', 'campus', 'moon', 'space'];
+/** The part of a save that belongs to one place. Everything else belongs to the company. */
+export type Place = Pick<Save, 'walks' | 'known' | 'city' | 'repelled' | 'approval' | 'campaign' | 'rocket' | 'duty' | 'rail' | 'received' | 'manifest' | 'uses' | 'comets' | 'bugs' | 'war'> & { larder?: Save['larder']; crew?: Crew };
+/** A place nobody wrote down when we left it. We must have finished with it, or we would not have left. */
+const FINISHED: Partial<Place> = {
+  city: Array(80).fill(3), rocket: 1, rail: MOON.rails, bugs: { kills: 0, eaten: 0, evicted: true, depot: 0, surveys: 0 }, war: { health: 0, kills: 0, raids: 0, lost: 0, branch: 0 },
+};
+
+/** A number out of a save, kept within reason. */
+const num = (v: unknown, lo: number, hi: number, or: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : or);
 
 /** Someone walking up to the nest. */
 export interface Visitor {
@@ -137,8 +153,32 @@ export class Colony {
   dividend = 0;
   /** Earned before the move. */
   private before = 0;
-  /** Called when head office moves to another map. */
+  /** Places we have left, as we left them. */
+  readonly divisions: Partial<Record<RegionId, Partial<Place>>> = {};
+  /** Head office, standing by, while we visit somewhere else. */
+  private front?: World;
+  /** Whether the last journey was back to head office. */
+  returned = false;
+  /** What head office earns by itself meanwhile. */
+  private frontRate = 0;
+  /** Called when head office moves to another map, or we go and see another one. */
   onMove?: () => void;
+
+  /** Where head office is, wherever we happen to be looking. */
+  get office(): RegionId {
+    return (this.front ?? this.world).region;
+  }
+  get visiting(): boolean {
+    return !!this.front;
+  }
+  /** Food a second from everywhere we are not. */
+  get elsewhere(): number {
+    return this.dividend + this.frontRate;
+  }
+  /** Everywhere we can go, first to last. */
+  get chart(): RegionId[] {
+    return LADDER.slice(0, LADDER.indexOf(this.office) + 1);
+  }
 
   constructor(seed: number, ants = 1, region: RegionId = 'yard') {
     this.world = new World(seed, region);
@@ -217,7 +257,8 @@ export class Colony {
 
   private stepStory(dt: number): void {
     const b = this.beat;
-    if (!b) return;
+    // The story happens at head office, and waits for us.
+    if (!b || this.visiting) return;
     if (this.offered) {
       if (this.taken(b)) {
         this.chapter++;
@@ -270,12 +311,14 @@ export class Colony {
   move(door: Door = 'move'): boolean {
     const to = DOORS[door];
     const b = this.beat;
-    if (!this.offered || b?.offer !== door || this.world.region === to || this.food < MOVE_COST[to]) return false;
+    if (this.visiting || !this.offered || b?.offer !== door || this.world.region === to || this.food < MOVE_COST[to]) return false;
     this.food -= MOVE_COST[to];
     const old = this.world;
     // Older divisions go on paying, on top of a share of what this one brings in.
     this.dividend += Math.max(150, (this.foodRate - this.dividend) * DIVIDEND);
     this.before = this.earned;
+    this.divisions[old.region] = this.pack(old);
+    this.returned = false;
     this.biscuit = undefined;
     this.biscuitGone = true;
     this.world = new World(old.seed, to);
@@ -287,6 +330,54 @@ export class Colony {
     if (to === 'street') this.world.startTraffic();
     this.onMove?.();
     return true;
+  }
+
+  /** Goes to see a place of ours, or back to head office. Everywhere else carries on. */
+  visit(to: RegionId): boolean {
+    const from = this.world;
+    if (to === from.region || !this.chart.includes(to)) return false;
+    if (this.front) this.divisions[from.region] = this.pack(from);
+    else {
+      this.front = from;
+      this.frontRate = Math.max(0, this.foodRate - this.dividend);
+      this.visitor = undefined;
+    }
+    this.returned = to === this.front.region;
+    if (this.returned) {
+      this.world = this.front;
+      this.front = undefined;
+      this.frontRate = 0;
+    } else this.world = this.build(to, this.divisions[to] ?? FINISHED);
+    Object.assign(this.world.traits, from.traits);
+    if (this.world.count !== from.count) this.world.setPopulation(from.count);
+    this.applyTraits();
+    this.onMove?.();
+    return true;
+  }
+  /** Puts a place back up the way it was. */
+  private build(region: RegionId, d: Partial<Place>): World {
+    const was = this.world;
+    this.world = new World(was.seed, region);
+    this.world.setPopulation(was.count);
+    Object.assign(this.world.traits, was.traits);
+    this.settle(d);
+    if (typeof d.known !== 'string') this.world.reveal(0, 0, 999);
+    const built = this.world;
+    this.world = was;
+    return built;
+  }
+  /** Writes a place down. Food grows back while we are away, so that is left out, and so is everybody's exact spot. */
+  private pack(w: World): Partial<Place> {
+    return {
+      walks: w.traffic?.stopped ?? w.human?.walks ?? 0,
+      city: w.city?.pack(), repelled: w.city?.repelled, approval: w.country?.approval, campaign: w.country && w.country.approach === 'campaign',
+      rocket: w.campus?.rocket, duty: w.campus?.duty,
+      rail: w.moon?.rail, received: w.moon?.received, manifest: w.moon?.manifest,
+      uses: w.space?.uses.slice(), comets: w.space?.caught,
+      known: packBits(w.known),
+      bugs: { kills: w.bugs?.kills ?? 0, eaten: w.bugs?.eaten ?? 0, evicted: w.bugs?.evicted ?? false, depot: w.depotDelivered, surveys: w.surveys },
+      war: { health: w.war?.health ?? WAR.nestHealth, kills: w.war?.kills ?? 0, raids: w.war?.raids ?? 0, lost: w.lost, branch: w.branchDelivered },
+    };
   }
 
   private openYard(): Bugs {
@@ -465,7 +556,7 @@ export class Colony {
     const w = this.world;
     this.played += dt;
     w.step();
-    const f = w.takeFood() + (this.dividend + (w.city?.rent ?? 0)) * dt;
+    const f = w.takeFood() + (this.dividend + this.frontRate + (w.city?.rent ?? 0)) * dt;
     const s = w.takeSoil();
     this.food += f;
     this.earned += f;
@@ -547,32 +638,74 @@ export class Colony {
       chapter: this.chapter, offered: this.offered,
       biscuit: this.biscuitGone ? 0 : this.biscuit ? this.biscuit.amount / this.biscuitFull : 1,
       soldiers: this.soldiers,
-      region: this.world.region, dividend: this.dividend, before: this.before, walks: this.world.traffic?.stopped ?? this.world.human?.walks ?? 0,
-      city: this.world.city?.pack(), repelled: this.world.city?.repelled, approval: this.world.country?.approval, campaign: this.world.country && this.world.country.approach === 'campaign',
-      rocket: this.world.campus?.rocket, duty: this.world.campus?.duty,
-      rail: this.world.moon?.rail, received: this.world.moon?.received, manifest: this.world.moon?.manifest,
-      uses: this.world.space?.uses.slice(), comets: this.world.space?.caught,
-      known: packBits(this.world.known),
-      larder: this.world.larder,
-      crowd: this.crowd,
-      crew: this.world.packCrew(),
-      bugs: {
-        kills: this.world.bugs?.kills ?? 0, eaten: this.world.bugs?.eaten ?? 0, evicted: this.world.bugs?.evicted ?? false,
-        depot: this.world.depotDelivered, surveys: this.world.surveys,
-      },
-      war: {
-        health: this.war?.health ?? WAR.nestHealth, kills: this.war?.kills ?? 0, raids: this.war?.raids ?? 0,
-        lost: this.world.lost, branch: this.world.branchDelivered,
-      },
+      region: this.world.region, dividend: this.dividend, before: this.before,
+      ...(this.pack(this.world) as Place & Pick<Save, 'walks'>),
+      larder: this.world.larder, crowd: this.crowd, crew: this.world.packCrew(),
+      divisions: this.divisions,
+      front: this.front && { ...this.pack(this.front), larder: this.front.larder, crew: this.front.packCrew(), region: this.front.region, rate: this.frontRate },
     };
+  }
+
+  /** Puts everything that belongs to the place we are in back where it was. */
+  private settle(d: Partial<Place>): void {
+    const w = this.world;
+    if (w.region === 'street') w.startTraffic(Math.floor(num(d.walks, 0, 1e9, 0)));
+    if (w.city) {
+      w.city.unpack(d.city);
+      w.city.repelled = Math.floor(num(d.repelled, 0, 1e9, 0));
+      if (w.space) {
+        const { space } = w;
+        if (Array.isArray(d.uses)) space.list.forEach((a) => (space.uses[a.id] = a.state === 'ours' ? Math.floor(num(d.uses![a.id], 0, 2, 0)) : 0));
+        space.caught = Math.floor(num(d.comets, 0, 1e9, 0));
+      }
+      if (w.moon) {
+        w.moon.rail = Math.floor(num(d.rail, 0, MOON.rails, 0));
+        w.moon.received = Math.floor(num(d.received, 0, 1e9, 0));
+        w.moon.manifest = Math.floor(num(d.manifest, 0, 2, 0));
+      }
+      if (w.campus) {
+        w.campus.rocket = num(d.rocket, 0, 1, 0);
+        w.campus.duty = num(d.duty, 0, 1, 0);
+      }
+      if (w.country) {
+        w.country.approval = num(d.approval, 0, 1, 0.6);
+        w.country.approach = d.campaign === true ? 'campaign' : 'march';
+      }
+    }
+    const rivals = beatIndex('rivals');
+    const yard = w.region === 'yard';
+    if (yard && (this.chapter > rivals || (this.chapter === rivals && this.offered))) {
+      const war = this.openWar();
+      war.health = num(d.war?.health, 0, WAR.nestHealth, WAR.nestHealth);
+      war.taken = war.health <= 0;
+      war.kills = Math.floor(num(d.war?.kills, 0, 1e9, 0));
+      war.raids = Math.floor(num(d.war?.raids, 0, 1e6, 0));
+      w.branchDelivered = num(d.war?.branch, 0, 1e15, 0);
+    }
+    if (typeof d.known === 'string') unpackBits(d.known, (k) => k < w.known.length && w.setKnown(k));
+    if (Array.isArray(d.larder?.piles)) w.restoreLarder(d.larder.piles, Array.isArray(d.larder.bodies) ? d.larder.bodies.slice(0, 40) : []);
+    w.surveys = Math.floor(num(d.bugs?.surveys, 0, 1e9, 0));
+    w.lost = Math.floor(num(d.war?.lost, 0, 1e9, 0));
+    // It has long gone.
+    if (w.campus && this.past('liftoff')) w.campus.launched = -1000;
+    if (w.moon && this.past('mooned')) w.moon.fired = -1000;
+    if (w.space && this.past('home')) w.space.seen = -1000;
+    if (w.city) w.city.alarm = this.past(w.space ? 'termites' : w.moon ? 'tenants' : w.campus ? 'objection' : w.earth ? 'letter' : w.country ? 'address' : 'notice');
+    if (this.past('headhunters')) {
+      const bugs = this.openYard();
+      bugs.kills = Math.floor(num(d.bugs?.kills, 0, 1e9, 0));
+      bugs.eaten = Math.floor(num(d.bugs?.eaten, 0, 1e9, 0));
+      bugs.evicted = d.bugs?.evicted === true;
+      if (this.past(BOSS[w.region])) bugs.openBoss();
+      if (w.region === 'kitchen' ? this.past('human') : w.region === 'pantry' && this.past('paw') && !this.past('chairman')) w.startHuman(Math.floor(num(d.walks, 0, 1e9, 0)));
+    }
+    w.depotDelivered = num(d.bugs?.depot, 0, 1e15, 0);
   }
 
   /** Rebuilds a colony. Bad or missing values fall back to safe ones; returns undefined if it is not a save at all. */
   static load(data: unknown): Colony | undefined {
     const d = data as Partial<Save> | null;
     if (!d || typeof d !== 'object' || ![1, 2, 3, SAVE_VERSION].includes(d.v as number)) return undefined;
-    const num = (v: unknown, lo: number, hi: number, or: number) =>
-      typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : or;
     const c = new Colony(Math.floor(num(d.seed, 1, 2 ** 31, 7)), Math.floor(num(d.ants, 1, CFG.maxAnts, 1)), typeof d.region === 'string' && Object.hasOwn(REGIONS, d.region) ? d.region : 'yard');
     c.dividend = num(d.dividend, 0, 1e18, 0);
     c.before = num(d.before, 0, 1e24, 0);
@@ -602,73 +735,34 @@ export class Colony {
     }
     if (c.world.region === 'kitchen') c.chapter = Math.max(c.chapter, beatIndex('moving'));
     if (c.world.region === 'pantry') c.chapter = Math.max(c.chapter, beatIndex('larder'));
-    if (c.world.region === 'street') {
-      c.chapter = Math.max(c.chapter, beatIndex('outside'));
-      c.world.startTraffic(Math.floor(num(d.walks, 0, 1e9, 0)));
-    }
+    if (c.world.region === 'street') c.chapter = Math.max(c.chapter, beatIndex('outside'));
     if (c.world.city) {
       c.chapter = Math.max(c.chapter, beatIndex(c.world.space ? 'depart' : c.world.moon ? 'launch' : c.world.campus ? 'upright' : c.world.earth ? 'worldwide' : c.world.country ? 'nationwide' : 'commute'));
-      c.world.city.unpack(d.city);
-      c.world.city.repelled = Math.floor(num(d.repelled, 0, 1e9, 0));
-      if (c.world.space) {
-        const { space } = c.world;
-        if (Array.isArray(d.uses)) space.list.forEach((a) => (space.uses[a.id] = a.state === 'ours' ? Math.floor(num(d.uses![a.id], 0, 2, 0)) : 0));
-        space.caught = Math.floor(num(d.comets, 0, 1e9, 0));
-      }
-      if (c.world.moon) {
-        c.world.moon.rail = Math.floor(num(d.rail, 0, MOON.rails, 0));
-        c.world.moon.received = Math.floor(num(d.received, 0, 1e9, 0));
-        c.world.moon.manifest = Math.floor(num(d.manifest, 0, 2, 0));
-      }
-      if (c.world.campus) {
-        c.world.campus.rocket = num(d.rocket, 0, 1, 0);
-        c.world.campus.duty = num(d.duty, 0, 1, 0);
-      }
-      if (c.world.country) {
-        c.world.country.approval = num(d.approval, 0, 1, 0.6);
-        c.world.country.approach = d.campaign === true ? 'campaign' : 'march';
-      }
-    }
-    const rivals = beatIndex('rivals');
-    const yard = c.world.region === 'yard';
-    if (yard && (c.chapter > rivals || (c.chapter === rivals && c.offered))) {
-      const war = c.openWar();
-      war.health = num(d.war?.health, 0, WAR.nestHealth, WAR.nestHealth);
-      war.taken = war.health <= 0;
-      war.kills = Math.floor(num(d.war?.kills, 0, 1e9, 0));
-      war.raids = Math.floor(num(d.war?.raids, 0, 1e6, 0));
-      c.world.branchDelivered = num(d.war?.branch, 0, 1e15, 0);
     }
     c.soldiers = num(d.soldiers, 0, 0.8, 0);
-    if (typeof d.known === 'string') unpackBits(d.known, (k) => k < c.world.known.length && c.world.setKnown(k));
-    // Saves from before the big map start with the ground they had.
-    else if (c.chapter > 3) c.world.reveal(0, 0, 112);
-    if (Array.isArray(d.larder?.piles)) c.world.restoreLarder(d.larder.piles, Array.isArray(d.larder.bodies) ? d.larder.bodies.slice(0, 40) : []);
-    c.world.surveys = Math.floor(num(d.bugs?.surveys, 0, 1e9, 0));
-    c.world.lost = Math.floor(num(d.war?.lost, 0, 1e9, 0));
-    const past = (id: string) => c.past(id);
-    // It has long gone.
-    if (c.world.campus && past('liftoff')) c.world.campus.launched = -1000;
-    if (c.world.moon && past('mooned')) c.world.moon.fired = -1000;
-    if (c.world.space && past('home')) c.world.space.seen = -1000;
-    if (c.world.city) c.world.city.alarm = past(c.world.space ? 'termites' : c.world.moon ? 'tenants' : c.world.campus ? 'objection' : c.world.earth ? 'letter' : c.world.country ? 'address' : 'notice');
-    if (past('headhunters')) {
-      const bugs = c.openYard();
-      bugs.kills = Math.floor(num(d.bugs?.kills, 0, 1e9, 0));
-      bugs.eaten = Math.floor(num(d.bugs?.eaten, 0, 1e9, 0));
-      bugs.evicted = d.bugs?.evicted === true;
-      if (past(BOSS[c.world.region])) bugs.openBoss();
-      if (c.world.region === 'kitchen' ? past('human') : c.world.region === 'pantry' && past('paw') && !past('chairman')) c.world.startHuman(Math.floor(num(d.walks, 0, 1e9, 0)));
-    }
-    c.world.depotDelivered = num(d.bugs?.depot, 0, 1e15, 0);
+    c.settle(d);
+    // Older saves start with the ground they had.
+    if (typeof d.known !== 'string' && c.chapter > 3) c.world.reveal(0, 0, 112);
     c.applyTraits();
     const lou = beatIndex('lou');
     const share = num(d.biscuit, 0, 1, 1);
     if (c.chapter > lou || (c.chapter === lou && c.offered)) {
-      if (share > 0 && yard) c.dropBiscuit(share);
+      if (share > 0 && c.office === 'yard') c.dropBiscuit(share);
       else c.biscuitGone = true;
     }
     c.world.restoreCrew(d.crew);
+    if (d.divisions && typeof d.divisions === 'object') for (const k of LADDER) if (d.divisions[k] && typeof d.divisions[k] === 'object') c.divisions[k] = d.divisions[k];
+    const { front } = d;
+    if (front && LADDER.indexOf(front.region) > LADDER.indexOf(c.world.region)) {
+      const here = c.world;
+      const office = c.build(front.region, front);
+      c.world = office;
+      c.applyTraits();
+      office.restoreCrew(front.crew);
+      c.world = here;
+      c.front = office;
+      c.frontRate = num(front.rate, 0, 1e18, 0);
+    }
     return c;
   }
 

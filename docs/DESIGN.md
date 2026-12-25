@@ -553,8 +553,8 @@ share 538 votes, and 270 wins. Three new ideas, one decision each:
 Nothing is ever reset. Each new place scales the last one up, so starting over would only take that away. After the planets the
 player goes back instead.
 
-- **Every place is a division.** From space you can go back down to any place already taken over, as far as the first hole. It is
-  kept as it was left, and goes on earning while nobody is looking.
+- **Every place is a division (built).** From space you can go back down to any place already taken over, as far as the first hole. It is
+  kept as it was left, and goes on earning while nobody is looking. The story waits at head office. It works from the kitchen on.
 - **Managers.** People from the story run divisions, and their own real ant ability is the bonus.
 - **New problems at the new size.** Old places throw up trouble worth going back for. The rest carry on.
 - **Divisions supply each other**, which is the thing to plan.

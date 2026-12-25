@@ -193,3 +193,10 @@ body.looking > :not(canvas, script, .keep) {
   pointer-events: none;
   transition: opacity 0.8s;
 }
+
+#chartTitle { margin-bottom: 8px; }
+#chartPlaces { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 14px; }
+#chartPlaces button { display: block; text-align: left; }
+#chartPlaces button[hidden] { display: none; }
+#chartPlaces small { display: block; }
+#chartPlaces button[aria-pressed='true'] { background: var(--blue); color: #fff; }
