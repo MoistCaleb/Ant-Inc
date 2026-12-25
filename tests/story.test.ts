@@ -61,8 +61,8 @@ it('drops a biscuit that only teams can move, keeps its size through a save, and
   expect(c.biscuitLeft).toBe(50);
   c = Colony.load(JSON.parse(JSON.stringify(c.save(0))))!;
   expect(c.biscuitLeft).toBe(50);
-  while (c.beat && c.played < 1200) second(c);
-  expect(c.beat).toBeUndefined();
+  while (c.beat!.id === 'house' && c.played < 1200) second(c);
+  expect(c.beat!.id).toBe('rivals');
   expect(c.biscuitLeft).toBe(0);
 });
 

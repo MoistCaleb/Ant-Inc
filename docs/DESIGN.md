@@ -256,9 +256,33 @@ ability. The full script lives in `src/sim/story.ts`.
 | One: The startup | The Queen, Aunt Dory's letter, first chamber, Zinnia, Tandy, Sexton | A working nest |
 | Two: Growing pains | Flora, Rufus (cold), Laz, Dash (heat), Miles (rain) | A real colony |
 | Three: The biscuit | Sergeant Burch (flood), Lou, the biscuit | The Queen wants the House |
+| Four: Hostile takeover | Linda, Heddie, Rufus again, Dr Mabel, Jax, Boomer, Linda again, the Queen | A branch office, and a patio in the way |
 
 Rules: one new thing at a time, a new arrival every few minutes, and the problem always comes before
 its answer. Every future ability needs a character, a reason to turn up and a true fact.
+
+### The rival colony (built)
+
+Consolidated Colonies are Argentine ants with a nest at the far edge of the map. The rules live in `src/sim/war.ts`.
+
+- **Raids:** parties walk to our nest, steal food and run. Killing a thief returns the food. Raids grow with each one and with our size.
+- **Soldiers:** a share of the workforce, set by a slider like diggers. They patrol, chase raiders and hold them in place. Diggers and soldiers together stop at 80%.
+- **March:** once the workers can explode, soldiers can be sent to besiege the rival nest. They can be called back at any time.
+- **Losses are gentle:** dead ants are replaced by new eggs, thefts are capped, and a colony never drops below ten ants through fighting. Nothing is raided while the player is away.
+- **Victory:** the rival nest becomes a second drop-off point, which shortens trips on that side of the map.
+
+| Ability | Cost | Real ant | Effect |
+|---|---|---|---|
+| Big-headed soldiers (10 ranks) | 30,000 | Big-headed ant | Soldiers, +20% strength a rank |
+| Acid spray | 80,000 | Red wood ant | Soldiers hit from a distance |
+| Battlefield medics | 120,000 | Matabele ant | Two in three of the fallen recover |
+| Trap jaws | 170,000 | Trap-jaw ant | A heavy hit that flings a rival |
+| Exploding workers | 230,000 | Exploding ant | Fallen workers hurt rivals nearby |
+| Supercolony | 300,000 | Argentine ant | The rival nest joins the company |
+
+Sources: [supercolony](https://pmc.ncbi.nlm.nih.gov/articles/PMC122904/),
+[trap jaws](https://pmc.ncbi.nlm.nih.gov/articles/PMC1568925), [medics](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10756881/),
+[exploding ants](https://pmc.ncbi.nlm.nih.gov/articles/PMC5919914), [big heads](https://news.illinois.edu/study-big-headed-ants-grow-bigger-when-faced-with-fierce-competitors/).
 
 ## 7. Quarters and perks
 

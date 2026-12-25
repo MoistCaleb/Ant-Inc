@@ -3,6 +3,7 @@ import { EGG_COST, type Colony } from '../src/sim/colony';
 
 /** A simple player: digs when it can, takes up the current offer first, then buys whatever is cheapest. */
 export function autoplay(c: Colony): boolean {
+  if (c.canMarch) c.marching = true;
   if (c.digChamber()) return true;
   const offer = c.offered && c.beat?.offer;
   const options = [

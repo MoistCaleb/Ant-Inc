@@ -2,6 +2,10 @@ import type { Person } from './sim/story';
 
 const HATS: Record<Person['hat'], string> = {
   none: '',
+  tie: '<path d="M31 33c0-20 34-20 34 0-9-8-22-9-34 0z" fill="#2a2320"/><path d="M43 80h10l4 16H39z" fill="#fff"/><path d="m46 82 4 0 3 14h-10z" fill="#1f4e8c"/>',
+  medic: '<path d="M27 33c2-24 40-24 42 0z" fill="#fff"/><path d="M45 14h6v5h5v6h-5v5h-6v-5h-5v-6h5z" fill="#d8324a"/>',
+  fuse: '<path d="M48 27c0-10 10-6 9-16" fill="none" stroke="#6a5a4a" stroke-width="4" stroke-linecap="round"/><path d="m57 1 3 6 7-1-4 6 4 6-7-1-3 5-3-5-7 1 4-6-4-6 7 1z" fill="#e2551d"/>',
+  big: '<path d="M18 40C16 10 80 10 78 40c-8-16-52-16-60 0z" fill="#26221f"/><path d="M36 17h24v8H36z" fill="#fff"/><path d="M39 21h18" stroke="#26221f" stroke-width="2.5"/>',
   crown: '<path d="M30 29 27 9l12 9 9-13 9 13 12-9-3 20z" fill="#ffc81f"/><circle cx="48" cy="22" r="3" fill="#d8324a"/>',
   letter: '<g transform="rotate(-6 48 80)"><rect x="24" y="66" width="48" height="28" fill="#fff"/><path d="m24 66 24 17 24-17" fill="none" stroke="#b9a98f" stroke-width="2.5"/></g><path d="M31 31c0-17 34-17 34 0z" fill="#7d5a94"/><circle cx="63" cy="23" r="5" fill="#e6b8d8"/>',
   hardhat: '<path d="M27 32a21 21 0 0 1 42 0z" fill="#ffc81f"/><path d="M22 30h52v5H22z" fill="#e0a800"/><path d="M45 11h6v20h-6z" fill="#e0a800"/>',

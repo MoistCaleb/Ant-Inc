@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Queen & Co.</title>
-<meta name="claude:search" content="A playable 3D incremental ant colony game with a corporate theme. Grow from one ant: the queen lays eggs, diggers carve out chambers, foragers form winding trails, and specialists of real ant species arrive one by one with a story, a problem and an ability to teach, building to a biscuit falling from the House. Switch between the surface and a cutaway of the nest. An idle, clicker-style ant farm.">
+<meta name="claude:search" content="A playable 3D incremental ant colony game with a corporate theme. Grow from one ant: the queen lays eggs, diggers carve out chambers, foragers form winding trails, and specialists of real ant species arrive one by one with a story, a problem and an ability to teach, building to a biscuit falling from the House and a war with a rival colony. Switch between the surface and a cutaway of the nest. An idle, clicker-style ant farm.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,500..800&display=swap">
 </head>
@@ -32,6 +32,14 @@
     <label for="diggers"><span>Diggers <output id="diggersOut" for="diggers"></output></span>
       <input id="diggers" type="range" min="0" max="80" step="5"></label>
     <button id="laying" aria-pressed="true">Queen is laying</button>
+  </section>
+  <section id="warBox" hidden>
+    <h2>Security</h2>
+    <p id="warNews"></p>
+    <label for="soldiers" id="soldierRow"><span>Soldiers <output id="soldiersOut" for="soldiers"></output></span>
+      <input id="soldiers" type="range" min="0" max="80" step="5"></label>
+    <button id="march" aria-pressed="false">March on their nest</button>
+    <button id="visit">See their nest</button>
   </section>
   <section id="staffBox">
     <h2>Staff</h2>

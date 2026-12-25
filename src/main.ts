@@ -4,6 +4,7 @@ import { Colony, EGG_COST } from './sim/colony';
 import { CFG } from './sim/config';
 import { State } from './sim/world';
 import { BEATS, introducedBy, type Beat } from './sim/story';
+import { WAR } from './sim/war';
 import { View } from './render/view';
 import { portrait } from './portrait';
 
@@ -111,13 +112,14 @@ function boot(): void {
     if ('rank' in b.offer) {
       const { rank } = b.offer;
       const r = RANKS.find((k) => k.id === rank)!;
-      return { name: r.name, fact: r.fact, effect: `${r.effect(1)}, and more with each rank`, cost: r.cost, buy: () => colony.buyRank(rank), owned: () => colony.ranks[rank] > 0 };
+      return { name: r.name, fact: r.fact, effect: rank === 'soldier' ? 'Some of your ants become soldiers and guard the nest. Each rank makes them stronger.' : `${r.effect(1)}, and more with each rank`, cost: r.cost, buy: () => colony.buyRank(rank), owned: () => colony.ranks[rank] > 0 };
     }
     const { trait } = b.offer;
     const t = TRAITS.find((k) => k.id === trait)!;
     return { name: t.name, fact: t.fact, effect: t.effect, cost: t.cost, buy: () => colony.buyTrait(trait), owned: () => colony.traits.has(trait) };
   };
   let reading: Beat | undefined;
+  let raiding = false;
   const closeMemo = () => {
     reading = undefined;
     $('memo').hidden = true;
@@ -181,13 +183,13 @@ function boot(): void {
       $('nowFace').dataset.who = face?.name ?? '';
       $('nowFace').innerHTML = face ? portrait(face) : '';
     }
-    $('act').textContent = b ? b.act : 'End of act three';
+    $('act').textContent = b ? b.act : 'End of act four';
     $('trouble').textContent = c.weather !== 'clear' ? (b?.trouble ?? '') : '';
     paintDeal($('nowBuy'), open);
     $('nowMore').hidden = !(open || v);
     let share = -1;
     if (!b) {
-      $('nowTitle').textContent = 'The House is next';
+      $('nowTitle').textContent = 'The patio is next';
       $('nowText').textContent = 'That is the story so far. Keep growing: you will need everyone.';
     } else if (v) {
       $('nowTitle').textContent = 'Someone is coming';
@@ -209,6 +211,23 @@ function boot(): void {
     }
     $('bar').hidden = share < 0;
     ($('bar').firstElementChild as HTMLElement).style.width = `${Math.min(100, Math.max(0, share * 100))}%`;
+    const { war } = c;
+    $('warBox').hidden = !war;
+    if (war) {
+      const coming = war.raiders + war.toSend;
+      $('warNews').textContent = war.taken
+        ? `Their nest is yours. ${fmt(war.kills)} rivals beaten, ${fmt(c.world.lost)} of ours lost.`
+        : `${war.march ? `Their nest: ${Math.ceil((war.health / WAR.nestHealth) * 100)}% standing.` : war.underway ? `Raid! ${coming} rival${coming === 1 ? '' : 's'} on the loose.` : 'All quiet.'} ${fmt(war.kills)} beaten, ${fmt(c.world.lost)} lost.`;
+      $('soldierRow').hidden = !c.ranks.soldier;
+      $<HTMLInputElement>('soldiers').value = String(Math.round(c.soldiers * 100));
+      $('soldiersOut').textContent = `${Math.round(c.soldiers * 100)}%`;
+      $('march').hidden = !c.canMarch;
+      press($('march'), war.march);
+      $('march').textContent = war.march ? 'Call them back' : 'March on their nest';
+      $('visit').textContent = war.taken ? 'See the branch' : war.alarm >= 0 ? 'See the raid' : 'See their nest';
+      if (war.underway && !raiding && !reading) say('Raid! Consolidated is coming for the food.');
+      raiding = war.underway;
+    }
     $('nestBox').hidden = !c.unlocked('digging');
     $('staffBox').hidden = !RANKS.some((r) => c.ranks[r.id]) && !c.traits.size;
   };
@@ -294,6 +313,21 @@ function boot(): void {
   $<HTMLInputElement>('diggers').addEventListener('input', (e) => {
     colony.diggers = Number((e.target as HTMLInputElement).value) / 100;
     paint();
+  });
+  $<HTMLInputElement>('soldiers').addEventListener('input', (e) => {
+    colony.soldiers = Number((e.target as HTMLInputElement).value) / 100;
+    paint();
+  });
+  $('march').addEventListener('click', () => {
+    colony.marching = !colony.marching;
+    paint();
+  });
+  $('visit').addEventListener('click', () => {
+    if (!colony.war) return;
+    if (view.inside) look(false);
+    follow(false);
+    const { war } = colony;
+    view.visit(!war.taken && war.alarm >= 0 ? { x: war.x[war.alarm], y: war.y[war.alarm] } : war.at);
   });
   $('laying').addEventListener('click', () => {
     colony.laying = !colony.laying;

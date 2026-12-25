@@ -4,6 +4,9 @@ import type { World } from '../sim/world';
 /** The mound of dug-out soil. It grows with the nest. */
 const mound = { radius: 4, height: 1.5, width: 4 };
 
+/** The rival mound. Flat until there is a rival. */
+export const rival = { x: 0, z: 0, height: 0 };
+
 /** Ground height. Purely visual: the simulation is flat. */
 export function groundHeight(x: number, z: number): number {
   const r2 = x * x + z * z;
@@ -11,7 +14,12 @@ export function groundHeight(x: number, z: number): number {
   const calm = Math.min(1, r / 30);
   const roll = (Math.sin(x * 0.071 + 1.3) * Math.cos(z * 0.063) + Math.sin((x + z) * 0.037) * 0.8) * 0.9 * calm;
   const ring = r - mound.radius;
-  return roll + mound.height * Math.exp(-(ring * ring) / mound.width) - 0.6 * Math.exp(-r2 / 4);
+  let other = 0;
+  if (rival.height) {
+    const q = Math.hypot(x - rival.x, z - rival.z);
+    if (q < 20) other = rival.height * Math.exp(-((q - 6) ** 2) / 9);
+  }
+  return other + roll + mound.height * Math.exp(-(ring * ring) / mound.width) - 0.6 * Math.exp(-r2 / 4);
 }
 
 function hash(x: number, y: number): number {
@@ -100,7 +108,7 @@ export class Terrain {
     this.mesh.receiveShadow = true;
   }
 
-  /** Heaps up more soil. Only the ground near the nest changes. */
+  /** Heaps up more soil. Only the ground near the nests changes. */
   setMound(level: number): void {
     mound.radius = 4 + level * 0.35;
     mound.height = 1.5 + level * 0.24;
@@ -109,7 +117,7 @@ export class Terrain {
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i);
       const z = p.getZ(i);
-      if (x * x + z * z < 900) p.setY(i, groundHeight(x, z));
+      if (x * x + z * z < 900 || Math.hypot(x - rival.x, z - rival.z) < 22) p.setY(i, groundHeight(x, z));
     }
     p.needsUpdate = true;
   }

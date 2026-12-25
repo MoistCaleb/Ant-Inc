@@ -86,6 +86,10 @@ function animate(mat: THREE.Material, kind: 'ant' | 'crumb' | 'shadow', look: Lo
     const body = {
       ant: `// Silver hairs grow on the back only.
             vColor.rgb = mix(vColor.rgb, vec3(0.72, 0.75, 0.80), uSilver * smoothstep(0.32, 0.46, position.y) * step(aLeg.y, 0.01));
+            // Soldiers are the only ants drawn between these sizes. They get the big heads.
+            if (aS.y > 1.5 && aS.y < 2.0 && aLeg.y < 0.01 && position.x > 0.2) {
+              transformed = vec3(0.25, 0.3, 0.0) + (transformed - vec3(0.25, 0.3, 0.0)) * vec3(1.5, 1.6, 1.8);
+            }
             if (aLeg.x > 8.5) {
               float full = aS.z > 0.5 && aS.z < 3.5 ? uCrop : 0.0;
               vec3 waist = vec3(-0.2, 0.3, 0.0);
@@ -217,7 +221,7 @@ export class Ants {
       t[o + 2] = z;
       t[o + 3] = h;
       s[o] = this.phase[i];
-      s[o + 1] = st === State.Inside ? 0 : 1 + ((i * 37) % 17) * 0.012;
+      s[o + 1] = st === State.Inside ? 0 : (st === State.Patrol ? 1.55 : 1) + ((i * 37) % 17) * 0.012;
       s[o + 2] = st === State.CarryHome ? w.cargo[i] + 1 : st === State.Dump && w.load[i] > 0 ? SOIL : 0;
       s[o + 3] = Math.atan2(groundHeight(ax, az) - y, 0.5);
     }

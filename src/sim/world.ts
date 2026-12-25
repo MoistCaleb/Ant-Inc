@@ -1,5 +1,6 @@
 import { CFG } from './config';
 import { Rng } from './rng';
+import { War, WAR } from './war';
 
 export const enum State {
   Search = 0,
@@ -10,6 +11,17 @@ export const enum State {
   Dump = 4,
   /** Part of a team haul: position is set by the haul. */
   Haul = 5,
+  /** A soldier on duty. */
+  Patrol = 6,
+}
+
+/** Something worth drawing that happened in a fight. */
+export interface Effect {
+  kind: 'acid' | 'goo' | 'snap' | 'dead' | 'saved';
+  x: number;
+  y: number;
+  tx: number;
+  ty: number;
 }
 
 /** What evolution has changed. Colony sets these; defaults are a plain ant. */
@@ -25,8 +37,15 @@ export interface Traits {
   tandem: boolean;
   trunk: boolean;
   team: boolean;
-  /** Share of ants that dig. */
+  /** Share of ants that dig, and that fight. */
   diggers: number;
+  soldiers: number;
+  /** Soldier strength: health and bite. */
+  power: number;
+  acid: boolean;
+  snap: boolean;
+  medics: boolean;
+  bomb: boolean;
   moundRadius: number;
 }
 
@@ -39,6 +58,7 @@ export interface Haul {
   h: number;
   kind: number;
   load: number;
+  base: number;
   members: number[];
   /** Seconds left to wait for helpers. */
   wait: number;
@@ -118,11 +138,27 @@ export class World {
   readonly rocks: Rock[] = [];
   readonly hauls: Haul[] = [];
   readonly traits: Traits = {
-    carry: 1, speed: 1, dig: 1, smell: 1, washout: 1, value: 1, tandem: false, trunk: false, team: false, diggers: 0, moundRadius: 5,
+    carry: 1, speed: 1, dig: 1, smell: 1, washout: 1, value: 1, tandem: false, trunk: false, team: false, diggers: 0, soldiers: 0, power: 1, acid: false, snap: false, medics: false, bomb: false,
+    moundRadius: 5,
   };
   /** How worn the ground is, 0 to 1, on the scent grid. */
   readonly wear: Float32Array;
   readonly load = new Float32Array(CFG.maxAnts);
+  /** Nests that ants can bring food to. The first is home. */
+  readonly bases = [{ x: 0, y: 0 }];
+  readonly base = new Uint8Array(CFG.maxAnts);
+  /** 0 to 1. */
+  readonly health = new Float32Array(CFG.maxAnts).fill(1);
+  /** Rescued by medics and on the way home. Nobody attacks them. */
+  readonly wounded = new Uint8Array(CFG.maxAnts);
+  war?: War;
+  /** Ants killed so far. */
+  lost = 0;
+  private readonly dead = new Set<number>();
+  /** Fight effects since the view last looked. */
+  readonly effects: Effect[] = [];
+  /** Food delivered to nests other than the first. */
+  branchDelivered = 0;
   private foodIn = 0;
   private soilIn = 0;
   /** The latest find that nestmates can be led to. */
@@ -196,11 +232,14 @@ export class World {
   }
 
   private spawnSource(): void {
+    // Nobody has picked over the land around a branch, so a good share of finds are there.
+    const branch = this.bases.length > 1 && this.rng.next() < 0.4 ? this.bases[1] : undefined;
     for (let t = 0; t < 200; t++) {
       const a = this.rng.range(0, TAU);
-      const d = this.rng.range(CFG.sourceMinDistance, CFG.sourceMaxDistance);
-      const x = Math.cos(a) * d;
-      const y = Math.sin(a) * d;
+      const d = branch ? this.rng.range(16, 36) : this.rng.range(CFG.sourceMinDistance, CFG.sourceMaxDistance);
+      const x = (branch?.x ?? 0) + Math.cos(a) * d;
+      const y = (branch?.y ?? 0) + Math.sin(a) * d;
+      if (branch && Math.hypot(x, y) > 106) continue;
       if (!this.isFree(x, y, 6)) continue;
       // Bigger colonies get bigger finds, or piles would vanish in seconds.
       this.addSource(x, y, Math.round(this.rng.range(150, 400) + this.count * this.traits.carry * this.rng.range(2, 5)));
@@ -211,6 +250,8 @@ export class World {
   private isFree(x: number, y: number, margin: number): boolean {
     if (Math.max(Math.abs(x), Math.abs(y)) > this.half - margin - 2) return false;
     if (Math.hypot(x, y) < CFG.nestClearance - 4) return false;
+    // Nothing worth eating grows on a rival's doorstep.
+    if (this.war && Math.hypot(x - this.war.at.x, y - this.war.at.y) < (this.war.taken ? 12 : 28)) return false;
     if (this.rocks.some((k) => Math.hypot(k.x - x, k.y - y) < k.r + margin)) return false;
     return !this.sources.some((s) => Math.hypot(s.x - x, s.y - y) < s.radius + margin);
   }
@@ -275,6 +316,56 @@ export class World {
   isDigger(i: number): boolean {
     return ((i + 1) * 0.6180339887) % 1 < this.traits.diggers;
   }
+  isSoldier(i: number): boolean {
+    const f = ((i + 1) * 0.6180339887) % 1;
+    return f >= this.traits.diggers && f < this.traits.diggers + this.traits.soldiers;
+  }
+  /** Can be attacked. */
+  exposed(i: number): boolean {
+    return this.state[i] !== State.Inside && !this.wounded[i];
+  }
+  random(): number {
+    return this.rng.next();
+  }
+  effect(kind: Effect['kind'], x: number, y: number, tx = x, ty = y): void {
+    if (this.effects.length < 150) this.effects.push({ kind, x, y, tx, ty });
+  }
+
+  /** A rival nest appears. Its place depends only on the map, so a loaded game finds it again. */
+  startWar(): War {
+    if (this.war) return this.war;
+    let at: { x: number; y: number } = { x: WAR.distance, y: 0 };
+    let room = -Infinity;
+    for (let k = 0; k < 72; k++) {
+      const a = (k / 72) * TAU + this.seed;
+      const p = { x: Math.cos(a) * WAR.distance, y: Math.sin(a) * WAR.distance };
+      const gap = Math.min(20, ...this.rocks.map((r) => Math.hypot(r.x - p.x, r.y - p.y) - r.r));
+      if (gap > room) [room, at] = [gap, p];
+    }
+    for (let i = this.sources.length - 1; i >= 0; i--) {
+      const s = this.sources[i];
+      if (s.giant || Math.hypot(s.x - at.x, s.y - at.y) > 28) continue;
+      this.sources.splice(i, 1);
+      this.sourceVersion++;
+      this.respawns.push(this.time + CFG.sourceRespawn);
+    }
+    this.war = new War(this, at);
+    return this.war;
+  }
+
+  /** The rival nest starts working for us. */
+  openBranch(): void {
+    if (this.war && this.bases.length === 1) this.bases.push(this.war.at);
+  }
+
+  private nearestBase(x: number, y: number): number {
+    let best = 0;
+    this.bases.forEach((b, k) => {
+      const c = this.bases[best];
+      if (Math.hypot(b.x - x, b.y - y) < Math.hypot(c.x - x, c.y - y)) best = k;
+    });
+    return best;
+  }
 
   setPopulation(n: number): void {
     const target = Math.max(1, Math.min(CFG.maxAnts, Math.round(n)));
@@ -290,7 +381,8 @@ export class World {
       this.y[i] = this.py[i] = 0;
       this.state[i] = State.Inside;
       this.wait[i] = this.rng.range(0, stagger);
-      this.remembers[i] = 0;
+      this.remembers[i] = this.base[i] = this.wounded[i] = this.load[i] = 0;
+      this.health[i] = 1;
       this.wob[i] = 0;
       this.pace[i] = this.rng.range(0.85, 1.15);
       this.tripStart[i] = this.time;
@@ -338,8 +430,11 @@ export class World {
     this.px.set(this.x);
     this.py.set(this.y);
     this.lastInCell.fill(-1);
+    this.war?.index();
     for (let i = 0; i < this.count; i++) this.stepAnt(i, dt);
     this.stepHauls(dt);
+    this.war?.step(dt);
+    this.bury();
     if (this.tick % CFG.scentEvery === 0) this.fadeScent(dt * CFG.scentEvery);
 
     for (let i = this.respawns.length - 1; i >= 0; i--) {
@@ -356,6 +451,10 @@ export class World {
       return;
     }
     if (this.state[i] === State.Inside) this.leaveNest(i);
+    if (this.state[i] === State.Patrol) {
+      this.stepSoldier(i, dt);
+      return;
+    }
     if (this.state[i] === State.Dump) {
       this.stepDigger(i, dt);
       return;
@@ -366,6 +465,10 @@ export class World {
     const y = this.y[i];
     const h = this.heading[i];
     const st = this.state[i];
+    // Everything about going home is measured from this ant's own nest.
+    const nest = this.bases[this.base[i]];
+    const hx = x - nest.x;
+    const hy = y - nest.y;
 
     this.wob[i] = this.wob[i] * 0.94 + (this.rng.next() - 0.5) * CFG.wobble;
     let want = h + this.wob[i] * CFG.searchWobble;
@@ -407,18 +510,18 @@ export class World {
         if (this.onTrail) {
           want = h + turn + this.wob[i] * 0.3;
           // Trails lead away from home, so never follow one backwards.
-          const away = Math.atan2(y, x);
+          const away = Math.atan2(hy, hx);
           const d = angleDelta(h, away);
           if (Math.abs(d) > 1.9) want = h + Math.sign(d) * 1.2;
         }
       }
     } else {
-      const d2 = x * x + y * y;
+      const d2 = hx * hx + hy * hy;
       if (d2 < CFG.nestRadius * CFG.nestRadius) {
         this.enterNest(i);
         return;
       }
-      want = this.followTrail(x, y, h, Math.atan2(-y, -x) + this.lie(x, y), d2 < 30) + this.wob[i] * 0.4;
+      want = this.followTrail(x, y, h, Math.atan2(-hy, -hx) + this.lie(x, y, hx, hy), d2 < 30) + this.wob[i] * 0.4;
       if (st === State.CarryHome) {
         const fresh = Math.max(0.3, 1 - this.clock[i] / 60);
         // Mark the middle of the trail, not this ant's own lane, or the trail would creep sideways.
@@ -442,7 +545,7 @@ export class World {
     const maxTurn = CFG.turnRate * dt;
     const turn = Math.max(-maxTurn, Math.min(maxTurn, angleDelta(h, want)));
     const nh = h + turn;
-    let v = CFG.speed * this.pace[i] * this.traits.speed * (st === State.CarryHome ? 0.85 : this.traits.tandem && this.remembers[i] ? CFG.taughtBonus : 1) * this.road(x, y) * dt;
+    let v = CFG.speed * this.pace[i] * this.traits.speed * (st === State.CarryHome ? 0.85 : this.traits.tandem && this.remembers[i] ? CFG.taughtBonus : 1) * this.road(x, y) * (this.wounded[i] ? 0.5 : 1) * dt;
     const cos = Math.cos(nh);
     const sin = Math.sin(nh);
 
@@ -506,9 +609,9 @@ export class World {
    * How the lie of the land bends a walk home. It is the same for every ant passing a spot,
    * so trails wind gently, and routes from neighbouring food tend to join.
    */
-  private lie(x: number, y: number): number {
+  private lie(x: number, y: number, hx: number, hy: number): number {
     const [a, b, c] = this.bendPhase;
-    const calm = Math.min(1, Math.hypot(x, y) / 25);
+    const calm = Math.min(1, Math.hypot(hx, hy) / 25);
     return CFG.bend * calm * Math.sin(x * 0.085 + a + 1.6 * Math.sin(y * 0.05 + b)) * Math.cos(y * 0.075 + c);
   }
 
@@ -552,6 +655,7 @@ export class World {
     this.load[i] = load;
     this.state[i] = State.CarryHome;
     this.cargo[i] = src.kind;
+    this.base[i] = this.nearestBase(src.x, src.y);
     this.remembers[i] = 1;
     this.memX[i] = src.x;
     this.memY[i] = src.y;
@@ -599,6 +703,159 @@ export class World {
     this.y[i] = y + Math.sin(h) * v;
   }
 
+  // ------------------------------------------------------------- fighting
+
+  private readonly step2 = { x: 0, y: 0, h: 0 };
+  /** One pace for anything that is not on a trail: turns, goes around rocks, stays on the map. */
+  walk(x: number, y: number, h: number, want: number, pace: number, maxTurn: number): { x: number; y: number; h: number } {
+    const id = this.rockNear[this.cell(x, y)];
+    const rock = id ? this.rocks[id - 1] : undefined;
+    if (rock) {
+      const to = Math.atan2(rock.y - y, rock.x - x);
+      const off = angleDelta(to, want);
+      if (Math.abs(off) < Math.PI / 2) want = to + (off >= 0 ? 1 : -1) * (Math.PI / 2 + 0.05);
+    }
+    h += Math.max(-maxTurn, Math.min(maxTurn, angleDelta(h, want)));
+    x += Math.cos(h) * pace;
+    y += Math.sin(h) * pace;
+    if (rock) {
+      const d = Math.hypot(x - rock.x, y - rock.y) || 1;
+      const min = rock.r + 0.5;
+      if (d < min) {
+        x = rock.x + ((x - rock.x) / d) * min;
+        y = rock.y + ((y - rock.y) / d) * min;
+      }
+    }
+    const lim = this.half - 1;
+    const m = this.step2;
+    m.x = Math.max(-lim, Math.min(lim, x));
+    m.y = Math.max(-lim, Math.min(lim, y));
+    m.h = h;
+    return m;
+  }
+
+  /** Soldiers circle the nest, run at raiders, and march on the rival when ordered. */
+  private stepSoldier(i: number, dt: number): void {
+    const { traits, war } = this;
+    const x = this.x[i];
+    const y = this.y[i];
+    const d = Math.hypot(x, y);
+    // Badly hurt, or given another job: go in.
+    if (this.health[i] < 0.3 || !this.isSoldier(i)) {
+      this.state[i] = State.EmptyHome;
+      this.base[i] = this.nearestBase(x, y);
+      return;
+    }
+    this.clock[i] += dt;
+    this.wob[i] = this.wob[i] * 0.94 + (this.rng.next() - 0.5) * CFG.wobble;
+    let pace = CFG.speed * 1.1 * traits.speed;
+    let want = this.heading[i] + this.wob[i] * 0.5;
+    const foe = war ? war.nearestFoe(x, y, WAR.sight) : -1;
+    // On a march, soldiers stand in rings around the entrance and let the enemy come out to them.
+    const atGate = !!war && war.march && Math.hypot(war.at.x - x, war.at.y - y) < 4 + (i % 12) * 0.7;
+    if (war && foe >= 0) {
+      const dx = war.x[foe] - x;
+      const dy = war.y[foe] - y;
+      const far = Math.hypot(dx, dy);
+      want = Math.atan2(dy, dx);
+      const bite = WAR.soldierBite * traits.power;
+      if (atGate) {
+        pace *= 0.1;
+        war.hitNest(bite * 0.5 * dt);
+      }
+      if (far < WAR.reach) {
+        pace *= 0.1;
+        war.hurt(foe, bite * dt);
+        if (traits.snap && this.clock[i] > WAR.snapEvery) {
+          this.clock[i] = 0;
+          war.hurt(foe, WAR.snapBite * traits.power);
+          war.fling(foe, x, y, 4);
+          this.effect('snap', x, y, war.x[foe], war.y[foe]);
+        }
+      } else if (traits.acid && far < WAR.acidReach) {
+        pace *= 0.4;
+        war.hurt(foe, bite * 0.7 * dt);
+        if (this.rng.next() < 0.06) this.effect('acid', x, y, war.x[foe], war.y[foe]);
+      }
+    } else if (war && war.march && !war.taken) {
+      const dx = war.at.x - x;
+      const dy = war.at.y - y;
+      want = Math.atan2(dy, dx) + this.wob[i] * 0.8;
+      if (atGate) {
+        want = Math.atan2(dy, dx);
+        pace *= 0.02;
+        war.hitNest(WAR.soldierBite * traits.power * dt);
+      }
+    } else if (war && war.alarm >= 0) {
+      want = Math.atan2(war.y[war.alarm] - y, war.x[war.alarm] - x) + this.wob[i] * 0.5;
+    } else {
+      pace *= 0.5;
+      this.health[i] = Math.min(1, this.health[i] + dt * 0.03);
+      const beat = traits.moundRadius + 9 + (i % 9) * 1.4;
+      // Walk around the nest, half each way.
+      const around = Math.atan2(y, x) + (i & 1 ? 1 : -1) * (Math.PI / 2);
+      want = around + Math.max(-1.2, Math.min(1.2, (d - beat) * 0.15)) * (i & 1 ? 1 : -1) + this.wob[i] * 0.4;
+    }
+    const m = this.walk(x, y, this.heading[i], want, pace * this.pace[i] * dt, CFG.turnRate * dt);
+    // Keep a little space, so a squad does not pile into one ant.
+    const c = this.cell(m.x, m.y);
+    const j = this.lastInCell[c];
+    if (j >= 0) {
+      const dx = m.x - this.x[j];
+      const dy = m.y - this.y[j];
+      const q = Math.hypot(dx, dy);
+      if (q > 1e-3 && q < 1.3) {
+        m.x += (dx / q) * 0.15;
+        m.y += (dy / q) * 0.15;
+      }
+    }
+    this.lastInCell[c] = i;
+    this.x[i] = m.x;
+    this.y[i] = m.y;
+    this.heading[i] = m.h;
+  }
+
+  hurtAnt(i: number, damage: number): void {
+    if (this.health[i] <= 0) return;
+    const soldier = this.isSoldier(i);
+    this.health[i] -= damage / (soldier ? WAR.soldierHealth * this.traits.power : WAR.workerHealth);
+    if (this.health[i] > 0) return;
+    // War never finishes a colony off.
+    const spared = this.count - this.dead.size <= 10;
+    if (spared || (this.traits.medics && this.rng.next() < WAR.rescue)) {
+      this.health[i] = 0.05;
+      if (this.state[i] === State.Haul) return;
+      this.wounded[i] = 1;
+      this.state[i] = State.EmptyHome;
+      this.base[i] = this.nearestBase(this.x[i], this.y[i]);
+      this.effect('saved', this.x[i], this.y[i]);
+      return;
+    }
+    this.dead.add(i);
+    // As in the real species, only the small workers burst.
+    if (this.traits.bomb && !soldier) {
+      this.effect('goo', this.x[i], this.y[i]);
+      this.war?.blast(this.x[i], this.y[i]);
+    } else this.effect('dead', this.x[i], this.y[i]);
+  }
+
+  /** Removes the dead, filling each gap with the last ant. */
+  private bury(): void {
+    if (!this.dead.size) return;
+    this.lost += this.dead.size;
+    for (const i of [...this.dead].sort((a, b) => b - a)) {
+      const last = --this.count;
+      for (const g of this.hauls) {
+        g.members = g.members.filter((m) => m !== i).map((m) => (m === last ? i : m));
+      }
+      for (const a of [
+        this.x, this.y, this.px, this.py, this.heading, this.state, this.cargo, this.remembers, this.memX, this.memY, this.scout,
+        this.wob, this.pace, this.wait, this.clock, this.tripStart, this.load, this.base, this.health, this.wounded,
+      ]) a[i] = a[last];
+    }
+    this.dead.clear();
+  }
+
   // ----------------------------------------------------------- team hauls
 
   /** Helps with a chunk being lifted nearby, or starts lifting one. */
@@ -612,11 +869,12 @@ export class World {
       if (src.giant) load = Math.min(load, src.amount);
       if (this.hauls.length >= 48 || (src.giant ? src.amount <= 0 : src.amount < load * 2 || this.rng.next() > 0.12)) return false;
       src.amount -= load;
-      const a = Math.atan2(-src.y, -src.x) + this.rng.range(-0.9, 0.9);
+      const to = this.bases[this.nearestBase(src.x, src.y)];
+      const a = Math.atan2(to.y - src.y, to.x - src.x) + this.rng.range(-0.9, 0.9);
       const r = src.radius + 1.8;
       const x = src.x + Math.cos(a) * r;
       const y = src.y + Math.sin(a) * r;
-      g = { x, y, px: x, py: y, h: a, kind: src.kind, load, members: [], wait: CFG.teamWait, moving: false };
+      g = { x, y, px: x, py: y, h: a, kind: src.kind, load, base: this.nearestBase(src.x, src.y), members: [], wait: CFG.teamWait, moving: false };
       this.hauls.push(g);
       this.checkEmpty(src);
     }
@@ -637,17 +895,21 @@ export class World {
         g.wait -= dt;
         g.moving = g.members.length === CFG.teamSize || g.wait <= 0;
       } else {
-        const d2 = g.x * g.x + g.y * g.y;
+        const nest = this.bases[g.base];
+        const hx = g.x - nest.x;
+        const hy = g.y - nest.y;
+        const d2 = hx * hx + hy * hy;
         if (d2 < 9) {
-          this.arrive(g.load);
+          this.arrive(g.load, g.base);
           for (const i of g.members) {
+            this.base[i] = g.base;
             this.state[i] = State.Haul;
             this.enterNest(i);
           }
           this.hauls.splice(n, 1);
           continue;
         }
-        let want = this.followTrail(g.x, g.y, g.h, Math.atan2(-g.y, -g.x) + this.lie(g.x, g.y), d2 < 60);
+        let want = this.followTrail(g.x, g.y, g.h, Math.atan2(-hy, -hx) + this.lie(g.x, g.y, hx, hy), d2 < 60);
         const rockId = this.rockNear[this.cell(g.x, g.y)];
         const rock = rockId ? this.rocks[rockId - 1] : undefined;
         if (rock) {
@@ -691,7 +953,8 @@ export class World {
     }
   }
 
-  private arrive(amount: number): void {
+  private arrive(amount: number, base: number): void {
+    if (base) this.branchDelivered += amount;
     this.foodIn += amount * this.traits.value;
     this.delivered += amount;
     this.buckets[this.bucketSecond] += amount;
@@ -699,14 +962,17 @@ export class World {
 
   private enterNest(i: number): void {
     if (this.state[i] === State.CarryHome) {
-      this.arrive(this.load[i]);
+      this.arrive(this.load[i], this.base[i]);
       this.load[i] = 0;
       if (this.traits.tandem) this.offerTip(i);
       const trip = this.time - this.tripStart[i];
       this.avgTrip = this.avgTrip ? this.avgTrip + (trip - this.avgTrip) * 0.02 : trip;
     }
     this.state[i] = State.Inside;
-    this.wait[i] = this.isDigger(i) ? CFG.digSeconds * this.rng.range(0.7, 1.3) : this.rng.range(CFG.restMin, CFG.restMax);
+    const hurt = 1 - this.health[i];
+    this.health[i] = 1;
+    this.wounded[i] = 0;
+    this.wait[i] = hurt > 0.3 ? 6 : this.isDigger(i) ? CFG.digSeconds * this.rng.range(0.7, 1.3) : this.rng.range(CFG.restMin, CFG.restMax);
   }
 
   /** A returning forager offers to lead others, if its pile will still be there when they arrive. */
@@ -723,7 +989,17 @@ export class World {
     this.tripStart[i] = this.time;
     this.scout[i] = this.rng.next() < CFG.scoutChance ? 1 : 0;
     let h = this.rng.range(0, TAU);
-    if (this.isDigger(i)) {
+    const nest = this.bases[this.base[i]];
+    if (this.isSoldier(i)) {
+      this.state[i] = State.Patrol;
+      this.remembers[i] = 0;
+    } else if (this.isDigger(i) && this.base[i]) {
+      // Digging happens at head office.
+      this.base[i] = 0;
+      this.remembers[i] = 0;
+      this.state[i] = State.EmptyHome;
+      h = Math.atan2(-nest.y, -nest.x);
+    } else if (this.isDigger(i)) {
       this.state[i] = State.Dump;
       this.remembers[i] = 0;
       this.load[i] = this.traits.dig;
@@ -733,32 +1009,32 @@ export class World {
       this.memX[i] = this.tip.x;
       this.memY[i] = this.tip.y;
     }
-    if (this.state[i] === State.Dump) {
+    if (this.state[i] !== State.Search) {
       // Any direction will do.
-    } else if (this.remembers[i]) h = Math.atan2(this.memY[i], this.memX[i]);
-    else if (!this.scout[i]) h = this.chooseTrail(h);
+    } else if (this.remembers[i]) h = Math.atan2(this.memY[i] - nest.y, this.memX[i] - nest.x);
+    else if (!this.scout[i]) h = this.chooseTrail(h, nest.x, nest.y);
     this.heading[i] = h;
-    this.x[i] = this.px[i] = Math.cos(h) * CFG.nestRadius * 1.05;
-    this.y[i] = this.py[i] = Math.sin(h) * CFG.nestRadius * 1.05;
+    this.x[i] = this.px[i] = nest.x + Math.cos(h) * CFG.nestRadius * 1.05;
+    this.y[i] = this.py[i] = nest.y + Math.sin(h) * CFG.nestRadius * 1.05;
   }
 
   /** Stronger trails out of the nest attract proportionally more ants. */
-  private chooseTrail(fallback: number): number {
+  private chooseTrail(fallback: number, x: number, y: number): number {
     const spokes = 64;
     let total = 0;
-    for (let k = 0; k < spokes; k++) total += this.spokeScent(k, spokes);
+    for (let k = 0; k < spokes; k++) total += this.spokeScent(k, spokes, x, y);
     if (total < 0.15) return fallback;
     let pick = this.rng.next() * total;
     for (let k = 0; k < spokes; k++) {
-      pick -= this.spokeScent(k, spokes);
+      pick -= this.spokeScent(k, spokes, x, y);
       if (pick <= 0) return (k / spokes) * TAU;
     }
     return fallback;
   }
 
-  private spokeScent(k: number, spokes: number): number {
+  private spokeScent(k: number, spokes: number, x: number, y: number): number {
     const a = (k / spokes) * TAU;
-    return this.scent[this.scentCell(Math.cos(a) * 6, Math.sin(a) * 6)];
+    return this.scent[this.scentCell(x + Math.cos(a) * 6, y + Math.sin(a) * 6)];
   }
 
   /** Lays scent and wakes the tile it lands on. */

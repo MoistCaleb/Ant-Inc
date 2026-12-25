@@ -15,4 +15,5 @@ Current stage: step 2, the economy: eggs, housing, digging, abilities and saving
 - `src/sim` holds the rules. It never touches graphics, and the same seed always replays the same way.
 - `src/render` draws the colony with Three.js.
 - `src/sim/story.ts` is the script: who arrives, when, why, and what they teach.
+- `src/sim/war.ts` runs the rival colony: raids, fighting and the siege.
 - `src/sim/abilities.ts` lists every ability with its species and fact. `npm test` checks that each one pays off.

@@ -3,6 +3,7 @@ import { MapControls } from 'three/examples/jsm/controls/MapControls.js';
 import type { Colony } from '../sim/colony';
 import { BISCUIT_CHUNKS, type Weather } from '../sim/story';
 import { State } from '../sim/world';
+import { Battle, placeRival } from './battle';
 import { AntBatch, Ants, Chunks, dress, Eggs } from './ants';
 import { NestView } from './nest';
 import { Biscuit, buildScenery, FoodPiles, Rain } from './scenery';
@@ -38,6 +39,7 @@ export class View {
   private readonly guest = new AntBatch(1);
   private readonly biscuit = new Biscuit();
   private readonly rain = new Rain();
+  private readonly battle = new Battle();
   private readonly sun = new THREE.DirectionalLight('#fff0d0', 2.5);
   private readonly sky = new THREE.HemisphereLight('#eaf6ff', '#a87f52', 1.9);
   /** Whether the camera is walking in with a visitor. */
@@ -75,7 +77,7 @@ export class View {
     sc.left = sc.bottom = -125;
     sc.right = sc.top = 125;
     sc.far = 420;
-    this.scene.add(sun, this.sky, this.guest.group, this.biscuit.group, this.rain.lines, this.ants.batch.group, this.chunks.mesh, this.brood.mesh);
+    this.scene.add(sun, this.sky, this.guest.group, this.biscuit.group, this.rain.lines, this.battle.group, this.ants.batch.group, this.chunks.mesh, this.brood.mesh);
     this.nest = new NestView(canvas);
 
     this.controls = new MapControls(this.camera, canvas);
@@ -163,6 +165,16 @@ export class View {
     this.camera.position.sub(this.controls.target).setLength(17).add(this.controls.target);
   }
 
+  /** Looks at the rival nest, over the shoulder of anyone marching on it. */
+  visit(at: { x: number; y: number }): void {
+    this.follow = -1;
+    this.followGuest = false;
+    const k = 1 / Math.max(1, Math.hypot(at.x, at.y));
+    this.controls.target.set(at.x, 1, at.y);
+    this.camera.position.set(at.x * (1 - 40 * k), 21, at.y * (1 - 40 * k));
+    this.controls.update();
+  }
+
   /** Ground position under a point on the canvas. */
   pick(clientX: number, clientY: number): { x: number; y: number } | undefined {
     const r = this.renderer.domElement.getBoundingClientRect();
@@ -187,6 +199,7 @@ export class View {
     }
 
     if (this.inside) {
+      world.effects.length = 0;
       this.nest.render(this.renderer, colony, frameSeconds, w / Math.max(1, h), (w - this.inset) / Math.max(1, h), running);
       return;
     }
@@ -223,7 +236,7 @@ export class View {
       this.terrain.update(world);
       this.trailClock = 0;
     }
-    if (colony.housing !== this.moundLevel) {
+    if (placeRival(world.war) || colony.housing !== this.moundLevel) {
       this.moundLevel = colony.housing;
       this.terrain.setMound(colony.housing);
       this.renderer.shadowMap.needsUpdate = true;
@@ -248,6 +261,7 @@ export class View {
     dress(this.ants.batch.look, colony);
     this.ants.update(world, alpha, this.camera.position.distanceTo(t));
     this.chunks.update(world, alpha);
+    this.battle.update(world.war, colony.traits.has('super'), world.effects, alpha, this.camera.position.distanceTo(t) < 60, frameSeconds);
     // Sunbathing: half the brood is laid out on the sunny side of the mound.
     const sunny = colony.traits.has('sun') ? colony.eggs.slice(Math.ceil(colony.eggs.length / 2)) : [];
     this.brood.update(sunny, (k, out) => {

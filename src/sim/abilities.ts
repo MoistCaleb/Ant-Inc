@@ -1,7 +1,7 @@
 /** Everything the colony can evolve. Each one is a real ant trait. Data only: effects live in Colony.applyTraits. */
 
-export type RankId = 'jaws' | 'stride' | 'queen' | 'dig' | 'antennae';
-export type TraitId = 'tandem' | 'sun' | 'crop' | 'trunk' | 'bivouac' | 'team';
+export type RankId = 'jaws' | 'stride' | 'queen' | 'dig' | 'antennae' | 'soldier';
+export type TraitId = 'tandem' | 'sun' | 'crop' | 'trunk' | 'bivouac' | 'team' | 'acid' | 'medics' | 'snap' | 'bomb' | 'super';
 
 export interface Rank {
   id: RankId;
@@ -29,6 +29,7 @@ export const SPEED = (r: number) => 1 + 0.1 * r;
 export const LAY = (r: number) => 1 + 0.25 * r;
 export const DIG = (r: number) => 1 + 0.25 * r;
 export const VALUE = (r: number) => 1 + 0.08 * r;
+export const POWER = (r: number) => 1 + 0.2 * (r - 1);
 export const SMELL = (r: number) => 1 + 0.35 * r;
 
 const times = (n: number) => `${n.toFixed(2).replace(/0$/, '')}×`;
@@ -58,6 +59,11 @@ export const RANKS: Rank[] = [
     id: 'antennae', name: 'High-definition antennae', species: 'Florida carpenter ant, Camponotus floridanus',
     fact: 'Ants have around 400 smell receptors, four to five times more than most insects.',
     cost: 200, growth: 2.4, max: 8, effect: (r) => `${times(SMELL(r))} smell range, ${times(VALUE(r))} food quality`,
+  },
+  {
+    id: 'soldier', name: 'Big-headed soldiers', species: 'Big-headed ant, Pheidole',
+    fact: 'Their soldiers have huge heads packed with jaw muscle. Faced with fierce rivals, colonies raise bigger ones.',
+    cost: 30000, growth: 1.7, max: 10, effect: (r) => `${times(POWER(r))} soldier strength`,
   },
 ];
 
@@ -91,5 +97,30 @@ export const TRAITS: Trait[] = [
     id: 'team', name: 'Team haul', species: 'Longhorn crazy ant, Paratrechina longicornis',
     fact: 'Crazy ants carry huge loads together. The crowd supplies the muscle while one informed ant steers.',
     cost: 45000, effect: 'Six ants carry a giant chunk home, worth three loads each.',
+  },
+  {
+    id: 'acid', name: 'Acid spray', species: 'Red wood ant, Formica',
+    fact: 'Wood ants spray formic acid at anything that threatens the nest. Up close it smells of vinegar.',
+    cost: 80000, effect: 'Soldiers spray acid over the front line, hitting rivals before they get close.',
+  },
+  {
+    id: 'medics', name: 'Battlefield medics', species: 'Matabele ant, Megaponera analis',
+    fact: 'They carry their wounded home and treat infected wounds. Only 22% of treated ants died, against 90% left alone.',
+    cost: 120000, effect: 'Two in three ants that would have died limp home and recover.',
+  },
+  {
+    id: 'snap', name: 'Trap jaws', species: 'Trap-jaw ant, Odontomachus bauri',
+    fact: 'Their jaws snap shut at up to 230 km/h. They also fire them at the ground to fling themselves out of trouble.',
+    cost: 170000, effect: 'Every few seconds a soldier snaps, hitting hard and flinging a rival through the air.',
+  },
+  {
+    id: 'bomb', name: 'Exploding workers', species: 'Exploding ant, Colobopsis explodens',
+    fact: 'Cornered workers burst their own bodies and cover the enemy in sticky, toxic yellow goo.',
+    cost: 230000, effect: 'Workers that fall in battle burst, badly hurting every rival nearby.',
+  },
+  {
+    id: 'super', name: 'Supercolony', species: 'Argentine ant, Linepithema humile',
+    fact: 'One Argentine ant supercolony runs for 6,000 km around the coast of Europe. Ants from different nests in it do not fight.',
+    cost: 300000, effect: 'The rival nest becomes your branch office. Ants deliver food to whichever nest is closer.',
   },
 ];

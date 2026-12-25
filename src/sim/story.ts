@@ -1,8 +1,9 @@
 import type { RankId, TraitId } from './abilities';
 import type { Colony } from './colony';
+import { WAR } from './war';
 
 export type Weather = 'clear' | 'cold' | 'heat' | 'rain' | 'flood';
-export type Hat = 'crown' | 'letter' | 'hardhat' | 'shades' | 'chef' | 'helmet' | 'cap' | 'bandana' | 'scarf' | 'none';
+export type Hat = 'crown' | 'letter' | 'hardhat' | 'shades' | 'chef' | 'helmet' | 'cap' | 'bandana' | 'scarf' | 'tie' | 'medic' | 'fuse' | 'big' | 'none';
 
 export interface Person {
   name: string;
@@ -33,6 +34,8 @@ const queen: Person = { name: 'The Queen', job: 'Founder', color: '#7a2f1c', hat
 const ONE = 'Act one: The startup';
 const TWO = 'Act two: Growing pains';
 const THREE = 'Act three: The biscuit';
+const FOUR = 'Act four: Hostile takeover';
+const linda: Person = { name: 'Linda', job: 'Argentine ant, Consolidated Colonies', color: '#c4210f', hat: 'tie' };
 
 /** The story, in order. One beat at a time. */
 export const BEATS: Beat[] = [
@@ -109,6 +112,46 @@ export const BEATS: Beat[] = [
     id: 'house', act: THREE, who: queen, title: 'Property of the House',
     memo: 'I have eaten my share of the biscuit and I have been thinking. That was one. From one plate. Somewhere up there is a place where biscuits simply sit in a tin. I want the tin. I want the House. Start planning.',
     goal: 'Carry the biscuit home', progress: (c) => [BISCUIT_CHUNKS - c.biscuitLeft, BISCUIT_CHUNKS],
+  },
+  {
+    id: 'rivals', act: FOUR, who: linda, title: 'An offer from Consolidated',
+    memo: 'Hi! Linda, Consolidated Colonies. We heard about the biscuit. We have moved in next door, and we would love to acquire you. There is no form to sign. Our people will simply come over and start taking things.',
+    goal: '', progress: () => [1, 1], walksIn: true,
+  },
+  {
+    id: 'heddie', act: FOUR, who: { name: 'Heddie', job: 'Big-headed ant, security', color: '#a55a2a', hat: 'big' }, title: 'You have no security',
+    memo: 'I just watched them walk in the front door. Nobody stopped them. One of yours held it OPEN. You need big heads in this company, and I mean that literally. Give me some of your ants and plenty of food.',
+    goal: 'Live through a raid', progress: (c) => [c.war?.raids ?? 0, 1], offer: { rank: 'soldier' }, walksIn: true,
+  },
+  {
+    id: 'acid', act: FOUR, who: { name: 'Rufus', job: 'Red wood ant, wellness', color: '#b8361f', hat: 'shades' }, title: 'About my other skill',
+    memo: 'I came here for the sun, and people keep raiding my sun. So. There is something I left off my application. Stand behind me. No, further. You know that vinegar smell? That is me being calm.',
+    goal: 'Beat 40 rivals', progress: (c) => [c.war?.kills ?? 0, 40], offer: { trait: 'acid' },
+  },
+  {
+    id: 'mabel', act: FOUR, who: { name: 'Dr Mabel', job: 'Matabele ant, medical', color: '#4b2a35', hat: 'medic' }, title: 'You just leave them there?',
+    memo: 'I passed eleven of your wounded on my way in. Eleven. All treatable. You carry crumbs home, you carried a BISCUIT home, and you did not think to carry Kevin? Kevin is fine now. You are welcome.',
+    goal: 'Beat 150 rivals', progress: (c) => [c.war?.kills ?? 0, 150], offer: { trait: 'medics' }, walksIn: true,
+  },
+  {
+    id: 'snap', act: FOUR, who: { name: 'Jax', job: 'Trap-jaw ant, conflict resolution', color: '#8c4a1e', hat: 'none' }, title: 'Watch this',
+    memo: 'Hold this pebble. Now look over there. See it? That was your pebble. I can do that to a pebble, a rival, or myself if a meeting runs long. It is all in the jaw.',
+    goal: 'Beat 350 rivals', progress: (c) => [c.war?.kills ?? 0, 350], offer: { trait: 'snap' }, walksIn: true,
+  },
+  {
+    id: 'boomer', act: FOUR, who: { name: 'Boomer', job: 'Exploding ant, retirement planning', color: '#d9a21b', hat: 'fuse' }, title: 'Our retirement plan',
+    memo: 'People ask, Boomer, what is the retirement plan? And I tell them it is quick, it is yellow, and everyone nearby will remember it. Teach the workers this and nobody will corner them twice.',
+    goal: 'Beat 650 rivals', progress: (c) => [c.war?.kills ?? 0, 650], offer: { trait: 'bomb' }, walksIn: true,
+  },
+  {
+    id: 'merger', act: FOUR, who: linda, title: 'Under new management',
+    memo: 'Hi! Linda again. So that was a very strong counter-offer. The thing about my people is, we do not mind who is in charge, as long as there is one big family. Put us on the payroll and this nest is yours. We already changed the sign.',
+    goal: 'Take the rival nest', progress: (c) => [Math.round((1 - (c.war ? c.war.health / WAR.nestHealth : 1)) * 100), 100], offer: { trait: 'super' },
+  },
+  {
+    id: 'patio', act: FOUR, who: queen, title: 'The view from the branch office',
+    memo: 'I had myself carried to the new branch. From the top of the mound you can see the House properly. There is a patio in the way. Stone, hot as a pan, with gaps as deep as a nest. Nobody has ever crossed it. Good. Nobody is ahead of us in the queue.',
+    goal: 'Bring 50,000 food to the branch office', progress: (c) => [c.world.branchDelivered, 50000],
   },
 ];
 

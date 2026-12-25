@@ -1,8 +1,9 @@
 import {
-  CARRY, DIG, LAY, RANKS, SMELL, SPEED, TRAITS, VALUE, type RankId, type TraitId,
+  CARRY, DIG, LAY, POWER, RANKS, SMELL, SPEED, TRAITS, VALUE, type RankId, type TraitId,
 } from './abilities';
 import { CFG } from './config';
 import { BEATS, BISCUIT_CHUNKS, beatIndex, introducedBy, type Beat, type Weather } from './story';
+import { WAR, type War } from './war';
 import { World, type Source } from './world';
 
 export const EGG_COST = 3;
@@ -37,6 +38,8 @@ export interface Save {
   chapter: number;
   offered: boolean;
   biscuit: number;
+  soldiers: number;
+  war: { health: number; kills: number; raids: number; lost: number; branch: number };
 }
 
 /** Someone walking up to the nest. */
@@ -58,7 +61,7 @@ export class Colony {
   laying = true;
   /** Seconds until each egg hatches, oldest first. */
   eggs: number[] = [];
-  readonly ranks: Record<RankId, number> = { jaws: 0, stride: 0, queen: 0, dig: 0, antennae: 0 };
+  readonly ranks: Record<RankId, number> = { jaws: 0, stride: 0, queen: 0, dig: 0, antennae: 0, soldier: 0 };
   readonly traits = new Set<TraitId>();
   crumbs = CRUMB_CHARGES;
   private crumbClock = 0;
@@ -74,6 +77,10 @@ export class Colony {
   visitor?: Visitor;
   /** Called when a memo arrives. */
   onMemo?: (beat: Beat) => void;
+  /** Rivals driven off, raids survived and so on carry over between sessions. */
+  get war(): War | undefined {
+    return this.world.war;
+  }
   private quiet = 0;
   biscuit?: Source;
   private biscuitFull = 1;
@@ -140,7 +147,7 @@ export class Colony {
       if (this.taken(b)) {
         this.chapter++;
         this.offered = false;
-        this.quiet = b.offer ? BREATHER : 0;
+        this.quiet = b.id === 'start' ? 0 : BREATHER;
         this.applyTraits();
       }
       return;
@@ -166,8 +173,19 @@ export class Colony {
     this.offered = true;
     if (b.offer === 'digging' && this.diggers === 0) this.diggers = 0.2;
     if (b.id === 'lou') this.dropBiscuit(1);
+    if (b.id === 'rivals') this.openWar();
     this.applyTraits();
     this.onMemo?.(b);
+  }
+
+  private openWar(): War {
+    const war = this.world.startWar();
+    war.onSteal = () => {
+      const got = Math.min(this.food * 0.02, this.foodRate * 3);
+      this.food -= got;
+      return got;
+    };
+    return war;
   }
 
   private dropBiscuit(share: number): void {
@@ -182,6 +200,10 @@ export class Colony {
     if (!this.unlocked(id) || this.food < cost) return false;
     this.food -= cost;
     this.ranks[id]++;
+    if (id === 'soldier' && this.soldiers === 0) {
+      this.diggers = Math.min(this.diggers, 0.65);
+      this.soldiers = 0.15;
+    }
     this.applyTraits();
     return true;
   }
@@ -204,7 +226,23 @@ export class Colony {
   }
 
   set diggers(share: number) {
-    this.world.traits.diggers = Math.max(0, Math.min(0.8, share));
+    this.world.traits.diggers = Math.max(0, Math.min(0.8 - this.soldiers, share));
+  }
+  /** Diggers and soldiers together never take more than 80%, so somebody always fetches food. */
+  set soldiers(share: number) {
+    this.world.traits.soldiers = Math.max(0, Math.min(0.8 - this.diggers, share));
+  }
+  get soldiers(): number {
+    return this.world.traits.soldiers;
+  }
+  get canMarch(): boolean {
+    return !!this.war && !this.war.taken && this.traits.has('bomb');
+  }
+  set marching(on: boolean) {
+    if (this.war) this.war.march = on && this.canMarch;
+  }
+  get marching(): boolean {
+    return !!this.war?.march;
   }
   get diggers(): number {
     return this.world.traits.diggers;
@@ -229,6 +267,12 @@ export class Colony {
     t.tandem = this.traits.has('tandem');
     t.trunk = this.traits.has('trunk');
     t.team = this.traits.has('team');
+    t.power = POWER(Math.max(1, this.ranks.soldier));
+    t.acid = this.traits.has('acid');
+    t.medics = this.traits.has('medics');
+    t.snap = this.traits.has('snap');
+    t.bomb = this.traits.has('bomb');
+    if (this.traits.has('super')) this.world.openBranch();
     t.moundRadius = 5 + this.housing * 0.35;
   }
 
@@ -244,6 +288,8 @@ export class Colony {
     this.food += f;
     this.earned += f;
     this.soil += s;
+    // Loot won back is not new income.
+    if (this.war) this.food += this.war.takeBack();
     // Smoothed over roughly ten seconds.
     const k = dt / 10;
     this.foodRate += (f / dt - this.foodRate) * k;
@@ -291,6 +337,11 @@ export class Colony {
       foodRate: this.foodRate, soilRate: this.soilRate, played: this.played,
       chapter: this.chapter, offered: this.offered,
       biscuit: this.biscuitGone ? 0 : this.biscuit ? this.biscuit.amount / this.biscuitFull : 1,
+      soldiers: this.soldiers,
+      war: {
+        health: this.war?.health ?? WAR.nestHealth, kills: this.war?.kills ?? 0, raids: this.war?.raids ?? 0,
+        lost: this.world.lost, branch: this.world.branchDelivered,
+      },
     };
   }
 
@@ -321,6 +372,17 @@ export class Colony {
       c.chapter = Math.floor(num(d.chapter, 0, BEATS.length, 0));
       c.offered = d.offered === true && c.chapter < BEATS.length;
     }
+    const rivals = beatIndex('rivals');
+    if (c.chapter > rivals || (c.chapter === rivals && c.offered)) {
+      const war = c.openWar();
+      war.health = num(d.war?.health, 0, WAR.nestHealth, WAR.nestHealth);
+      war.taken = war.health <= 0;
+      war.kills = Math.floor(num(d.war?.kills, 0, 1e9, 0));
+      war.raids = Math.floor(num(d.war?.raids, 0, 1e6, 0));
+      c.world.lost = Math.floor(num(d.war?.lost, 0, 1e9, 0));
+      c.world.branchDelivered = num(d.war?.branch, 0, 1e15, 0);
+    }
+    c.soldiers = num(d.soldiers, 0, 0.8, 0);
     c.applyTraits();
     const lou = beatIndex('lou');
     const share = num(d.biscuit, 0, 1, 1);
