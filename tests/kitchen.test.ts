@@ -8,7 +8,7 @@ import { World } from '../src/sim/world';
 
 const traits = ['tandem', 'sun', 'crop', 'trunk', 'bivouac', 'team', 'counting', 'mob', 'acid', 'medics', 'snap', 'bomb', 'super', 'depot'];
 const packed = (more = {}) =>
-  Colony.load({ v: 3, seed: 5, ants: 1500, food: 4e5, soil: 1e4, earned: 8e6, housing: 11, foodRate: 1000, chapter: beatIndex('moving'), offered: true, biscuit: 0, war: { health: 0 }, ranks: { queen: 5, jaws: 5, dig: 5, stride: 5, antennae: 5, soldier: 3 }, traits, ...more })!;
+  Colony.load({ v: 4, seed: 5, ants: 1500, food: 4e5, soil: 1e4, earned: 8e6, housing: 11, foodRate: 1000, chapter: beatIndex('moving'), offered: true, biscuit: 0, war: { health: 0 }, ranks: { queen: 5, jaws: 5, dig: 5, stride: 5, antennae: 5, soldier: 3 }, traits, ...more })!;
 const settled = (more = {}) => {
   const c = packed();
   c.move();

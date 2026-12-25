@@ -295,6 +295,12 @@ Sources: [supercolony](https://pmc.ncbi.nlm.nih.gov/articles/PMC122904/),
   The only new food is dead bugs. Piles count loads, so better jaws and stomachs make each one go further. Survey finds are marked, and foragers walk straight to them.
 - New bugs walk in from the edge of the map.
 - Indoors is a new map. See "The kitchen" in section 9. After it: the pantry, the rest of the House, then the street.
+- **Stream and cliff.** Every yard has one of each, on opposite sides of the nest, laid from the seed so old saves keep
+  their piles. Nobody swims and nobody climbs: ants, teams, raiders and bugs go round by a stick, stepping stones or a
+  ramp. The ground rolls into proper hills beyond the clearing.
+- **Living bridges.** Link (army ant, act two) teaches staff to lie down in gaps. When enough trips would be shorter
+  another way, ants link up there from both banks and everyone runs over them. Forty seconds without traffic and they
+  get up. Five at once at most. The City's version is now called Sliding bridges.
 - **Bugs** hold territories, eat ants and become food when beaten. Tapping one sends a strike team. New kinds move in as more are beaten, so the yard keeps changing.
 
 | Bug | Real animal | How it differs |

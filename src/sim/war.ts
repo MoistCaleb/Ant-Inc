@@ -280,16 +280,16 @@ export class War {
       if (mode === Mode.Guard || w.isSoldier(near)) want = Math.atan2(dy, dx);
     }
     if (mode === Mode.Guard) {
-      if (fromHome > 22 || (near < 0 && fromHome > 12)) want = Math.atan2(homeY, homeX) + this.wob[j];
+      if (fromHome > 22 || (near < 0 && fromHome > 12)) want = w.aim(x, y, this.at.x, this.at.y) + this.wob[j];
       if (near < 0) pace *= 0.5;
     } else if (mode === Mode.Raid) {
-      if (near < 0 || !w.isSoldier(near)) want = Math.atan2(-y, -x) + this.wob[j];
+      if (near < 0 || !w.isSoldier(near)) want = w.aim(x, y, 0, 0) + this.wob[j];
       if (x * x + y * y < 9) {
         this.loot[j] = this.onSteal();
         this.mode[j] = Mode.Flee;
       }
     } else {
-      if (near < 0 || !w.isSoldier(near)) want = Math.atan2(homeY, homeX) + this.wob[j];
+      if (near < 0 || !w.isSoldier(near)) want = w.aim(x, y, this.at.x, this.at.y) + this.wob[j];
       pace *= 0.9;
       if (fromHome < 3) {
         this.remove(j);

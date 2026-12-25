@@ -41,6 +41,7 @@ export function headline(c: Colony): string {
   const real: string[] = [];
   const n = pick(NAMES);
   const { city } = w;
+  if (w.banks?.built) real.push('Bridge opens downstream. Bridge is Gary', 'Staff asked to stop walking on staff, except where it saves time', `${w.banks.built} living ${w.banks.built === 1 ? 'bridge' : 'bridges'} built, no planning permission sought`);
   const { country } = w;
   if (country) {
     const own = country.list.filter((a) => a.state === 'ours');

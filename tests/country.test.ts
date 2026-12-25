@@ -9,7 +9,7 @@ const TRAITS = ['mob', 'acid', 'medics', 'snap', 'bomb', 'super', 'depot', 'coun
 const ours = (...ids: number[]) => Array.from({ length: 25 }, (_, k) => (ids.includes(k) ? 4 : 0));
 const nation = (over: object = {}) => {
   const c = Colony.load({
-    v: 3, seed: 5, region: 'country', dividend: 1000, before: 2e7, ants: 1500, food: 1e9, soil: 1e4, earned: 4e9, housing: 13, diggers: 0.1, soldiers: 0.15, chapter: beatIndex('dusty'), offered: false, biscuit: 0,
+    v: 4, seed: 5, region: 'country', dividend: 1000, before: 2e7, ants: 1500, food: 1e9, soil: 1e4, earned: 4e9, housing: 13, diggers: 0.1, soldiers: 0.15, chapter: beatIndex('dusty'), offered: false, biscuit: 0,
     ranks: { queen: 5, jaws: 5, dig: 5, stride: 10, antennae: 5, soldier: 8, size: 5, scaffold: 3 }, traits: TRAITS, ...over,
   })!;
   c.world.reveal(0, 0, 420);

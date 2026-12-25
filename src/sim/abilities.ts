@@ -1,7 +1,7 @@
 /** Everything the colony can evolve. Each one is a real ant trait. Data only: effects live in Colony.applyTraits. */
 
 export type RankId = 'jaws' | 'stride' | 'queen' | 'dig' | 'antennae' | 'soldier' | 'size' | 'neck' | 'scaffold' | 'honeydew';
-export type TraitId = 'tandem' | 'sun' | 'crop' | 'trunk' | 'bivouac' | 'team' | 'acid' | 'medics' | 'snap' | 'bomb' | 'super' | 'counting' | 'mob' | 'depot' | 'marks' | 'alarm' | 'grip' | 'farm' | 'sting' | 'swarm' | 'raft' | 'propaganda' | 'budding' | 'bridges' | 'shorts' | 'quorum' | 'candidates' | 'stitched' | 'larder';
+export type TraitId = 'tandem' | 'sun' | 'crop' | 'trunk' | 'bivouac' | 'team' | 'acid' | 'medics' | 'snap' | 'bomb' | 'super' | 'counting' | 'mob' | 'depot' | 'marks' | 'alarm' | 'grip' | 'farm' | 'sting' | 'swarm' | 'raft' | 'propaganda' | 'budding' | 'bridges' | 'shorts' | 'quorum' | 'candidates' | 'stitched' | 'larder' | 'links';
 
 export interface Rank {
   id: RankId;
@@ -122,6 +122,11 @@ export const TRAITS: Trait[] = [
     cost: 1200, effect: 'Foragers fill up on the way: 50% more food per trip. Watch for swollen amber bellies.',
   },
   {
+    id: 'links', name: 'Living bridges', species: 'Army ant, Eciton hamatum',
+    fact: 'Army ants link legs across a gap and let everyone run over them. When the traffic stops, the bridge gets up and leaves.',
+    cost: 1500, effect: 'Staff lie down across the stream, or hang down the cliff, wherever it saves enough trips. Everyone also walks 10% faster.',
+  },
+  {
     id: 'trunk', name: 'Trunk trails', species: 'Leafcutter ant, Atta',
     fact: 'Leafcutters clear real roads. One colony clears about 2.7 km of trail a year.',
     cost: 5000, effect: 'Worn paths become roads. Ants move up to 40% faster on them.',
@@ -212,7 +217,7 @@ export const TRAITS: Trait[] = [
     cost: 100000000, effect: 'Every address you take becomes a branch office. Squads deliver to the nearest one instead of walking back to the park.',
   },
   {
-    id: 'bridges', name: 'Living bridges', species: 'Army ant, Eciton',
+    id: 'bridges', name: 'Sliding bridges', species: 'Army ant, Eciton',
     fact: 'Army ants link bodies to bridge a gap, then shift the bridge along to make a better shortcut. They stop when it would use up too many ants.',
     cost: 300000000, effect: 'Gaps are for other people. All staff move 40% faster.',
   },

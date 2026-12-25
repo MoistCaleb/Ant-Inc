@@ -18,7 +18,8 @@ import { Skyline } from './city';
 import { Nursery } from './nursery';
 import { Atlas } from './country';
 import type { Address } from '../sim/city';
-import { groundHeight, Terrain } from './terrain';
+import { Creek } from './creek';
+import { groundHeight, lay, Terrain } from './terrain';
 
 const SKY = '#bfe3ee';
 
@@ -158,6 +159,7 @@ export class View {
         if (o instanceof THREE.InstancedMesh) o.dispose();
       });
     }
+    lay(world.banks);
     this.terrain = new Terrain(world.size, world.scentSize, world.region);
     this.indoors = world.region === 'kitchen' || world.region === 'pantry';
     this.dim = world.region === 'pantry';
@@ -167,7 +169,8 @@ export class View {
     this.food = new FoodPiles();
     this.site = buildScenery(world);
     this.office = new Office();
-    this.site.add(this.terrain.mesh, this.food.mesh, this.office.group);
+    this.creek = new Creek(world);
+    this.site.add(this.creek.group, this.terrain.mesh, this.food.mesh, this.office.group);
     resetMist();
     this.scene.add(this.site);
     this.follow = -1;
@@ -177,6 +180,8 @@ export class View {
     this.scentOn = on;
     this.terrain.showScent = on;
   }
+
+  private creek?: Creek;
 
   private stepHost(colony: Colony, alpha: number, seconds: number): { beat: Beat; angle: number; far: number } | undefined {
     const v = colony.visitor;
@@ -340,6 +345,7 @@ export class View {
       this.terrain.update(world);
       this.trailClock = 0;
     }
+    this.creek?.update(running ? frameSeconds : 0, this.camera.position.distanceTo(t));
     const level = colony.moundLevel;
     if (placeRival(world.war) || this.moundLevel < 0 || level > this.moundLevel + 0.04) {
       this.moundLevel = Math.max(level, this.moundLevel);

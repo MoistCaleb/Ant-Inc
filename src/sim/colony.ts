@@ -4,7 +4,7 @@ import {
 } from './abilities';
 import type { Bugs } from './bugs';
 import { CFG, type RegionId, REGIONS } from './config';
-import { ADDED_IN_3, BEATS, BISCUIT_CHUNKS, beatIndex, introducedBy, type Beat, type Door, type Weather } from './story';
+import { ADDED_IN_3, ADDED_IN_4, BEATS, BISCUIT_CHUNKS, beatIndex, introducedBy, type Beat, type Door, type Weather } from './story';
 import { WAR, type War } from './war';
 import { World, type Source, type Crew } from './world';
 
@@ -24,7 +24,7 @@ export const OFFLINE_CAP = 24 * 3600;
 export const OFFLINE_SHARE = 0.5;
 const CRUMB_CHARGES = 3;
 const CRUMB_REFILL = 15;
-const SAVE_VERSION = 3;
+const SAVE_VERSION = 4;
 /** Quiet time between story beats. */
 const BREATHER = 12;
 const VISITOR_START = 100;
@@ -358,11 +358,12 @@ export class Colony {
     t.quorum = this.traits.has('quorum');
     t.candidates = this.traits.has('candidates');
     t.stitched = this.traits.has('stitched');
+    t.links = this.traits.has('links');
     t.budding = this.traits.has('budding');
     if (t.budding) this.world.city?.branchOut();
     t.sting = this.traits.has('sting') ? 2 : 1;
     t.carry = CARRY(this.ranks.jaws) * t.size * (this.traits.has('crop') ? 1.5 : 1);
-    t.speed = SPEED(this.ranks.stride) * (this.traits.has('bridges') ? 1.4 : 1) * (this.weather === 'heat' ? 0.8 : 1);
+    t.speed = SPEED(this.ranks.stride) * (this.traits.has('bridges') ? 1.4 : 1) * (this.traits.has('links') ? 1.1 : 1) * (this.weather === 'heat' ? 0.8 : 1);
     t.marks = this.traits.has('marks');
     t.alarm = this.traits.has('alarm');
     t.grip = this.traits.has('grip') ? 2.5 : 1;
@@ -473,7 +474,7 @@ export class Colony {
   /** Rebuilds a colony. Bad or missing values fall back to safe ones; returns undefined if it is not a save at all. */
   static load(data: unknown): Colony | undefined {
     const d = data as Partial<Save> | null;
-    if (!d || typeof d !== 'object' || ![1, 2, SAVE_VERSION].includes(d.v as number)) return undefined;
+    if (!d || typeof d !== 'object' || ![1, 2, 3, SAVE_VERSION].includes(d.v as number)) return undefined;
     const num = (v: unknown, lo: number, hi: number, or: number) =>
       typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : or;
     const c = new Colony(Math.floor(num(d.seed, 1, 2 ** 31, 7)), Math.floor(num(d.ants, 1, CFG.maxAnts, 1)), typeof d.region === 'string' && Object.hasOwn(REGIONS, d.region) ? d.region : 'yard');
@@ -499,6 +500,7 @@ export class Colony {
       c.chapter = Math.floor(num(d.chapter, 0, BEATS.length, 0));
       // Version 2 did not have these beats yet, so later ones have moved along.
       if (d.v === 2) for (const id of ADDED_IN_3) if (c.chapter >= beatIndex(id)) c.chapter++;
+      if ((d.v as number) < 4) for (const id of ADDED_IN_4) if (c.chapter >= beatIndex(id)) c.chapter++;
       c.offered = d.offered === true && c.chapter < BEATS.length;
     }
     if (c.world.region === 'kitchen') c.chapter = Math.max(c.chapter, beatIndex('moving'));

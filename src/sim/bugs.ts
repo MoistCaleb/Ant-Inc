@@ -737,7 +737,7 @@ export class Bugs {
       const dx = w.x[prey] - b.x;
       const dy = w.y[prey] - b.y;
       const d = Math.hypot(dx, dy);
-      want = Math.atan2(dy, dx);
+      want = w.aim(b.x, b.y, w.x[prey], w.y[prey]);
       // Hoses and sprays have some reach.
       if (d < reach + (t.splash && t.id !== 'neighbour' ? 11 : 0)) {
         pace *= 0.1;
@@ -800,7 +800,7 @@ export class Bugs {
       b.lift += ((down ? 0.2 : 4) - b.lift) * Math.min(1, dt * 5);
     }
     const home = Math.hypot(b.hx - b.x, b.hy - b.y);
-    if (home > t.range || (Math.hypot(b.x, b.y) < 40 && !t.person)) want = Math.atan2(b.hy - b.y, b.hx - b.x);
+    if (home > t.range || (Math.hypot(b.x, b.y) < 40 && !t.person)) want = w.aim(b.x, b.y, b.hx, b.hy);
     if (!t.speed) {
       if (t.id === 'hiddenfee') b.h += 0.4 * dt;
       return;
@@ -809,7 +809,7 @@ export class Bugs {
   }
 
   private move(b: Bug, want: number, pace: number, turn: number): void {
-    const m = this.world.walk(b.x, b.y, b.h, want, pace, turn);
+    const m = this.world.walk(b.x, b.y, b.h, want, pace, turn, b.type.id === 'downsizer');
     b.x = m.x;
     b.y = m.y;
     b.h = m.h;
@@ -895,7 +895,7 @@ export class Bugs {
 
   /** Strolls to the nest, helps itself, and leaves as a butterfly. */
   private stepConsultant(b: Bug, dt: number): void {
-    this.move(b, Math.atan2(-b.y, -b.x) + Math.sin(this.world.time * 0.7) * 0.4, b.type.speed * dt, 3 * dt);
+    this.move(b, this.world.aim(b.x, b.y, 0, 0) + Math.sin(this.world.time * 0.7) * 0.4, b.type.speed * dt, 3 * dt);
     if (Math.hypot(b.x, b.y) > 3) return;
     this.onFee?.();
     this.list.splice(this.list.indexOf(b), 1);

@@ -3,6 +3,7 @@ import { CFG, CITY, COUNTRY, REGIONS, STREET, TUB, type Region, type RegionId } 
 import { Human } from './human';
 import { Traffic } from './traffic';
 import { City, type Address } from './city';
+import { Banks } from './banks';
 import { Country } from './country';
 import { Rng } from './rng';
 import { Bugs, type Bug, type BugKind } from './bugs';
@@ -90,6 +91,8 @@ export interface Traits {
   quorum: boolean;
   candidates: boolean;
   stitched: boolean;
+  /** Staff lie down in gaps. */
+  links: boolean;
   /** What a city pays. */
   honey: number;
   moundRadius: number;
@@ -205,7 +208,7 @@ export class World {
   readonly rocks: Rock[] = [];
   readonly hauls: Haul[] = [];
   readonly traits: Traits = {
-    carry: 1, speed: 1, dig: 1, smell: 1, washout: 1, value: 1, tandem: false, trunk: false, team: false, diggers: 0, soldiers: 0, power: 1, acid: false, snap: false, medics: false, bomb: false, mob: 1, counting: false, marks: false, alarm: false, grip: 1, sting: 1, size: 1, neck: 1, swarm: false, raft: false, propaganda: false, squad: 1, scaffold: 1, budding: false, shorts: false, quorum: false, candidates: false, stitched: false, honey: 1,
+    carry: 1, speed: 1, dig: 1, smell: 1, washout: 1, value: 1, tandem: false, trunk: false, team: false, diggers: 0, soldiers: 0, power: 1, acid: false, snap: false, medics: false, bomb: false, mob: 1, counting: false, marks: false, alarm: false, grip: 1, sting: 1, size: 1, neck: 1, swarm: false, raft: false, propaganda: false, squad: 1, scaffold: 1, budding: false, shorts: false, quorum: false, candidates: false, stitched: false, links: false, honey: 1,
     moundRadius: 5,
   };
   /** How worn the ground is, 0 to 1, on the scent grid. */
@@ -295,11 +298,37 @@ export class World {
       this.clearRocksAround(Math.cos(t) * d, Math.sin(t) * d, 6);
       this.addSource(Math.cos(t) * d, Math.sin(t) * d, 30 + k * 20);
     }
-    this.indexRocks();
     this.stock();
+    if (region === 'yard') this.carve();
+    this.indexRocks();
   }
 
   // ---------------------------------------------------------------- set-up
+
+  /** Streams and cliffs, in the yard. */
+  banks?: Banks;
+  /**
+   * Runs a stream and a cliff through a yard that is already laid out, so old saves keep their map.
+   * Whatever was standing in the way moves to the side.
+   */
+  private carve(): void {
+    const banks = new Banks(this.seed, (this.neighbours = this.rivalSpot()));
+    const mouths = banks.list.flatMap((f) => f.spans.filter((s) => s.kind !== 'end').flatMap((s) => [-1, 1].map((k) => ({ x: f.at(s.y) + k * (f.width(s.y) + 4), y: s.y }))));
+    const stay = this.rocks.filter((k) => banks.near(k.x, k.y) > k.r + 1.5 && !mouths.some((m) => Math.hypot(k.x - m.x, k.y - m.y) < k.r + 7));
+    this.rocks.splice(0, this.rocks.length, ...stay);
+    this.banks = banks;
+    for (const s of this.sources) {
+      if (banks.near(s.x, s.y) > s.radius + 5) continue;
+      const f = banks.list.reduce((p, q) => (Math.abs(p.away(s.x, s.y)) < Math.abs(q.away(s.x, s.y)) ? p : q));
+      const way = (f.off(s.x, s.y) > 0 ? 1 : -1) * f.side;
+      for (let k = 0; k < 60 && !(banks.near(s.x, s.y) > s.radius + 5 && this.clear(s.x, s.y, s.radius)); k++) s.x += way;
+    }
+  }
+  /** Which way to walk to get somewhere, over whatever is in between. */
+  aim(x: number, y: number, tx: number, ty: number): number {
+    const by = this.banks?.route(x, y, tx, ty, this.time);
+    return by ? Math.atan2(by.y - y, by.x - x) : Math.atan2(ty - y, tx - x);
+  }
 
   private placeRocks(): void {
     for (let tries = 0; tries < 2000 && this.rocks.length < CFG.rocks; tries++) {
@@ -462,6 +491,7 @@ export class World {
   clear(x: number, y: number, margin: number): boolean {
     const p = this.place;
     if (x < p.west + margin + 2 || x > p.east - margin - 2 || y > p.south - margin - 2 || y < p.north + margin) return false;
+    if (this.banks && this.banks.near(x, y) < margin) return false;
     return !this.rocks.some((k) => Math.hypot(k.x - x, k.y - y) < k.r + margin);
   }
 
@@ -533,7 +563,7 @@ export class World {
     const dx = to.x - x;
     const dy = to.y - y;
     const d = Math.hypot(dx, dy);
-    let want = Math.atan2(dy, dx) + this.wob[i] * 0.7;
+    let want = this.aim(x, y, to.x, to.y) + this.wob[i] * 0.7;
     let pace = CFG.speed * this.traits.speed * this.pace[i] * (survey && this.traits.counting ? 1.6 : 1.1);
     if (survey) {
       if ((this.tick + i) % 10 === 0) {
@@ -558,8 +588,10 @@ export class World {
       const dy = m.y - this.y[j];
       const q = Math.hypot(dx, dy);
       if (q > 1e-3 && q < 1.3) {
+        const [fx, fy] = [m.x, m.y];
         m.x += (dx / q) * 0.15;
         m.y += (dy / q) * 0.15;
+        this.banks?.hold(fx, fy, m);
       }
     }
     this.lastInCell[c] = i;
@@ -875,6 +907,12 @@ export class World {
       const a = start + (k / 64) * TAU;
       const cos = Math.cos(a);
       const sin = Math.sin(a);
+      // Dry feet, if there is a way in that has them.
+      if (this.banks && k < 60) {
+        let wet = false;
+        for (let d = 10; d < 100 && !wet; d += 2) wet = this.banks.blocks(cos * d, sin * d);
+        if (wet) continue;
+      }
       if (!this.rocks.some((r) => r.x * cos + r.y * sin > 0 && Math.abs(r.y * cos - r.x * sin) < r.r + 2)) return a;
     }
     return start;
@@ -916,6 +954,7 @@ export class World {
   }
 
   /** Where the rivals live. It depends only on the map, so a loaded game finds them again. */
+  private neighbours?: { x: number; y: number };
   private rivalSpot(): { x: number; y: number } {
     let at: { x: number; y: number } = { x: WAR.distance, y: 0 };
     let room = -Infinity;
@@ -933,7 +972,7 @@ export class World {
   /** A rival nest appears. */
   startWar(): War {
     if (this.war) return this.war;
-    const at = this.rivalSpot();
+    const at = this.neighbours ?? this.rivalSpot();
     this.war = new War(this, at);
     this.reveal(at.x, at.y, 26);
     return this.war;
@@ -1024,6 +1063,7 @@ export class World {
     this.human?.step();
     this.traffic?.step(dt);
     this.city?.step(dt);
+    this.banks?.step(dt, this.time);
     this.bury();
     if (this.survey && this.time > this.survey.until) {
       this.survey = undefined;
@@ -1076,11 +1116,19 @@ export class World {
     this.wob[i] = this.wob[i] * 0.94 + (this.rng.next() - 0.5) * CFG.wobble;
     let want = h + this.wob[i] * CFG.searchWobble;
     let quarry: Bug | undefined;
+    let stroll: { x: number; y: number } | undefined;
     let chase = 1;
 
     if (st === State.Search) {
       const src = this.smellFood(x, y);
-      if (src) {
+      const across = !!src && !!this.banks?.apart(x, y, src.x, src.y);
+      if (src && across) {
+        // Smells it on the other side. Worth going round for.
+        this.remembers[i] = 1;
+        this.memX[i] = src.x;
+        this.memY[i] = src.y;
+      }
+      if (src && !across) {
         if (this.traits.team && this.joinHaul(i, src)) return;
         const dx = src.x - x;
         const dy = src.y - y;
@@ -1124,10 +1172,12 @@ export class World {
           this.remembers[i] = 0;
           this.clock[i] = CFG.patience * 0.6;
         } else {
-          want = this.followTrail(x, y, h, Math.atan2(dy, dx), dx * dx + dy * dy < 80) + this.wob[i] * 0.4;
+          want = this.followTrail(x, y, h, this.aim(x, y, this.memX[i], this.memY[i]), dx * dx + dy * dy < 80) + this.wob[i] * 0.4;
         }
       } else if (this.clock[i] > CFG.patience) {
         this.state[i] = State.EmptyHome;
+      } else if ((stroll = this.banks?.wander(x, y, ((i + Math.floor(this.time / 15)) & 1) === 1))) {
+        want = Math.atan2(stroll.y - y, stroll.x - x) + this.wob[i] * 0.3;
       } else if (!this.scout[i]) {
         const turn = this.senseTrail(x, y, h);
         if (this.onTrail) {
@@ -1144,7 +1194,8 @@ export class World {
         this.enterNest(i);
         return;
       }
-      want = this.followTrail(x, y, h, Math.atan2(-hy, -hx) + this.lie(x, y, hx, hy), d2 < 30) + this.wob[i] * 0.4;
+      const by = this.banks?.route(x, y, nest.x, nest.y, this.time);
+      want = this.followTrail(x, y, h, by ? Math.atan2(by.y - y, by.x - x) : Math.atan2(-hy, -hx) + this.lie(x, y, hx, hy), d2 < 30) + this.wob[i] * 0.4;
       if (st === State.CarryHome) {
         const fresh = Math.max(0.3, 1 - this.clock[i] / 60);
         // Mark the middle of the trail, not this ant's own lane, or the trail would creep sideways.
@@ -1169,6 +1220,8 @@ export class World {
       const off = angleDelta(toRock, want);
       if (Math.abs(off) < Math.PI / 2) want = toRock + (off >= 0 ? 1 : -1) * (Math.PI / 2 + 0.05);
     }
+
+    if (this.banks) want = this.banks.shy(x, y, want);
 
     const maxTurn = CFG.turnRate * dt;
     const turn = Math.max(-maxTurn, Math.min(maxTurn, angleDelta(h, want)));
@@ -1216,8 +1269,12 @@ export class World {
         ny = rock.y + (dy / d) * min;
       }
     }
-    this.x[i] = Math.max(p.west + 1, Math.min(p.east - 1, nx));
-    this.y[i] = Math.max(p.north, Math.min(p.south - 1, ny));
+    const m = this.step2;
+    m.x = Math.max(p.west + 1, Math.min(p.east - 1, nx));
+    m.y = Math.max(p.north, Math.min(p.south - 1, ny));
+    this.banks?.hold(x, y, m);
+    this.x[i] = m.x;
+    this.y[i] = m.y;
     this.heading[i] = nh;
   }
 
@@ -1288,6 +1345,7 @@ export class World {
     this.remembers[i] = 1;
     this.memX[i] = src.x;
     this.memY[i] = src.y;
+    if (this.traits.links) this.banks?.wish(src.x, src.y, this.bases[this.base[i]].x, this.bases[this.base[i]].y);
     this.clock[i] = 0;
     this.wait[i] = CFG.pickupTime * this.rng.range(0.6, 1.4);
     this.checkEmpty(src);
@@ -1335,7 +1393,7 @@ export class World {
 
   private readonly step2 = { x: 0, y: 0, h: 0 };
   /** One pace for anything that is not on a trail: turns, goes around rocks, stays on the map. */
-  walk(x: number, y: number, h: number, want: number, pace: number, maxTurn: number): { x: number; y: number; h: number } {
+  walk(x: number, y: number, h: number, want: number, pace: number, maxTurn: number, flies = false): { x: number; y: number; h: number } {
     const id = this.rockNear[this.cell(x, y)];
     const rock = id ? this.rocks[id - 1] : undefined;
     if (rock) {
@@ -1343,6 +1401,8 @@ export class World {
       const off = angleDelta(to, want);
       if (Math.abs(off) < Math.PI / 2) want = to + (off >= 0 ? 1 : -1) * (Math.PI / 2 + 0.05);
     }
+    const [fx, fy] = [x, y];
+    if (this.banks && !flies) want = this.banks.shy(x, y, want);
     h += Math.max(-maxTurn, Math.min(maxTurn, angleDelta(h, want)));
     x += Math.cos(h) * pace;
     y += Math.sin(h) * pace;
@@ -1359,6 +1419,7 @@ export class World {
     m.x = Math.max(p.west + 1, Math.min(p.east - 1, x));
     m.y = Math.max(p.north, Math.min(p.south - 1, y));
     m.h = h;
+    if (!flies) this.banks?.hold(fx, fy, m);
     return m;
   }
 
@@ -1424,7 +1485,7 @@ export class World {
     } else if (war && war.march && !war.taken) {
       const dx = war.at.x - x;
       const dy = war.at.y - y;
-      want = Math.atan2(dy, dx) + this.wob[i] * 0.8;
+      want = this.aim(x, y, war.at.x, war.at.y) + this.wob[i] * 0.8;
       if (atGate) {
         want = Math.atan2(dy, dx);
         pace *= 0.02;
@@ -1435,7 +1496,7 @@ export class World {
       want = Math.atan2(siege.y - y, siege.x - x) + this.wob[i] * 0.5;
       pace *= 1.4;
     } else if (war && war.alarm >= 0) {
-      want = Math.atan2(war.y[war.alarm] - y, war.x[war.alarm] - x) + this.wob[i] * 0.5;
+      want = this.aim(x, y, war.x[war.alarm], war.y[war.alarm]) + this.wob[i] * 0.5;
     } else {
       pace *= 0.5;
       this.health[i] = Math.min(1, this.health[i] + dt * 0.03);
@@ -1552,7 +1613,8 @@ export class World {
           this.hauls.splice(n, 1);
           continue;
         }
-        let want = this.followTrail(g.x, g.y, g.h, Math.atan2(-hy, -hx) + this.lie(g.x, g.y, hx, hy), d2 < 60);
+        const [fx, fy] = [g.x, g.y];
+        let want = this.followTrail(g.x, g.y, g.h, this.banks?.apart(g.x, g.y, nest.x, nest.y) ? this.aim(g.x, g.y, nest.x, nest.y) : Math.atan2(-hy, -hx) + this.lie(g.x, g.y, hx, hy), d2 < 60);
         const rockId = this.rockNear[this.cell(g.x, g.y)];
         const rock = rockId ? this.rocks[rockId - 1] : undefined;
         if (rock) {
@@ -1575,13 +1637,16 @@ export class World {
             g.y = rock.y + (dy / d) * min;
           }
         }
+        this.banks?.hold(fx, fy, g);
         this.mark(g.x, g.y, CFG.scentPerSecond * 2 * dt);
       }
       // Members hold on around the chunk, walking up to their place first.
       g.members.forEach((i, k) => {
         const a = g.h + ((k + 0.5) / CFG.teamSize) * TAU;
-        const tx = g.x + Math.cos(a) * 1.35;
-        const ty = g.y + Math.sin(a) * 1.35;
+        let tx = g.x + Math.cos(a) * 1.35;
+        let ty = g.y + Math.sin(a) * 1.35;
+        // Nobody holds on from the water: close in on a narrow crossing.
+        if (this.banks?.blocks(tx, ty)) [tx, ty] = [g.x + Math.cos(a) * 1.35, g.y + Math.sin(a) * 0.5];
         const dx = tx - this.x[i];
         const dy = ty - this.y[i];
         const d = Math.hypot(dx, dy);

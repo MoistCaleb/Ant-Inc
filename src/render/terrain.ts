@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CFG, CITY, REGIONS, STREET, type RegionId } from '../sim/config';
 import type { World } from '../sim/world';
+import type { Bank, Banks, Span } from '../sim/banks';
 import { misty } from './mist';
 
 /** The mound of dug-out soil. It grows with the nest. */
@@ -12,15 +13,74 @@ export const rival = { x: 0, z: 0, height: 0 };
 /** Indoors, everything but the mound is level. */
 let indoors = false;
 
-/** Ground height. Purely visual: the simulation is flat. */
+/** Streams and cliffs, if this place has any. */
+let banks: Banks | undefined;
+export const lay = (b: Banks | undefined): void => void (banks = b);
+export const WATER = -0.95;
+/** The stick across the stream: how thick, and where its middle is. */
+export const LOG = { r: 2.4, y: -1.1 };
+const CLIFF = 11;
+const { smoothstep } = THREE.MathUtils;
+
+/** What there is to walk on at a crossing. */
+export function deck(f: Bank, s: Span, x: number, z: number): number {
+  const w = f.width(s.y);
+  const across = Math.abs(x - f.at(s.y));
+  if (across > w + 5) return -99;
+  if (s.kind === 'stick') return LOG.y + Math.sqrt(Math.max(0, LOG.r ** 2 - (z - s.y) ** 2)) - 1.4 * smoothstep(across, w + 1.5, w + 5);
+  if (s.kind === 'stones') return across < w + 2 ? -0.2 : -99;
+  // A living one sags in the middle.
+  return s.kind === 'ants' && across < w + 2 ? 0.35 - 0.6 * Math.max(0, 1 - (across / (w + 2)) ** 2) : -99;
+}
+
+/** Where feet go. Purely visual: the simulation is flat. */
 export function groundHeight(x: number, z: number): number {
+  const y = bed(x, z);
+  if (!banks) return y;
+  for (const f of banks.list) {
+    if (Math.abs(f.off(x, z)) > f.width(z) + 6) continue;
+    for (const s of f.spans) {
+      if (s.grown < 1 || Math.abs(z - s.y) > s.half + 0.4) continue;
+      return f.kind === 'stream' ? Math.max(y, deck(f, s, x, z)) : s.kind === 'ants' ? hang(f, x, z) + 0.45 : y;
+    }
+  }
+  return y;
+}
+
+/** Where a chain of ants hangs down a cliff: just proud of the rock, most of all on the steep part. */
+export function hang(f: Bank, x: number, z: number): number {
+  return bed(x, z) + 0.12 + 1.5 * (1 - smoothstep(Math.abs(f.away(x, z)), f.half * 0.5, f.half + 2));
+}
+
+/** The lie of the land, with stream beds and cliffs but without anything lying across them. */
+export function bed(x: number, z: number): number {
   const r2 = x * x + z * z;
   const r = Math.sqrt(r2);
   // The patio is dead flat.
   const p = CFG.patio;
   const off = Math.max(Math.abs(x) - p.x, p.from - 30 - z, z - p.to, 0);
   const calm = Math.min(1, r / 30) * Math.min(1, off / 14);
-  const roll = indoors ? 0 : (Math.sin(x * 0.071 + 1.3) * Math.cos(z * 0.063) + Math.sin((x + z) * 0.037) * 0.8) * 0.9 * calm;
+  let hill = 0;
+  let level = 1;
+  if (banks) {
+    // Rolling country beyond the clearing.
+    hill = (Math.sin(x * 0.031 + 0.6) * Math.sin(z * 0.027 + 1.9) + 0.4) * 5.5 * smoothstep(r, 105, 175) * Math.min(1, off / 45) * (1 - smoothstep(Math.max(Math.abs(x), z), 270, 312));
+    for (const f of banks.list) {
+      const away = f.away(x, z);
+      const d = Math.abs(away);
+      if (f.kind === 'stream') {
+        // It runs through level ground, in a bed with sloping sides.
+        level = smoothstep(d, f.half + 1, f.half + 20);
+        hill = hill * level - 3.1 * (1 - smoothstep(d, f.half - 1.6, f.half + 1.9)) * smoothstep(off, 0, 6);
+      } else {
+        // Steep in front, except at a ramp, and a long easy slope down behind.
+        let ease = 0;
+        for (const s of f.spans) if (s.kind === 'ramp') ease = Math.max(ease, 1 - smoothstep(Math.abs(z - s.y), s.half - 1, s.half + 5));
+        hill += CLIFF * smoothstep(away, -f.half - 22 * ease, f.half) * (1 - smoothstep(away, 14, 105)) * smoothstep(z, -178, -140) * (1 - smoothstep(z, 285, 318));
+      }
+    }
+  }
+  const roll = indoors ? 0 : hill + level * (Math.sin(x * 0.071 + 1.3) * Math.cos(z * 0.063) + Math.sin((x + z) * 0.037) * 0.8) * 0.9 * calm;
   const ring = r - mound.radius;
   let other = 0;
   if (rival.height) {
@@ -205,6 +265,8 @@ export class Terrain {
     const lawn = new THREE.Color('#6f9a3e');
     const plaster = ['#c9ac86', '#d3b892', '#bf9f78'].map((k) => new THREE.Color(k));
     const dug = new THREE.Color('#8a5a33');
+    const sand = new THREE.Color('#c9b07c');
+    const rock = new THREE.Color('#86725f');
     const c = new THREE.Color();
     for (let j = 0; j <= seg; j++)
       for (let i = 0; i <= seg; i++) {
@@ -217,11 +279,18 @@ export class Terrain {
         const bald = THREE.MathUtils.smoothstep(Math.sin(x * 0.043 + 1) * Math.sin(z * 0.037 + 2) + Math.sin((x - z) * 0.021) * 0.5, 0.45, 0.8);
         const green = THREE.MathUtils.smoothstep(edge, 104, 120) * (1 - bald * 0.85);
         // Past the back door the floor stops.
-        pos.push(x, groundHeight(x, z) - (region === 'country' ? THREE.MathUtils.smoothstep(shore(x, z), -2, 14) * 5 : indoors && z > REGIONS[region].south + 9 ? 3 : 0), z);
+        pos.push(x, bed(x, z) - (region === 'country' ? THREE.MathUtils.smoothstep(shore(x, z), -2, 14) * 5 : indoors && z > REGIONS[region].south + 9 ? 3 : 0), z);
         uv.push(u, v);
         c.copy(dirt[Math.floor(hash(i, j) * 3)]);
         c.lerp(dug, 0.75 * Math.exp(-Math.pow(Math.max(0, Math.hypot(x, z) - 4) / 5, 2)));
         c.lerp(lawn, green);
+        if (banks)
+          for (const f of banks.list) {
+            const away = Math.abs(f.away(x, z));
+            // Wet sand by the water, bare rock on the cliff.
+            if (f.kind === 'stream') c.lerp(sand, 0.8 * (1 - smoothstep(away, f.half + 1, f.half + 4)));
+            else if (z > -165) c.lerp(rock, 0.95 * (1 - smoothstep(away, f.half + 0.2, f.half + 1.4)) * (f.spans.some((s) => s.kind === 'ramp' && Math.abs(z - s.y) < s.half + 1) ? 0.1 : 1));
+          }
         if (indoors) c.copy(plaster[Math.floor(hash(i, j) * 3)]);
         col.push(c.r, c.g, c.b);
       }
@@ -292,7 +361,7 @@ export class Terrain {
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i);
       const z = p.getZ(i);
-      if (x * x + z * z < 900 || Math.hypot(x - rival.x, z - rival.z) < 22) p.setY(i, groundHeight(x, z));
+      if (x * x + z * z < 900 || Math.hypot(x - rival.x, z - rival.z) < 22) p.setY(i, bed(x, z));
     }
     p.needsUpdate = true;
     return mound.radius + Math.sqrt(mound.width) * 0.95;

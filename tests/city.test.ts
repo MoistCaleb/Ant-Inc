@@ -8,7 +8,7 @@ const TRAITS = ['mob', 'acid', 'medics', 'snap', 'bomb', 'super', 'depot', 'coun
 const held = (n: number) => Array.from({ length: 26 }, (_, k) => (k < n ? 3 : 0));
 const city = (over: object = {}) => {
   const c = Colony.load({
-    v: 3, seed: 5, region: 'city', dividend: 1000, before: 2e7, ants: 1500, food: 1e5, soil: 1e4, earned: 4e8, housing: 13, diggers: 0.1, soldiers: 0.15, chapter: beatIndex('brick'), offered: false, biscuit: 0,
+    v: 4, seed: 5, region: 'city', dividend: 1000, before: 2e7, ants: 1500, food: 1e5, soil: 1e4, earned: 4e8, housing: 13, diggers: 0.1, soldiers: 0.15, chapter: beatIndex('brick'), offered: false, biscuit: 0,
     ranks: { queen: 5, jaws: 5, dig: 5, stride: 10, antennae: 5, soldier: 8, size: 5, scaffold: 3 }, traits: TRAITS, ...over,
   })!;
   c.world.reveal(0, 0, 420);

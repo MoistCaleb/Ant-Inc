@@ -695,7 +695,7 @@ function boot(): void {
       },
       __run: (seconds: number) => {
         for (let k = 0; k < seconds * 30; k++) colony.step();
-        const g = colony.world.hauls.find((h) => h.who) ?? colony.world.bugs!.list.find((b) => b.scared) ?? colony.world.traffic?.cars[0] ?? colony.world.city!.target!;
+        const g = colony.world.hauls.find((h) => h.who) ?? colony.world.bugs!.list.find((b) => b.scared) ?? colony.world.traffic?.cars[0] ?? colony.world.city?.target ?? { x: 0, y: 0 };
         speed = 0;
         view.controls.target.set(g.x, 4, g.y);
         view.camera.position.set(g.x + 14, 26, g.y + 42);
@@ -703,6 +703,11 @@ function boot(): void {
       __info: () => ({ ...view.renderer.info.render }),
       __haul: () => colony.world.hauls.find((h) => h.moving) ?? colony.world.city!.target,
       __at: () => colony.world.city!.target,
+      __side: (x: number, y: number, dx: number, dy: number, up: number) => {
+        view.controls.target.set(x, 4, y);
+        view.camera.position.set(x + dx, up, y + dy);
+      },
+      __banks: () => colony.world.banks,
       __boss: () => colony.world.bugs!.list.find((b) => b.type.boss),
       __cat: (asleep: boolean) => {
         const b = colony.world.bugs!.list.find((k) => k.type.id === 'chairman')!;

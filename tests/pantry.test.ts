@@ -17,7 +17,7 @@ const room = (seed = 3, size = 1) => {
 };
 const ranks = { queen: 5, jaws: 5, dig: 5, stride: 5, antennae: 5, soldier: 3 };
 const ready = (more = {}) =>
-  Colony.load({ v: 3, seed: 5, region: 'kitchen', dividend: 400, before: 1e6, ants: 2500, food: 3e6, soil: 1e4, earned: 2e7, housing: 12, foodRate: 2400, chapter: beatIndex('larder'), offered: true, biscuit: 0, ranks, traits: ['counting', 'mob', 'grip'], ...more })!;
+  Colony.load({ v: 4, seed: 5, region: 'kitchen', dividend: 400, before: 1e6, ants: 2500, food: 3e6, soil: 1e4, earned: 2e7, housing: 12, foodRate: 2400, chapter: beatIndex('larder'), offered: true, biscuit: 0, ranks, traits: ['counting', 'mob', 'grip'], ...more })!;
 
 describe('moving into the pantry', () => {
   it('adds the kitchen to the divisions that pay', () => {

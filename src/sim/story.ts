@@ -114,6 +114,11 @@ export const BEATS: Beat[] = [
     goal: 'Bring home 2,000 food in total', progress: (c) => [c.earned, 2000], offer: { trait: 'crop' }, walksIn: true,
   },
   {
+    id: 'link', act: TWO, who: { name: 'Link', job: 'Army ant, crossings', color: '#6a3322', hat: 'hardhat' }, title: 'Why is everyone going round',
+    memo: 'I came in over the stream. Your people were all walking down to the stick. There is ONE stick. I asked them why they do not go straight across, and they said, "There is a gap." Yes. Lie down in it. You hold his foot, he holds my foot, and then we are the ground. If it stops being busy we get up and go home. You would be amazed what people will walk on if you do not mention it.',
+    goal: 'Bring home 3,000 food in total', progress: (c) => [c.earned, 3000], offer: { trait: 'links' }, walksIn: true,
+  },
+  {
     id: 'dash', act: TWO, who: { name: 'Dash', job: 'Saharan silver ant, express delivery', color: '#aeb6c2', hat: 'shades' }, title: 'The heatwave',
     memo: 'You call this hot? Your lot are hiding under pebbles. Where I am from, lunch IS the hottest part of the day, because everything else has fainted. Long strides. Feet barely touch. Try to keep up.',
     goal: 'Grow to 100 ants', progress: (c) => [c.world.count, 100], offer: { rank: 'stride' }, walksIn: true,
@@ -323,7 +328,7 @@ export const BEATS: Beat[] = [
   },
   {
     id: 'span', act: NINE, who: { name: 'Span', job: 'Army ant, bridges and tunnels', color: '#5a2f22', hat: 'goggles' }, title: 'Why is there a gap',
-    memo: 'You have squads waiting at the lights. At the LIGHTS. There is a gap, and your people look at it, and then they go round. I will show you what we do with a gap. We are the bridge. Then we move the bridge, while people are on it, because over there is slightly better. Nobody has ever complained. They were busy being a bridge.',
+    memo: 'My cousin Link did your stream. You have squads waiting at the lights. At the LIGHTS. There is a gap, and your people look at it, and then they go round. I will show you what we do with a gap. We are the bridge. Then we move the bridge, while people are on it, because over there is slightly better. Nobody has ever complained. They were busy being a bridge.',
     goal: 'See off 4 response teams', progress: (c) => [c.world.city?.repelled ?? 0, 4], offer: { trait: 'bridges' }, walksIn: true,
   },
   {
@@ -390,6 +395,7 @@ export const BEATS: Beat[] = [
 
 /** Beats that older saves have never heard of, in order. */
 export const ADDED_IN_3 = ['stella', 'headhunters', 'vic'];
+export const ADDED_IN_4 = ['link'];
 export const BISCUIT_CHUNKS = 80;
 export const beatIndex = (id: string) => BEATS.findIndex((b) => b.id === id);
 /** The beat that introduces something, or -1. */

@@ -12,37 +12,37 @@ const KITCHEN = ['tandem', 'sun', 'crop', 'trunk', 'bivouac', 'team', 'counting'
 const ALL = [...KITCHEN, 'farm', 'sting', 'swarm', 'raft', 'propaganda'];
 const c = process.argv[4] === 'country'
   ? Colony.load({
-      v: 3, seed, region: 'city', dividend: 30000, before: 4e8, ants: 4950, food: 1.01e9, soil: 5e6, earned: 4e9, housing: 13, diggers: 0.1, soldiers: 0.2, foodRate: 900000, chapter: beatIndex('nationwide'), offered: true, biscuit: 0, bugs: { kills: 230, eaten: 0, evicted: true, depot: 0, surveys: 9 },
+      v: 4, seed, region: 'city', dividend: 30000, before: 4e8, ants: 4950, food: 1.01e9, soil: 5e6, earned: 4e9, housing: 13, diggers: 0.1, soldiers: 0.2, foodRate: 900000, chapter: beatIndex('nationwide'), offered: true, biscuit: 0, bugs: { kills: 230, eaten: 0, evicted: true, depot: 0, surveys: 9 },
       ranks: { queen: 10, jaws: 10, dig: 10, stride: 10, antennae: 10, soldier: 10, size: 5, neck: 8, scaffold: 6 }, traits: [...ALL, 'budding', 'bridges', 'shorts'], city: Array(26).fill(3),
     })!
   : process.argv[4] === 'city'
   ? Colony.load({
-      v: 3, seed, region: 'street', dividend: 5000, before: 6e7, ants: 4900, food: 1.21e8, soil: 5e6, earned: 4e8, housing: 13, diggers: 0.1, soldiers: 0.2, foodRate: 80000, chapter: beatIndex('commute'), offered: true, biscuit: 0, bugs: { kills: 130, eaten: 0, evicted: true, depot: 0, surveys: 9 },
+      v: 4, seed, region: 'street', dividend: 5000, before: 6e7, ants: 4900, food: 1.21e8, soil: 5e6, earned: 4e8, housing: 13, diggers: 0.1, soldiers: 0.2, foodRate: 80000, chapter: beatIndex('commute'), offered: true, biscuit: 0, bugs: { kills: 130, eaten: 0, evicted: true, depot: 0, surveys: 9 },
       ranks: { queen: 10, jaws: 10, dig: 10, stride: 10, antennae: 10, soldier: 10, size: 5, neck: 8 }, traits: [...KITCHEN, 'farm', 'sting', 'swarm', 'raft', 'propaganda'],
     })!
   : process.argv[4] === 'street'
   ? Colony.load({
-      v: 3, seed, region: 'pantry', dividend: 1500, before: 2e7, ants: 3900, food: 1.3e7, soil: 5e4, earned: 6e7, housing: 13, diggers: 0.2, soldiers: 0.15, foodRate: 8000, chapter: beatIndex('outside'), offered: true, biscuit: 0,
+      v: 4, seed, region: 'pantry', dividend: 1500, before: 2e7, ants: 3900, food: 1.3e7, soil: 5e4, earned: 6e7, housing: 13, diggers: 0.2, soldiers: 0.15, foodRate: 8000, chapter: beatIndex('outside'), offered: true, biscuit: 0,
       ranks: { queen: 10, jaws: 10, dig: 10, stride: 10, antennae: 10, soldier: 10, size: 5 }, traits: [...KITCHEN, 'farm', 'sting'],
     })!
   : process.argv[4] === 'pantry'
   ? Colony.load({
-      v: 3, seed, region: 'kitchen', dividend: 500, before: 8e6, ants: 3000, food: 1.5e6, soil: 2e4, earned: 1.1e7, housing: 12, diggers: 0.2, soldiers: 0.15, foodRate: 2000, chapter: beatIndex('larder'), offered: true, biscuit: 0,
+      v: 4, seed, region: 'kitchen', dividend: 500, before: 8e6, ants: 3000, food: 1.5e6, soil: 2e4, earned: 1.1e7, housing: 12, diggers: 0.2, soldiers: 0.15, foodRate: 2000, chapter: beatIndex('larder'), offered: true, biscuit: 0,
       ranks: { queen: 10, jaws: 10, dig: 10, stride: 9, antennae: 10, soldier: 7 }, traits: KITCHEN,
     })!
   : process.argv[4] === 'kitchen'
   ? Colony.load({
-      v: 3, seed, ants: 2100, food: 4e5, soil: 2e4, earned: 8e6, housing: 11, diggers: 0.2, soldiers: 0.15, foodRate: 1700, chapter: beatIndex('moving'), offered: true, biscuit: 0, war: { health: 0 },
+      v: 4, seed, ants: 2100, food: 4e5, soil: 2e4, earned: 8e6, housing: 11, diggers: 0.2, soldiers: 0.15, foodRate: 1700, chapter: beatIndex('moving'), offered: true, biscuit: 0, war: { health: 0 },
       ranks: { queen: 10, jaws: 10, dig: 9, stride: 7, antennae: 7, soldier: 5 }, traits: ['tandem', 'sun', 'crop', 'trunk', 'bivouac', 'team', 'counting', 'mob', 'acid', 'medics', 'snap', 'bomb', 'super', 'depot'],
     })!
   : process.argv[4] === 'late'
   ? Colony.load({
-      v: 3, seed, ants: 1539, food: 1e5, soil: 1e4, earned: 5e6, housing: 10, diggers: 0.2, soldiers: 0.15, foodRate: 1500, chapter: beatIndex('patio'), biscuit: 0, war: { health: 0 },
+      v: 4, seed, ants: 1539, food: 1e5, soil: 1e4, earned: 5e6, housing: 10, diggers: 0.2, soldiers: 0.15, foodRate: 1500, chapter: beatIndex('patio'), biscuit: 0, war: { health: 0 },
       ranks: { queen: 10, jaws: 10, dig: 9, stride: 7, antennae: 7, soldier: 5 }, traits: ['tandem', 'sun', 'crop', 'trunk', 'bivouac', 'team', 'counting', 'mob', 'acid', 'medics', 'snap', 'bomb', 'super'],
     })!
   : process.argv[4] === 'war'
   ? Colony.load({
-      v: 3, seed, ants: 960, food: 2e4, soil: 1e4, earned: 1e6, housing: 9, diggers: 0.2, foodRate: 700, chapter: beatIndex('rivals'), biscuit: 0,
+      v: 4, seed, ants: 960, food: 2e4, soil: 1e4, earned: 1e6, housing: 9, diggers: 0.2, foodRate: 700, chapter: beatIndex('rivals'), biscuit: 0,
       ranks: { queen: 10, jaws: 9, dig: 8, stride: 5, antennae: 6 }, traits: ['tandem', 'sun', 'crop', 'trunk', 'bivouac', 'team', 'counting', 'mob'],
     })!
   : new Colony(seed);

@@ -68,7 +68,7 @@ export function buildScenery(world: World): THREE.Group {
   const count = 9000;
   const half = world.half;
   const room = (x: number, z: number) =>
-    Math.sin(x * 0.043 + 1) * Math.sin(z * 0.037 + 2) + Math.sin((x - z) * 0.021) * 0.5 < 0.35 && !world.onPatio(x, z, 3) && !world.rocks.some((k) => Math.hypot(k.x - x, k.y - z) < k.r);
+    Math.sin(x * 0.043 + 1) * Math.sin(z * 0.037 + 2) + Math.sin((x - z) * 0.021) * 0.5 < 0.35 && !world.onPatio(x, z, 3) && !(world.banks && world.banks.near(x, z) < 1.5) && !world.rocks.some((k) => Math.hypot(k.x - x, k.y - z) < k.r);
   const grass = new THREE.InstancedMesh(blade, misty(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, flatShading: true })), count);
   const c = new THREE.Color();
   for (let i = 0; i < count; i++) {

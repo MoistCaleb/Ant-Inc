@@ -8,7 +8,7 @@ import { State, World } from '../src/sim/world';
 const TRAITS = ['mob', 'acid', 'medics', 'snap', 'bomb', 'super', 'depot', 'counting', 'marks', 'alarm', 'grip', 'farm', 'sting'];
 const street = (over: object = {}) => {
   const c = Colony.load({
-    v: 3, seed: 5, region: 'street', dividend: 1000, before: 2e7, ants: 1500, food: 1e5, soil: 1e4, earned: 4e7, housing: 12, diggers: 0.1, soldiers: 0.1, chapter: beatIndex('raya'), offered: false, biscuit: 0,
+    v: 4, seed: 5, region: 'street', dividend: 1000, before: 2e7, ants: 1500, food: 1e5, soil: 1e4, earned: 4e7, housing: 12, diggers: 0.1, soldiers: 0.1, chapter: beatIndex('raya'), offered: false, biscuit: 0,
     ranks: { queen: 5, jaws: 5, dig: 5, stride: 5, antennae: 5, soldier: 5, size: 5 }, traits: TRAITS, ...over,
   })!;
   c.world.reveal(0, 0, 330);
