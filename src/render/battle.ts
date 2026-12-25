@@ -5,7 +5,7 @@ import { AntBatch } from './ants';
 import { groundHeight, rival } from './terrain';
 
 const BITS = 1400;
-const COLORS = { acid: '#eaf27a', goo: '#ffd400', snap: '#ffffff', dead: '#9c1c0d', saved: '#ffffff', stomp: '#efe3c8' };
+const COLORS = { acid: '#eaf27a', goo: '#ffd400', snap: '#ffffff', dead: '#9c1c0d', saved: '#ffffff', stomp: '#efe3c8', spray: '#bfeaf5', scream: '#ffffff', caught: '#ffd34d' };
 export const RIVAL_COLOR = '#c4210f';
 
 /** Droplets, goo, sparks and bits thrown up by a fight. */
@@ -32,6 +32,9 @@ class Bits {
       for (let k = 0; k < 6; k++) this.bit(e, 0.6, [(e.tx - e.x) / 0.5 + any(0.9), 5 + any(1), (e.ty - e.y) / 0.5 + any(0.9)], 0.55, 0.75);
     else if (e.kind === 'goo') for (let k = 0; k < 16; k++) this.bit(e, 0.4, [any(5), 3 + Math.random() * 6, any(5)], 5, 1 + Math.random() * 1.3);
     else if (e.kind === 'snap') for (let k = 0; k < 7; k++) this.bit(e, 0.5, [(e.tx - e.x) * 5 + any(4), 2 + any(2), (e.ty - e.y) * 5 + any(4)], 0.25, 0.8, false);
+    else if (e.kind === 'spray') for (let k = 0; k < 14; k++) this.bit(e, 1.5, [any(6), 3 + Math.random() * 4, any(6)], 0.8, 1.2 + Math.random());
+    else if (e.kind === 'scream') for (let k = 0; k < 7; k++) this.bit(e, 9.5, [Math.cos(k * 0.9) * 7, 4 + any(1), Math.sin(k * 0.9) * 7], 0.35, 1.5, false);
+    else if (e.kind === 'caught') for (let k = 0; k < 16; k++) this.bit(e, 3, [any(6), 6 + Math.random() * 7, any(6)], 1.4, 1.4 + Math.random());
     else if (e.kind === 'stomp')
       // Dust, out from under the sole.
       for (let k = 0; k < 44; k++) {

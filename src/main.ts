@@ -81,6 +81,8 @@ function price(el: HTMLElement, have: number, cost: number): void {
   el.style.setProperty('--p', String(Math.min(1, have / cost)));
 }
 
+const SHOUTS = ['AAAH!', 'NOPE', 'They have HATS', 'Not today', 'Take Gary!', 'I have a meeting!', 'HELP', 'Is that a briefcase?', 'My lunch!', 'Run, Denise!'];
+
 function boot(): void {
   const view = new View(canvas);
   let colony!: Colony;
@@ -95,7 +97,7 @@ function boot(): void {
       openDept('');
       view.load(c);
       view.resetCamera();
-      say(c.world.region === 'pantry' ? 'Welcome to the pantry. Something smells of vanilla.' : 'Welcome to the kitchen. Mind the gap.', 7000);
+      say(c.world.region === 'street' ? 'Welcome to the Street. Lunch has legs out here.' : c.world.region === 'pantry' ? 'Welcome to the pantry. Something smells of vanilla.' : 'Welcome to the kitchen. Mind the gap.', 7000);
     };
     closeMemo();
     openDept('');
@@ -139,16 +141,17 @@ function boot(): void {
     $('chartedOf').textContent = `of the ${w.place.name} charted`;
     $('yardName').textContent = w.place.name[0].toUpperCase() + w.place.name.slice(1);
     $('dividend').hidden = !colony.dividend;
-    $('dividend').textContent = `${w.region === 'pantry' ? 'The yard and the kitchen send' : "Linda's yard division sends"} ${fmt(colony.dividend)} food every second.`;
+    $('dividend').textContent = `${w.region === 'street' ? 'Everything indoors, and the yard, sends' : w.region === 'pantry' ? 'The yard and the kitchen send' : "Linda's yard division sends"} ${fmt(colony.dividend)} food every second.`;
     $('charted').textContent = `${Math.floor(w.explored * 100)}%`;
-    $('surveyNews').textContent = w.survey ? 'A survey party is out in the mist.' : 'Tap any misty ground to send a survey party. Food never grows back, and the big piles are far out.';
+    $('surveyNews').textContent = w.survey ? 'A survey party is out in the mist.' : w.region === 'street' ? 'Tap any misty ground to send a survey party. Staff only chase humans on ground they know.' : 'Tap any misty ground to send a survey party. Food never grows back, and the big piles are far out.';
     const { bugs, strike } = w;
     $('strikeNews').textContent = strike
       ? `Strike team is after ${strike.type.boss ? strike.type.name : strike.type.name.replace(/^The |^/, 'the ')}: ${Math.max(0, Math.ceil((strike.hp / strike.max) * 100))}% left.`
-      : bugs ? `Tap a bug to send a strike team. ${fmt(bugs.kills)} brought down, ${fmt(bugs.eaten)} staff eaten.` : '';
+      : bugs && w.region === 'street' ? `Tap a human to send a strike team. ${fmt(bugs.kills)} acquired, ${fmt(bugs.escaped)} got indoors, ${fmt(w.traffic?.stopped ?? 0)} cars stopped.` : bugs ? `Tap a bug to send a strike team. ${fmt(bugs.kills)} brought down, ${fmt(bugs.eaten)} staff eaten.` : '';
     $('callOff').hidden = !strike;
     const met = wanted.filter((k) => bugs?.met.has(k.t.id) || bugs?.evicted && k.t.boss && (k.t.region ?? 'yard') === w.region || bugs?.list.some((b) => b.type === k.t));
     $('wantedTitle').hidden = !met.length;
+    $('wantedTitle').textContent = w.region === 'street' ? 'Acquisition targets' : 'Known competitors';
     fill($('wanted'), met.map((k) => k.el));
   };
   $('callOff').addEventListener('click', () => {
@@ -163,7 +166,9 @@ function boot(): void {
     if (b.offer === 'move')
       return { name: 'Move indoors', fact: 'Whole ant colonies move house, carrying their eggs and young. Some species do it several times a year.', effect: 'Everyone moves into the kitchen. The yard keeps running and sends you a share for good.', cost: MOVE_COST.kitchen, buy: () => colony.move('move'), owned: () => colony.world.region !== 'yard' };
     if (b.offer === 'enter')
-      return { name: 'Move into the pantry', fact: 'Army ants never settle for long. In their marching weeks the whole colony moves to a new camp almost every night.', effect: 'Everyone moves into the pantry. The kitchen keeps running and sends you a share for good, on top of the yard.', cost: MOVE_COST.pantry, buy: () => colony.move('enter'), owned: () => colony.world.region === 'pantry' };
+      return { name: 'Move into the pantry', fact: 'Army ants never settle for long. In their marching weeks the whole colony moves to a new camp almost every night.', effect: 'Everyone moves into the pantry. The kitchen keeps running and sends you a share for good, on top of the yard.', cost: MOVE_COST.pantry, buy: () => colony.move('enter'), owned: () => colony.world.region === 'pantry' || colony.world.region === 'street' };
+    if (b.offer === 'outside')
+      return { name: 'Open the front door', fact: 'Ants have been found hauling things more than 100 times their own weight. A door handle is mostly a question of numbers.', effect: 'Head office moves onto the Street. There are no piles out there. Your staff hunt humans and carry them home whole.', cost: MOVE_COST.street, buy: () => colony.move('outside'), owned: () => colony.world.region === 'street' };
     if ('rank' in b.offer) {
       const { rank } = b.offer;
       const r = RANKS.find((k) => k.id === rank)!;
@@ -201,7 +206,7 @@ function boot(): void {
     const d = b && deal(b);
     if (!d || !d.buy()) return;
     closeMemo();
-    if (b.offer !== 'move' && b.offer !== 'enter') say(`${b.who.name} is on the payroll.`);
+    if (b.offer !== 'move' && b.offer !== 'enter' && b.offer !== 'outside') say(`${b.who.name} is on the payroll.`);
     paint();
     save();
   };
@@ -238,20 +243,20 @@ function boot(): void {
       $('nowFace').dataset.who = face?.name ?? '';
       $('nowFace').innerHTML = face ? portrait(face) : '';
     }
-    $('act').textContent = b ? b.act : 'End of act seven';
+    $('act').textContent = b ? b.act : 'End of act eight';
     const steps = !!c.world.human?.walking;
     if (steps && !footsteps && !reading) say(c.world.human?.paw ? 'The purring has stopped.' : 'Footsteps. The Human is on its way to the fridge.');
     footsteps = steps;
     $('trouble').textContent = steps ? c.world.human?.paw ? 'A paw is feeling about under the shelf. Watch for shadows.' : 'The Human is walking. Watch for shadows.' : c.weather !== 'clear' && b?.trouble ? b.trouble
-      : c.world.foodInSight > 1 ? ''
+      : c.world.region === 'street' || c.world.foodInSight > 1 ? ''
       : c.unlocked('counting') ? `Food nearby is running out. Chart new ground${c.world.bugs ? ' or hunt a bug' : ''}.`
       : 'Food nearby is running out. Scouts are looking farther out.';
     paintDeal($('nowBuy'), open);
     $('nowMore').hidden = !(open || v);
     let share = -1;
     if (!b) {
-      $('nowTitle').textContent = 'The street is next';
-      $('nowText').textContent = 'The Human got away. There are plenty more outside, and they look delicious. That is the story so far.';
+      $('nowTitle').textContent = 'The City is next';
+      $('nowText').textContent = 'Four million humans, all in one place, and all of them have seen you on the news. That is the story so far.';
     } else if (v) {
       $('nowTitle').textContent = 'Someone is coming';
       $('nowText').textContent = 'A stranger is walking up to the nest.';
@@ -601,6 +606,13 @@ function boot(): void {
         view.camera.position.set(20, 45, 75);
         setTimeout(() => (speed = 0), 500);
       },
+      __run: (seconds: number) => {
+        for (let k = 0; k < seconds * 30; k++) colony.step();
+        const g = colony.world.hauls.find((h) => h.who) ?? colony.world.bugs!.list.find((b) => b.scared) ?? colony.world.traffic!.cars[0];
+        speed = 0;
+        view.controls.target.set(g.x, 4, g.y);
+        view.camera.position.set(g.x + 14, 26, g.y + 42);
+      },
       __cat: (asleep: boolean) => {
         const b = colony.world.bugs!.list.find((k) => k.type.id === 'chairman')!;
         Object.assign(b, { x: 40, y: -40, px: 40, py: -40, h: 0.9, asleep });
@@ -614,7 +626,7 @@ function boot(): void {
         Object.values(BUGS).filter((t) => (t.region ?? 'yard') === colony.world.region).forEach((type, k) => {
           const x = type.boss ? -4 : (k % 5) * 9 - 26;
           const y = type.boss ? 8 : 34 + Math.floor(k / 5) * 9;
-          list.push({ id: 900 + k, type, x, y, px: x, py: y, hx: x, hy: y, clock2: 0, asleep: false, h: 0.5, hp: 1e9, max: 1e9, clock: 0, goal: 0, calm: 0, seen: true, meals: 3, lift: type.id === 'downsizer' ? 1.5 : 0 });
+          list.push({ id: 900 + k, type, x, y, px: x, py: y, hx: x, hy: y, clock2: 0, asleep: false, scared: 0, puff: 1, h: 0.5, hp: 1e9, max: 1e9, clock: 0, goal: 0, calm: 0, seen: true, meals: 3, lift: type.id === 'downsizer' ? 1.5 : 0 });
         });
         speed = 0;
         view.controls.target.set(-6, 0, 30);
@@ -674,7 +686,7 @@ function boot(): void {
       h.hidden = !t || view.inside;
       if (!t) return;
       const [name, bar] = el.children as unknown as HTMLElement[];
-      const called = t.bug.asleep ? `${t.bug.type.name} (asleep)` : t.bug.type.name;
+      const called = t.bug.scared ? SHOUTS[t.bug.id % SHOUTS.length] : t.bug.asleep ? `${t.bug.type.name} (asleep)` : t.bug.type.name;
       if (name.textContent !== called) name.textContent = called;
       bar.style.setProperty('--p', String(Math.max(0, t.bug.hp / t.bug.max)));
       h.classList.toggle('target', colony.world.strike === t.bug);

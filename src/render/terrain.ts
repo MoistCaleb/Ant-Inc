@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CFG, REGIONS, type RegionId } from '../sim/config';
+import { CFG, REGIONS, STREET, type RegionId } from '../sim/config';
 import type { World } from '../sim/world';
 import { misty } from './mist';
 
@@ -84,6 +84,31 @@ const BOARDS = `
           diffuseColor.rgb = mix(diffuseColor.rgb, wood, smoothstep(-0.15, 0.1, rim));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.15, 0.09, 0.05), step(${(REGIONS.pantry.south + 9).toFixed(1)}, vPlace.y));`;
 
+/** Lawn, pavement, road, pavement, lawn. */
+const n1 = (n: number) => n.toFixed(1);
+const TARMAC = `
+          float z = vPlace.y;
+          float speck = fract(sin(dot(floor(vPlace * 2.5), vec2(12.99, 78.23))) * 43758.5);
+          float mown = step(0.5, fract((vPlace.x + z * 0.35) / 26.0));
+          vec3 lawn = mix(vec3(0.33, 0.50, 0.17), vec3(0.40, 0.58, 0.21), mown) * (0.93 + speck * 0.12);
+          vec3 slabs = vec3(0.60, 0.58, 0.54) * (0.95 + speck * 0.06);
+          float joint = min(mod(vPlace.x, 12.0), 12.0 - mod(vPlace.x, 12.0));
+          slabs *= mix(0.72, 1.0, smoothstep(0.15, 0.4, joint));
+          vec3 road = vec3(0.17, 0.18, 0.20) * (0.9 + speck * 0.2);
+          float line = 1.0 - smoothstep(0.5, 0.65, abs(z - (${n1(STREET.middle)})));
+          road = mix(road, vec3(0.92, 0.75, 0.22), line * step(0.45, fract(vPlace.x / 22.0)));
+          vec3 ground = lawn;
+          ${STREET.doors.map(([x, z]) => `if (abs(vPlace.x - (${n1(x)})) < 6.0 && ${z < 0 ? `z < ${n1(STREET.walks[0])}` : `z > ${n1(STREET.walks[1])}`}) ground = slabs;`).join('\n          ')}
+          float walk = min(abs(z - (${n1(STREET.walks[0])})), abs(z - (${n1(STREET.walks[1])})));
+          ground = mix(slabs, ground, smoothstep(11.8, 12.1, walk));
+          float kerb = abs(z - (${n1(STREET.middle)}));
+          ground = mix(vec3(0.78, 0.76, 0.72), ground, smoothstep(24.2, 24.4, kerb));
+          ground = mix(road, ground, smoothstep(22.6, 22.8, kerb));
+          float turn = atan(vPlace.y, vPlace.x);
+          float rim = length(vPlace) - (17.0 + 1.6 * sin(turn * 5.0) + 1.1 * sin(turn * 11.0 + 1.0) + speck * 1.6);
+          diffuseColor.rgb = mix(diffuseColor.rgb, ground, smoothstep(-0.6, 0.6, rim));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.32, 0.05), step(${(REGIONS.street.south + 9).toFixed(1)}, vPlace.y));`;
+
 export class Terrain {
   readonly mesh: THREE.Mesh;
   private readonly data: Uint8Array;
@@ -163,7 +188,7 @@ export class Terrain {
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
-          ${region === 'pantry' ? BOARDS : indoors ? TILES : `// Paving, with gaps.
+          ${region === 'street' ? TARMAC : region === 'pantry' ? BOARDS : indoors ? TILES : `// Paving, with gaps.
           vec2 edge = vec2(${CFG.patio.x.toFixed(1)} - abs(vPlace.x), min(vPlace.y - ${(CFG.patio.from - 40).toFixed(1)}, ${CFG.patio.to.toFixed(1)} - vPlace.y));
           if (min(edge.x, edge.y) > 0.0) {
             vec2 slab = vec2(vPlace.x + 14.0 * mod(floor((vPlace.y + 400.0) / 28.0), 2.0), vPlace.y + 400.0) / 28.0;

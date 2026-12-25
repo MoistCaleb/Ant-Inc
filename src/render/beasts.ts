@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { BugKind, Bugs } from '../sim/bugs';
 import type { World } from '../sim/world';
 import { AntBatch, antGeometry, part, stick } from './ants';
+import { human } from './people';
 import { groundHeight } from './terrain';
 
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -41,6 +42,9 @@ function spider(body: string, legColor: string, mark: string): THREE.BufferGeome
     ...eyes(0.5, 0.78, 0.12, 0.09, '#f4f0d8'), ...eyes(0.42, 0.88, 0.2, 0.06, '#f4f0d8'),
   ];
 }
+
+type Person = 'commuter' | 'jogger' | 'courier' | 'neighbour' | 'gardener' | 'inspector';
+const PEOPLE: Person[] = ['commuter', 'jogger', 'courier', 'neighbour', 'gardener', 'inspector'];
 
 /** Every bug, facing +x, standing on y = 0. Drawn at the size below. */
 const SHAPES: Record<BugKind, { size: number; build: () => THREE.BufferGeometry[] }> = {
@@ -229,6 +233,20 @@ const SHAPES: Record<BugKind, { size: number; build: () => THREE.BufferGeometry[
     ],
   },
   chairman: { size: 1, build: () => cat() },
+  ...(Object.fromEntries(PEOPLE.map((id) => [id, { size: 4.6, build: () => human(id, false) }])) as Record<Person, { size: number; build: () => THREE.BufferGeometry[] }>),
+  agency: {
+    size: 1,
+    build: () => {
+      const wheel = (x: number, z: number) => part(new THREE.CylinderGeometry(2.7, 2.7, 1.8, 14).rotateX(Math.PI / 2).translate(x, 2.7, z), col('#17181b'));
+      return [
+        box(24, 14, 14, -4, 10.4, 0, '#f4d21f'), box(8, 9, 13.6, 12, 7.8, 0, '#f4d21f'), box(24.1, 2.4, 14.2, -4, 7, 0, '#17181b'), box(0.6, 4.6, 11.6, 15.6, 10, 0, '#28353f'), box(4.4, 4, 13.8, 11.6, 10, 0, '#28353f'),
+        ...[-11, -5, 11].flatMap((x) => [wheel(x, 6.6), wheel(x, -6.6)]), box(0.8, 1.6, 13.4, 16.2, 4, 0, '#6a6f75'), ...[-1, 1].map((k) => box(0.5, 1.6, 2.4, 16.2, 6.6, k * 4.8, '#fff6cf')),
+        // The tank, the nozzle, and a very large ant on its back.
+        part(new THREE.CylinderGeometry(3.4, 3.4, 13, 16).rotateZ(Math.PI / 2).translate(-7, 20.6, 0), col('#c9ced1')), part(new THREE.CylinderGeometry(1.4, 2, 3, 10).translate(4, 18.8, 0), col('#6a6f75')), part(stick(v(4, 20.4, 0), v(10.5, 22.2, 0), 0.7), col('#c4262e')),
+        ...[-1, 1].flatMap((k) => [part(new THREE.CylinderGeometry(4.6, 4.6, 0.3, 24).rotateX(Math.PI / 2).translate(-5, 13.4, k * 7.15), col('#ffffff')), still(antGeometry(0).scale(5.4, 5.4, 5.4).rotateX(k * Math.PI / 2).translate(-5, 13.4, k * 7.5)), part(new THREE.BoxGeometry(9.6, 1, 0.5).rotateZ(0.75).translate(-5, 13.4, k * 9.2), col('#c4262e'))]),
+      ];
+    },
+  },
 };
 /** Big, orange, and in charge. */
 function cat(asleep = false): THREE.BufferGeometry[] {
@@ -284,28 +302,55 @@ export class Beasts {
   readonly group = new THREE.Group();
   private readonly batches = new Map<BugKind, AntBatch>();
 
+  /** People with their arms in the air: running, or on their way home with us. */
+  private readonly panic = new Map(PEOPLE.map((id) => [id as BugKind, new AntBatch(24, true, mergeGeometries(human(id, true))!)]));
   /** The Chairman with its eyes shut. */
   private readonly nap = new AntBatch(1, true, mergeGeometries(cat(true))!);
 
   constructor() {
-    this.group.add(this.nap.group);
+    this.group.add(this.nap.group, ...[...this.panic.values()].map((b) => b.group));
     this.nap.group.visible = false;
     for (const [id, shape] of Object.entries(SHAPES) as [BugKind, (typeof SHAPES)[BugKind]][]) {
-      const b = new AntBatch(6, id !== 'hiddenfee' && id !== 'corner', mergeGeometries(shape.build())!);
+      const b = new AntBatch(14, id !== 'hiddenfee' && id !== 'corner', mergeGeometries(shape.build())!);
       this.batches.set(id, b);
       this.group.add(b.group);
     }
   }
 
+  /** Everybody who has noticed, and everybody being carried off, feet first and kicking. */
+  private updatePanic(world: World, bugs: Bugs | undefined, alpha: number, time: number): void {
+    for (const [id, batch] of this.panic) {
+      const { size } = SHAPES[id];
+      let n = 0;
+      const put = (x: number, y: number, z: number, h: number, phase: number, pitch: number) => {
+        if (n >= batch.max) return;
+        batch.t.set([x, y, z, h], n * 4);
+        batch.s.set([phase, size, 0, pitch], n * 4);
+        n++;
+      };
+      for (const b of bugs?.list ?? []) if (b.type.id === id && b.scared && world.isKnown(b.x, b.y)) put(b.px + (b.x - b.px) * alpha, 0, b.py + (b.y - b.py) * alpha, b.h, (time * (b.puff > 0 ? 15 : 7) + b.id) % 6.283, b.puff > 0 ? -0.12 : -0.35);
+      world.hauls.forEach((g, k) => {
+        if (g.who !== id) return;
+        const x = g.px + (g.x - g.px) * alpha;
+        const z = g.py + (g.y - g.py) * alpha;
+        const bob = Math.sin(time * 9 + k) * 0.12;
+        put(x + Math.cos(g.h) * size, groundHeight(x, z) + (g.moving ? 2.6 : 1.2) + bob, z + Math.sin(g.h) * size, g.h, (time * 13 + k) % 6.283, Math.PI / 2 + bob * 0.3);
+      });
+      batch.commit(n, true);
+      batch.group.visible = n > 0;
+    }
+  }
+
   update(world: World, bugs: Bugs | undefined, alpha: number, time: number): void {
     this.nap.group.visible = false;
+    this.updatePanic(world, bugs, alpha, time);
     for (const [id, awake] of this.batches) {
       const asleep = id === 'chairman' && !!bugs?.list.some((b) => b.asleep);
       const batch = asleep ? this.nap : awake;
       if (asleep) awake.group.visible = false;
       let n = 0;
       for (const b of bugs?.list ?? []) {
-        if (b.type.id !== id || n >= batch.max || !world.isKnown(b.x, b.y)) continue;
+        if (b.type.id !== id || (b.type.person && b.scared) || n >= batch.max || !world.isKnown(b.x, b.y)) continue;
         const x = b.px + (b.x - b.px) * alpha;
         const z = b.py + (b.y - b.py) * alpha;
         const y = groundHeight(x, z) + b.lift;

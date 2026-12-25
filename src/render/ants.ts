@@ -277,7 +277,8 @@ export class Chunks {
   }
   update(w: World, alpha: number): void {
     const d = new THREE.Object3D();
-    w.hauls.forEach((g, n) => {
+    const chunks = w.hauls.filter((g) => !g.who);
+    chunks.forEach((g, n) => {
       const x = g.px + (g.x - g.px) * alpha;
       const z = g.py + (g.y - g.py) * alpha;
       d.position.set(x, groundHeight(x, z) + (g.moving ? 1.15 : 0.8) * w.traits.size, z);
@@ -287,7 +288,7 @@ export class Chunks {
       this.mesh.setMatrixAt(n, d.matrix);
       this.mesh.setColorAt(n, FOOD_COLORS[g.kind]);
     });
-    this.mesh.count = w.hauls.length;
+    this.mesh.count = chunks.length;
     this.mesh.instanceMatrix.needsUpdate = true;
     this.mesh.instanceColor!.needsUpdate = true;
   }

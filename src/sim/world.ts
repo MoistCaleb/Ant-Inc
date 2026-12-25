@@ -1,8 +1,9 @@
 import { packBytes, packGrid, unpackBytes, unpackGrid } from './pack';
-import { CFG, REGIONS, TUB, type Region, type RegionId } from './config';
+import { CFG, REGIONS, STREET, TUB, type Region, type RegionId } from './config';
 import { Human } from './human';
+import { Traffic } from './traffic';
 import { Rng } from './rng';
-import { Bugs, type Bug } from './bugs';
+import { Bugs, type Bug, type BugKind } from './bugs';
 import { War, WAR } from './war';
 
 export const enum State {
@@ -24,7 +25,7 @@ export const enum State {
 
 /** Something worth drawing that happened in a fight. */
 export interface Effect {
-  kind: 'acid' | 'goo' | 'snap' | 'dead' | 'saved' | 'stomp';
+  kind: 'acid' | 'goo' | 'snap' | 'dead' | 'saved' | 'stomp' | 'spray' | 'scream' | 'caught';
   x: number;
   y: number;
   tx: number;
@@ -67,11 +68,21 @@ export interface Traits {
   sting: number;
   /** How big an ant is. An ordinary one is 1. */
   size: number;
+  /** How much of a human makes it home. */
+  neck: number;
+  /** Hunts farther and faster. */
+  swarm: boolean;
+  /** Water and soap do not wash anybody away. */
+  raft: boolean;
+  /** One person's panic no longer spreads. */
+  propaganda: boolean;
   moundRadius: number;
 }
 
 /** A chunk of food carried by several ants. */
 export interface Haul {
+  /** Set when it is not a chunk of food but a person. */
+  who?: BugKind;
   x: number;
   y: number;
   px: number;
@@ -109,7 +120,7 @@ export interface Crew {
 /** Bytes per saved ant. */
 const ANT_BYTES = 16;
 
-export type Thing = 'stone' | 'table' | 'chair' | 'bowl' | 'grape' | 'cap' | 'brick' | 'coin' | 'pea' | 'shelf' | 'can' | 'jar' | 'box' | 'sack' | 'potato' | 'tub';
+export type Thing = 'stone' | 'table' | 'chair' | 'bowl' | 'grape' | 'cap' | 'brick' | 'coin' | 'pea' | 'shelf' | 'can' | 'jar' | 'box' | 'sack' | 'potato' | 'tub' | 'tree' | 'bush' | 'bin' | 'hydrant' | 'postbox';
 export interface Rock {
   /** What it looks like. Stones, unless it says otherwise. */
   thing?: Thing;
@@ -176,7 +187,7 @@ export class World {
   readonly rocks: Rock[] = [];
   readonly hauls: Haul[] = [];
   readonly traits: Traits = {
-    carry: 1, speed: 1, dig: 1, smell: 1, washout: 1, value: 1, tandem: false, trunk: false, team: false, diggers: 0, soldiers: 0, power: 1, acid: false, snap: false, medics: false, bomb: false, mob: 1, counting: false, marks: false, alarm: false, grip: 1, sting: 1, size: 1,
+    carry: 1, speed: 1, dig: 1, smell: 1, washout: 1, value: 1, tandem: false, trunk: false, team: false, diggers: 0, soldiers: 0, power: 1, acid: false, snap: false, medics: false, bomb: false, mob: 1, counting: false, marks: false, alarm: false, grip: 1, sting: 1, size: 1, neck: 1, swarm: false, raft: false, propaganda: false,
     moundRadius: 5,
   };
   /** How worn the ground is, 0 to 1, on the scent grid. */
@@ -231,6 +242,7 @@ export class World {
 
   readonly place: Region;
   human?: Human;
+  traffic?: Traffic;
 
   constructor(readonly seed: number, readonly region: RegionId = 'yard') {
     this.place = REGIONS[region];
@@ -244,11 +256,12 @@ export class World {
     this.rockNear = new Uint8Array(cells);
     if (region === 'kitchen') this.furnish();
     else if (region === 'pantry') this.shelve();
+    else if (region === 'street') this.pave();
     else this.placeRocks();
     this.reveal(0, 0, CFG.firstView);
     // A few crumbs by the door, so even a single ant finds something soon.
     const a = this.rng.range(0, TAU);
-    for (let k = 0; k < 3; k++) {
+    for (let k = 0; k < (region === 'street' ? 0 : 3); k++) {
       const t = a + (k * TAU) / 3;
       const d = 13 + k * 3;
       this.clearRocksAround(Math.cos(t) * d, Math.sin(t) * d, 6);
@@ -280,6 +293,28 @@ export class World {
       if (Math.hypot(x, y) < 122 || this.onPatio(x, y, r + 4)) continue;
       if (this.rocks.some((k) => Math.hypot(k.x - x, k.y - y) < k.r + r + 6)) continue;
       this.rocks.push({ x, y, r });
+    }
+  }
+
+  /** Front gardens on both sides, and the things that stand along a pavement. */
+  private pave(): void {
+    const dice = new Rng(this.seed ^ 0x57ee7);
+    const put = (x: number, y: number, r: number, thing: Thing) => {
+      if (Math.hypot(x, y) < 42 || this.rocks.some((k) => Math.hypot(k.x - x, k.y - y) < k.r + r + 9)) return;
+      if (STREET.doors.some(([a, b]) => Math.abs(a - x) < 14 && Math.abs(b - y) < 75)) return;
+      this.rocks.push({ x, y, r, thing });
+    };
+    const [far, near] = STREET.walks;
+    for (let x = -270; x <= 270; x += 60) {
+      put(x + dice.range(-10, 10), far - 14, dice.next() < 0.6 ? 2.6 : 3.4, dice.next() < 0.6 ? 'postbox' : 'bin');
+      put(x + dice.range(-10, 10), near + 13, 2.4, dice.next() < 0.4 ? 'hydrant' : 'postbox');
+    }
+    for (let k = 0; k < 90; k++) {
+      const south = dice.next() < 0.5;
+      const x = dice.range(this.place.west + 14, this.place.east - 14);
+      const y = south ? dice.range(-50, 82) : dice.range(-210, -174);
+      if (dice.next() < 0.3) put(x, y, 5, 'tree');
+      else put(x, y, dice.range(4, 7), 'bush');
     }
   }
 
@@ -476,6 +511,29 @@ export class World {
     this.bugs ??= new Bugs(this);
     return this.bugs;
   }
+  startTraffic(stopped = 0): void {
+    this.traffic ??= new Traffic(this);
+    this.traffic.stopped = stopped;
+  }
+  /** Six of the nearest staff pick somebody up and set off home with them. */
+  carryOff(b: Bug, load: number): void {
+    const near: [number, number][] = [];
+    for (let i = 0; i < this.count; i++) {
+      if (!this.exposed(i) || this.state[i] === State.Haul || this.isDigger(i) || this.isSoldier(i)) continue;
+      const d = Math.hypot(this.x[i] - b.x, this.y[i] - b.y);
+      if (d < 40) near.push([d, i]);
+    }
+    const base = this.nearestBase(b.x, b.y);
+    const members = near.sort((p, q) => p[0] - q[0]).slice(0, CFG.teamSize).map(([, i]) => i);
+    for (const i of members) {
+      this.state[i] = State.Haul;
+      this.remembers[i] = 0;
+      this.load[i] = 0;
+    }
+    const at = this.bases[base];
+    this.hauls.push({ who: b.type.id, x: b.x, y: b.y, px: b.x, py: b.y, h: Math.atan2(at.y - b.y, at.x - b.x), kind: 0, load, base, members, wait: CFG.teamWait, moving: false });
+  }
+
   /** The Human starts using the kitchen, or a paw starts reaching into the pantry. */
   startHuman(walks = 0): void {
     this.human ??= new Human(this, this.region === 'pantry');
@@ -857,6 +915,7 @@ export class World {
     this.war?.step(dt);
     this.bugs?.step(dt);
     this.human?.step();
+    this.traffic?.step(dt);
     this.bury();
     if (this.survey && this.time > this.survey.until) {
       this.survey = undefined;
@@ -908,6 +967,8 @@ export class World {
 
     this.wob[i] = this.wob[i] * 0.94 + (this.rng.next() - 0.5) * CFG.wobble;
     let want = h + this.wob[i] * CFG.searchWobble;
+    let quarry: Bug | undefined;
+    let chase = 1;
 
     if (st === State.Search) {
       const src = this.smellFood(x, y);
@@ -929,6 +990,12 @@ export class World {
           return;
         }
         want = Math.atan2(dy, dx) + this.wob[i] * 0.5;
+      } else if (this.region === 'street' && (quarry = this.bugs?.quarry(x, y, this.traits.swarm ? 34 : 20))) {
+        this.remembers[i] = 0;
+        want = Math.atan2(quarry.y - y, quarry.x - x) + this.wob[i] * 0.3;
+        this.clock[i] = Math.min(this.clock[i], CFG.patience * 0.5);
+        // In range: hold on. Otherwise: run.
+        chase = Math.hypot(quarry.x - x, quarry.y - y) < quarry.type.radius + 0.6 ? 0.15 : this.traits.swarm ? 1.9 : 1.5;
       } else if (this.remembers[i]) {
         const dx = this.memX[i] - x;
         const dy = this.memY[i] - y;
@@ -986,7 +1053,7 @@ export class World {
     const maxTurn = CFG.turnRate * dt;
     const turn = Math.max(-maxTurn, Math.min(maxTurn, angleDelta(h, want)));
     const nh = h + turn;
-    let v = CFG.speed * this.pace[i] * this.traits.speed * (st === State.CarryHome ? 0.85 : this.traits.tandem && this.remembers[i] ? CFG.taughtBonus : 1) * this.road(x, y) * (this.wounded[i] ? 0.5 : 1) * dt;
+    let v = CFG.speed * this.pace[i] * this.traits.speed * (st === State.CarryHome ? 0.85 : this.traits.tandem && this.remembers[i] ? CFG.taughtBonus : 1) * this.road(x, y) * (this.wounded[i] ? 0.5 : 1) * chase * dt;
     const cos = Math.cos(nh);
     const sin = Math.sin(nh);
 
@@ -1334,6 +1401,13 @@ export class World {
       const g = this.hauls[n];
       g.px = g.x;
       g.py = g.y;
+      if (!g.members.length) {
+        // Everybody carrying it is gone. Food stays where it fell. People do not.
+        this.hauls.splice(n, 1);
+        if (g.who) this.bugs?.bail(g.x, g.y, g.who);
+        else this.addSource(g.x, g.y, g.load, g.kind);
+        continue;
+      }
       if (!g.moving) {
         g.wait -= dt;
         g.moving = g.members.length === CFG.teamSize || g.wait <= 0;
@@ -1464,6 +1538,14 @@ export class World {
       this.state[i] = State.Dump;
       this.remembers[i] = 0;
       this.load[i] = this.traits.dig;
+    } else if (this.region === 'street') {
+      // Head for where somebody was last seen, a little ahead of them if they are walking.
+      const b = this.bugs?.lead(nest);
+      this.remembers[i] = b && this.rng.next() < 0.8 ? 1 : 0;
+      if (b) {
+        this.memX[i] = b.x + Math.cos(b.h) * 12 + this.rng.range(-9, 9);
+        this.memY[i] = b.y + Math.sin(b.h) * 12 + this.rng.range(-9, 9);
+      }
     } else if (!this.remembers[i] && this.tip.seats > 0 && this.time < this.tip.until) {
       this.tip.seats--;
       this.remembers[i] = 1;

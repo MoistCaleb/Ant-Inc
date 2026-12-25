@@ -9,7 +9,12 @@ const seed = Number(process.argv[2] ?? 1);
 const minutes = Number(process.argv[3] ?? 40);
 /** Optionally start from the end of act three, as the automatic player leaves it. */
 const KITCHEN = ['tandem', 'sun', 'crop', 'trunk', 'bivouac', 'team', 'counting', 'mob', 'acid', 'medics', 'snap', 'bomb', 'super', 'depot', 'marks', 'alarm', 'grip'];
-const c = process.argv[4] === 'pantry'
+const c = process.argv[4] === 'street'
+  ? Colony.load({
+      v: 3, seed, region: 'pantry', dividend: 1500, before: 2e7, ants: 3900, food: 1.3e7, soil: 5e4, earned: 6e7, housing: 13, diggers: 0.2, soldiers: 0.15, foodRate: 8000, chapter: beatIndex('outside'), offered: true, biscuit: 0,
+      ranks: { queen: 10, jaws: 10, dig: 10, stride: 10, antennae: 10, soldier: 10, size: 5 }, traits: [...KITCHEN, 'farm', 'sting'],
+    })!
+  : process.argv[4] === 'pantry'
   ? Colony.load({
       v: 3, seed, region: 'kitchen', dividend: 500, before: 8e6, ants: 3000, food: 1.5e6, soil: 2e4, earned: 1.1e7, housing: 12, diggers: 0.2, soldiers: 0.15, foodRate: 2000, chapter: beatIndex('larder'), offered: true, biscuit: 0,
       ranks: { queen: 10, jaws: 10, dig: 10, stride: 9, antennae: 10, soldier: 7 }, traits: KITCHEN,
@@ -43,7 +48,7 @@ let last = 0;
 let gap = 0;
 let gapAt = 0;
 let at = '';
-const now = () => `${(c.played / 60).toFixed(1).padStart(5)}  ${c.world.count}/${c.capacity}  ${c.foodRate.toFixed(1)}  ${c.soilRate.toFixed(1)}${c.ranks.size ? `  size ${c.ranks.size}` : ''}${c.world.bugs ? `  map ${Math.round(c.world.explored * 100)}% bugs ${c.world.bugs.kills} eaten ${c.world.bugs.eaten} lost ${c.world.lost}${c.world.human ? ` walks ${c.world.human.walks} crushed ${c.world.human.crushed}` : ''}` : ''}${c.war ? `  raids ${c.war.raids} kills ${c.war.kills} rival ${Math.round((c.war.health / WAR.nestHealth) * 100)}%` : ''}`;
+const now = () => `${(c.played / 60).toFixed(1).padStart(5)}  ${c.world.count}/${c.capacity}  ${c.foodRate.toFixed(1)}  ${c.soilRate.toFixed(1)}${c.ranks.size ? `  size ${c.ranks.size}${c.world.traffic ? ` cars ${c.world.traffic.stopped} flat ${c.world.traffic.flattened} escaped ${c.world.bugs?.escaped}` : ''}` : ''}${c.world.bugs ? `  map ${Math.round(c.world.explored * 100)}% bugs ${c.world.bugs.kills} eaten ${c.world.bugs.eaten} lost ${c.world.lost}${c.world.human ? ` walks ${c.world.human.walks} crushed ${c.world.human.crushed}` : ''}` : ''}${c.war ? `  raids ${c.war.raids} kills ${c.war.kills} rival ${Math.round((c.war.health / WAR.nestHealth) * 100)}%` : ''}`;
 for (let s = 1; s <= minutes * 60 && c.beat; s++) {
   for (let i = 0; i < 1 / CFG.dt; i++) c.step();
   if (autoplay(c)) {

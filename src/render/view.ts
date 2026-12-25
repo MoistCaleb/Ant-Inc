@@ -13,6 +13,7 @@ import { AntBatch, Ants, Chunks, dress, Eggs } from './ants';
 import { NestView } from './nest';
 import { Biscuit, buildScenery, FoodPiles, Rain } from './scenery';
 import { Shoes } from './kitchen';
+import { Cars } from './street';
 import { groundHeight, Terrain } from './terrain';
 
 const SKY = '#bfe3ee';
@@ -54,6 +55,7 @@ export class View {
   private readonly beasts = new Beasts();
   private readonly shoes = new Shoes();
   private readonly paws = new Shoes(true);
+  private readonly cars = new Cars();
   private indoors = false;
   private dim = false;
   private office!: Office;
@@ -100,7 +102,7 @@ export class View {
     sc.left = sc.bottom = -125;
     sc.right = sc.top = 125;
     sc.far = 420;
-    this.scene.add(sun, this.sky, this.guest.group, this.biscuit.group, this.rain.lines, this.battle.group, this.beasts.group, this.shoes.group, this.paws.group, this.sun.target, this.ants.batch.group, this.chunks.mesh, this.brood.mesh);
+    this.scene.add(sun, this.sky, this.guest.group, this.biscuit.group, this.rain.lines, this.battle.group, this.beasts.group, this.shoes.group, this.paws.group, this.cars.group, this.sun.target, this.ants.batch.group, this.chunks.mesh, this.brood.mesh);
     this.nest = new NestView(canvas);
 
     this.controls = new MapControls(this.camera, canvas);
@@ -148,7 +150,7 @@ export class View {
       });
     }
     this.terrain = new Terrain(world.size, world.scentSize, world.region);
-    this.indoors = world.region !== 'yard';
+    this.indoors = world.region === 'kitchen' || world.region === 'pantry';
     this.dim = world.region === 'pantry';
     this.sky.groundColor.set(this.indoors ? '#c9a77a' : '#a87f52');
     this.renderer.shadowMap.needsUpdate = true;
@@ -332,14 +334,17 @@ export class View {
       if (guest.far > 3 && p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1) this.guestAt = { name: guest.beat.who.name, x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h };
     }
     this.office.update(colony, stage(colony), frameSeconds);
+    this.cars.update(world.traffic, alpha, colony.played);
     const { human } = world;
     const feet = human?.paw ? this.paws : this.shoes;
     for (const f of [this.shoes, this.paws]) f.update(f === feet ? (human?.steps ?? []) : [], world.time + (alpha - 1) / 30);
     this.beasts.update(world, world.bugs, alpha, colony.played);
     this.tags.length = 0;
     for (const bug of world.bugs?.list ?? []) {
+      // Humans get a tag once they have something to say.
+      if (bug.type.person === 'runs' && !bug.scared && world.strike !== bug) continue;
       if (!bug.seen || !world.isKnown(bug.x, bug.y) || Math.hypot(bug.x - t.x, bug.y - t.z) > 110) continue;
-      const p = new THREE.Vector3(bug.x, groundHeight(bug.x, bug.y) + bug.lift + bug.type.radius * 1.6 + 1, bug.y).project(this.camera);
+      const p = new THREE.Vector3(bug.x, groundHeight(bug.x, bug.y) + bug.lift + (bug.type.person ? 10.5 : bug.type.radius * 1.6 + 1), bug.y).project(this.camera);
       if (p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1) this.tags.push({ bug, x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h });
     }
     dress(this.ants.batch.look, colony);

@@ -3,6 +3,7 @@ import type { Colony } from './sim/colony';
 /** What kind of company this is by now. */
 export function stage(c: Colony): string {
   const n = c.world.count;
+  if (c.world.region === 'street') return c.world.bugs?.evicted ? 'The only business on the block' : 'Now hiring humans';
   if (c.world.region === 'pantry') return c.ranks.size > 3 ? 'Too big to fail' : 'Head office, Pantry';
   if (c.world.region === 'kitchen') return c.world.bugs?.evicted ? 'A household name' : 'Head office, Kitchen';
   if (c.world.bugs?.evicted) return 'An Antmerican institution';
@@ -41,6 +42,12 @@ export function headline(c: Colony): string {
   if (w.bugs?.kills) real.push(`Hostile acquisition number ${w.bugs.kills.toLocaleString()} closes, described as "delicious"`);
   if (w.survey) real.push('Market research team enters the mist, expenses pending');
   if (w.surveys > 2) real.push(`${Math.round(w.explored * 100)}% of the ${w.place.name} now charted, 100% of it claimed`);
+  if (w.region === 'street' && w.bugs) {
+    real.push('Large ants "probably a promotion for something", says man, last seen Tuesday', 'House prices fall. Ants: "Good"', 'Joggers reminded that they are not, in fact, faster', 'Doorbell footage goes viral, camera also eaten');
+    if (w.bugs.kills) real.push(`Queen & Co. acquires ${w.bugs.kills.toLocaleString()} humans, promises "no changes for customers"`, 'Human still on phone while being carried off, says call "going well"');
+    if (w.bugs.escaped) real.push(`${w.bugs.escaped.toLocaleString()} humans now indoors holding a slipper`);
+    if (w.traffic?.stopped) real.push('Self-driving car arrives at work alone, gets promoted');
+  }
   if (w.region === 'pantry') real.push('Tins found to contain soup, more tins ordered', 'Nefer reports kitchen "running itself", asks nobody to check', 'Best-before dates described as "a suggestion"');
   if (c.ranks.size) real.push(`Average employee now ${w.traits.size.toFixed(1)} times the size, chairs being replaced`, `${n} unable to fit through own office door`, 'Human doctors advise against vanilla. Ant doctors do not');
   if (w.human?.paw) real.push('Purring heard in boardroom', 'Large paw "just checking in" with staff');

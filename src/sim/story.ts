@@ -4,7 +4,7 @@ import { TUB } from './config';
 import { WAR } from './war';
 
 export type Weather = 'clear' | 'cold' | 'heat' | 'rain' | 'flood';
-export type Hat = 'crown' | 'letter' | 'hardhat' | 'shades' | 'chef' | 'helmet' | 'cap' | 'bandana' | 'scarf' | 'tie' | 'medic' | 'fuse' | 'big' | 'visor' | 'top' | 'robot' | 'leaf' | 'sweatband' | 'cat' | 'straw' | 'none';
+export type Hat = 'crown' | 'letter' | 'hardhat' | 'shades' | 'chef' | 'helmet' | 'cap' | 'bandana' | 'scarf' | 'tie' | 'medic' | 'fuse' | 'big' | 'visor' | 'top' | 'robot' | 'leaf' | 'sweatband' | 'cat' | 'straw' | 'beret' | 'raft' | 'megaphone' | 'gasmask' | 'none';
 
 export interface Person {
   name: string;
@@ -23,7 +23,7 @@ export interface Beat {
   goal: string;
   progress(c: Colony): [have: number, need: number];
   /** What the visitor offers. The story moves on once it is taken up. */
-  offer?: { rank: RankId } | { trait: TraitId } | 'digging' | 'move' | 'enter';
+  offer?: { rank: RankId } | { trait: TraitId } | 'digging' | 'move' | 'enter' | 'outside';
   /** Walks in from the edge of the map. Others arrive by memo. */
   walksIn?: boolean;
   /** Trouble that lasts until the offer is taken. */
@@ -39,6 +39,8 @@ const FOUR = 'Act four: Hostile takeover';
 const FIVE = 'Act five: The doorstep';
 const SIX = 'Act six: The kitchen';
 const SEVEN = 'Act seven: The pantry';
+const EIGHT = 'Act eight: The Street';
+const caught = (c: Colony) => (c.world.region === 'street' ? (c.world.bugs?.kills ?? 0) : 0);
 const linda: Person = { name: 'Linda', job: 'Argentine ant, Consolidated Colonies', color: '#c4210f', hat: 'tie' };
 
 /** The story, in order. One beat at a time. */
@@ -257,6 +259,41 @@ export const BEATS: Beat[] = [
     memo: 'This morning the Human opened the pantry door, looked down, and for the first time in its life it SAW us. It screamed. It dropped its toast. Then it ran out of its own house, and nobody even went for the toast. We watched it go down the Street. There are more of them out there. Hundreds. Slow, soft and full of lunch. Everyone, finish your shake. We are done with crumbs.',
     goal: 'Unseat the Chairman', progress: (c) => [c.world.region === 'pantry' ? (c.world.bugs?.bossDown ?? 0) : 0, 100],
   },
+  {
+    id: 'outside', act: EIGHT, who: queen, title: 'Through the front door this time',
+    memo: 'No more gaps. No more cracks. We are going to open the door, with the handle, like people. There is a lawn across the way with a view of the whole Street. We dig there. And hear me: nobody is to bring me a crumb. I have seen what walks around out there with a sandwich inside it.',
+    goal: 'Take all 5 helpings of Mass gainer', progress: (c) => [c.ranks.size, 5], offer: 'outside',
+  },
+  {
+    id: 'raya', act: EIGHT, who: { name: 'Raya', job: 'Army ant, field sales', color: '#8a3b1c', hat: 'beret' }, title: 'You hunt like you are shopping',
+    memo: 'One of you sees a human. That one runs at it. The human goes indoors and tells its friends. Terrible. My company has never had an office. We are a line, twenty metres wide, and the line walks. If it is in front of the line, it is ours. Keep up.',
+    goal: 'Acquire 3 humans', progress: (c) => [caught(c), 3], offer: { trait: 'swarm' }, walksIn: true,
+  },
+  {
+    id: 'traffic', act: EIGHT, who: { ...linda, job: 'President, Indoor Operations' }, title: 'The metal ones',
+    memo: 'The metal ones have a human INSIDE. I know. I was as surprised as you. They will drive over one of us without a thought, but put ten of us in the road and they stop and make a noise. Wait. Do not blink. After a while the door opens and it comes out by itself. It is basically a tin. A heavy one. So I have started a class. Tuesdays, necks.',
+    goal: 'Acquire 12 humans', progress: (c) => [caught(c), 12], offer: { rank: 'neck' },
+  },
+  {
+    id: 'faye', act: EIGHT, who: { name: 'Faye', job: 'Fire ant, logistics', color: '#b8391f', hat: 'raft' }, title: 'Hold hands',
+    memo: 'I hear an old man washed eleven of your staff down a drain. Amateurs, all twelve of you. Where I am from the river comes to the office once a year. Everybody grabs somebody. Jaw to leg, leg to jaw. Then you are not staff in the water. You are a boat.',
+    goal: 'Make 4 drivers get out', progress: (c) => [c.world.traffic?.stopped ?? 0, 4], offer: { trait: 'raft' }, walksIn: true,
+  },
+  {
+    id: 'vera', act: EIGHT, who: { name: 'Vera', job: 'Slave-maker ant, communications', color: '#6b2a2a', hat: 'megaphone' }, title: 'Your messaging problem',
+    memo: 'Every time you take one, it screams, and forty others hear the truth. We do not want them to hear the truth. In my field we spray a little something. Suddenly the screaming one is a crank. The others film him and keep walking. Toward you, ideally. I brought samples.',
+    goal: 'Acquire 40 humans', progress: (c) => [caught(c), 40], offer: { trait: 'propaganda' }, walksIn: true,
+  },
+  {
+    id: 'agency', act: EIGHT, who: { name: 'The Agency', job: 'Pest control, licensed', color: '#d8c04a', hat: 'gasmask' }, title: 'QUOTE FOR WORKS',
+    memo: 'Dear homeowner. Following your 61 calls we have inspected the Street and found: ants, large, wearing hats. We recommend the Full Package. Our van will attend. It carries 900 litres of soap and our best people. Kindly remain indoors. Kindly stop screaming. Payment within 30 days.',
+    goal: 'Acquire 80 humans', progress: (c) => [caught(c), 80],
+  },
+  {
+    id: 'block', act: EIGHT, who: queen, title: 'We own the block',
+    memo: 'The van is a staff canteen now. The Street is quiet. The bins go out on Tuesdays, because Linda says standards matter. Tonight I climbed onto a roof, which I can do now, and I saw lights. Not a street of them. A whole sky of them, on the ground, all the way out. They call it the City. There are four million humans in it, and by now every one has seen us on the news. Good. Then we need no introduction.',
+    goal: 'Close down the Agency', progress: (c) => [c.world.region === 'street' ? (c.world.bugs?.bossDown ?? 0) : 0, 100],
+  },
 ];
 
 /** Beats that older saves have never heard of, in order. */
@@ -264,6 +301,6 @@ export const ADDED_IN_3 = ['stella', 'headhunters', 'vic'];
 export const BISCUIT_CHUNKS = 80;
 export const beatIndex = (id: string) => BEATS.findIndex((b) => b.id === id);
 /** The beat that introduces something, or -1. */
-export function introducedBy(id: RankId | TraitId | 'digging' | 'move' | 'enter'): number {
+export function introducedBy(id: RankId | TraitId | 'digging' | 'move' | 'enter' | 'outside'): number {
   return BEATS.findIndex((b) => b.offer && (b.offer === id || (typeof b.offer === 'object' && Object.values(b.offer)[0] === id)));
 }

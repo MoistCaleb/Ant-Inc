@@ -17,9 +17,10 @@ function explore(c: Colony): void {
     }
     if (best < Infinity) w.sendSurvey(at.x * 1.08, at.y * 1.08);
   }
+  // On the Street everybody hunts anyway, and strike teams are for those who hit back.
   if (!w.strike && w.bugs && !c.war?.underway && !c.marching) {
     const army = (Math.min(90, w.count * 0.3) * 0.6 * w.traits.mob * w.traits.grip + w.count * w.traits.soldiers * w.traits.power) * w.traits.size * w.traits.sting;
-    const prey = w.bugs.list.filter((b) => w.isKnown(b.x, b.y) && b.seen && b.hp < army * 80).sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))[0];
+    const prey = w.bugs.list.filter((b) => w.isKnown(b.x, b.y) && b.seen && b.type.person !== 'runs' && b.hp < army * (w.region === 'street' ? 300 : 80)).sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))[0];
     if (prey) w.sendStrike(prey);
   }
 }
@@ -30,7 +31,7 @@ export function autoplay(c: Colony): boolean {
   if (c.canMarch) c.marching = true;
   if (c.digChamber()) return true;
   const offer = c.offered && c.beat?.offer;
-  if (offer === 'move' || offer === 'enter') return c.move(offer);
+  if (offer === 'move' || offer === 'enter' || offer === 'outside') return c.move(offer);
   const options = [
     ...RANKS.filter((r) => c.unlocked(r.id)).map((r) => ({ cost: c.rankCost(r.id), id: r.id as string, buy: () => c.buyRank(r.id) })),
     ...TRAITS.filter((t) => c.unlocked(t.id) && !c.traits.has(t.id)).map((t) => ({ cost: t.cost, id: t.id as string, buy: () => c.buyTrait(t.id) })),

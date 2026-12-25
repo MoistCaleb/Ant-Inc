@@ -1,6 +1,6 @@
 import { packBits, unpackBits } from './pack';
 import {
-  SIZE, CARRY, DIG, LAY, POWER, RANKS, SMELL, SPEED, TRAITS, VALUE, type RankId, type TraitId,
+  NECK, SIZE, CARRY, DIG, LAY, POWER, RANKS, SMELL, SPEED, TRAITS, VALUE, type RankId, type TraitId,
 } from './abilities';
 import type { Bugs } from './bugs';
 import { CFG, type RegionId } from './config';
@@ -10,10 +10,10 @@ import { World, type Source, type Crew } from './world';
 
 export const EGG_COST = 3;
 /** What it costs to move head office into each place. */
-export const MOVE_COST = { kitchen: 300000, pantry: 1500000 };
-const DOORS = { move: 'kitchen', enter: 'pantry' } as const;
+export const MOVE_COST = { kitchen: 300000, pantry: 1500000, street: 12000000 };
+const DOORS = { move: 'kitchen', enter: 'pantry', outside: 'street' } as const;
 /** Who runs each place, and when they turn up. */
-const BOSS: Record<RegionId, string> = { yard: 'landlord', kitchen: 'automation', pantry: 'chairman' };
+const BOSS: Record<RegionId, string> = { yard: 'landlord', kitchen: 'automation', pantry: 'chairman', street: 'agency' };
 /** Share of the old income that a place still sends after head office has left it. */
 const DIVIDEND = 0.3;
 export const HATCH_SECONDS = 14;
@@ -52,6 +52,7 @@ export interface Save {
   region: RegionId;
   dividend: number;
   before: number;
+  /** Visits from the Human or the paw. On the Street, cars stopped. */
   walks: number;
   known: string;
   /** What is left of the food on the map. */
@@ -82,7 +83,7 @@ export class Colony {
   laying = true;
   /** Seconds until each egg hatches, oldest first. */
   eggs: number[] = [];
-  readonly ranks: Record<RankId, number> = { jaws: 0, stride: 0, queen: 0, dig: 0, antennae: 0, soldier: 0, size: 0 };
+  readonly ranks: Record<RankId, number> = { jaws: 0, stride: 0, queen: 0, dig: 0, antennae: 0, soldier: 0, size: 0, neck: 0 };
   readonly traits = new Set<TraitId>();
   crumbs = CRUMB_CHARGES;
   private crumbClock = 0;
@@ -158,14 +159,14 @@ export class Colony {
     return this.biscuit ? Math.ceil((this.biscuit.amount / this.biscuitFull) * BISCUIT_CHUNKS) : BISCUIT_CHUNKS;
   }
   /** Things are on offer from the beat that introduces them. */
-  unlocked(id: RankId | TraitId | 'digging' | 'move' | 'enter'): boolean {
+  unlocked(id: RankId | TraitId | 'digging' | 'move' | 'enter' | 'outside'): boolean {
     const at = introducedBy(id);
     return this.chapter > at || (this.chapter === at && this.offered);
   }
   private taken(b: Beat): boolean {
     if (!b.offer) return true;
     if (b.offer === 'digging') return this.housing > 0;
-    if (b.offer === 'move' || b.offer === 'enter') return this.world.region === DOORS[b.offer];
+    if (b.offer === 'move' || b.offer === 'enter' || b.offer === 'outside') return this.world.region === DOORS[b.offer];
     return 'rank' in b.offer ? this.ranks[b.offer.rank] > 0 : this.traits.has(b.offer.trait);
   }
 
@@ -237,6 +238,7 @@ export class Colony {
     this.world.setPopulation(old.count);
     this.applyTraits();
     this.openYard();
+    if (to === 'street') this.world.startTraffic();
     this.onMove?.();
     return true;
   }
@@ -330,7 +332,11 @@ export class Colony {
 
   private applyTraits(): void {
     const t = this.world.traits;
+    t.swarm = this.traits.has('swarm');
+    t.raft = this.traits.has('raft');
+    t.propaganda = this.traits.has('propaganda');
     t.size = SIZE(this.ranks.size);
+    t.neck = NECK(this.ranks.neck);
     t.sting = this.traits.has('sting') ? 2 : 1;
     t.carry = CARRY(this.ranks.jaws) * t.size * (this.traits.has('crop') ? 1.5 : 1);
     t.speed = SPEED(this.ranks.stride) * (this.weather === 'heat' ? 0.8 : 1);
@@ -420,7 +426,7 @@ export class Colony {
       chapter: this.chapter, offered: this.offered,
       biscuit: this.biscuitGone ? 0 : this.biscuit ? this.biscuit.amount / this.biscuitFull : 1,
       soldiers: this.soldiers,
-      region: this.world.region, dividend: this.dividend, before: this.before, walks: this.world.human?.walks ?? 0,
+      region: this.world.region, dividend: this.dividend, before: this.before, walks: this.world.traffic?.stopped ?? this.world.human?.walks ?? 0,
       known: packBits(this.world.known),
       larder: this.world.larder,
       crew: this.world.packCrew(),
@@ -441,7 +447,7 @@ export class Colony {
     if (!d || typeof d !== 'object' || ![1, 2, SAVE_VERSION].includes(d.v as number)) return undefined;
     const num = (v: unknown, lo: number, hi: number, or: number) =>
       typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : or;
-    const c = new Colony(Math.floor(num(d.seed, 1, 2 ** 31, 7)), Math.floor(num(d.ants, 1, CFG.maxAnts, 1)), d.region === 'kitchen' || d.region === 'pantry' ? d.region : 'yard');
+    const c = new Colony(Math.floor(num(d.seed, 1, 2 ** 31, 7)), Math.floor(num(d.ants, 1, CFG.maxAnts, 1)), d.region === 'kitchen' || d.region === 'pantry' || d.region === 'street' ? d.region : 'yard');
     c.dividend = num(d.dividend, 0, 1e9, 0);
     c.before = num(d.before, 0, 1e15, 0);
     c.food = num(d.food, 0, 1e15, 0);
@@ -468,6 +474,10 @@ export class Colony {
     }
     if (c.world.region === 'kitchen') c.chapter = Math.max(c.chapter, beatIndex('moving'));
     if (c.world.region === 'pantry') c.chapter = Math.max(c.chapter, beatIndex('larder'));
+    if (c.world.region === 'street') {
+      c.chapter = Math.max(c.chapter, beatIndex('outside'));
+      c.world.startTraffic(Math.floor(num(d.walks, 0, 1e9, 0)));
+    }
     const rivals = beatIndex('rivals');
     const yard = c.world.region === 'yard';
     if (yard && (c.chapter > rivals || (c.chapter === rivals && c.offered))) {

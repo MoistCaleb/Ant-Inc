@@ -65,7 +65,7 @@ export const CFG = {
   farRocks: 55,
 } as const;
 
-export type RegionId = 'yard' | 'kitchen' | 'pantry';
+export type RegionId = 'yard' | 'kitchen' | 'pantry' | 'street';
 interface Ring {
   piles: number;
   from: number;
@@ -116,6 +116,18 @@ export const REGIONS: Record<RegionId, Region> = {
       { piles: 18, from: 150, to: 290, least: 30000, most: 60000 },
     ],
   },
+  // Nothing lies about here. Lunch has legs.
+  street: { name: 'street', north: -226, south: 96, west: -300, east: 300, larder: [] },
+};
+/** Where things are on the Street. The road runs east to west, with a pavement on either side. */
+export const STREET = {
+  road: [-134, -90] as const,
+  middle: -112,
+  lanes: [-123, -101] as const,
+  /** Middle of each pavement. */
+  walks: [-148, -76] as const,
+  /** Front doors. Whoever gets through one is safe, for now. */
+  doors: [[-225, -221], [-75, -221], [75, -221], [225, -221], [-215, 91], [215, 91]] as const,
 };
 /** Where the tub that changes everything has been knocked over. */
 export const TUB = { x: -112, y: -146, r: 19 };

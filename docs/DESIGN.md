@@ -389,7 +389,7 @@ The game ends as an interplanetary ant empire. It gets there by repeating one st
 |---|---|---|---|---|
 | 1 | The Yard (built) | an ant | crumbs and bugs | the House's doorstep |
 | 2 | The House: kitchen and pantry (built) | an ant, up to 2.5 times the size | piles, then the tub | the Human running away |
-| 3 | The Street | a giant ant | **humans**, not piles or bugs | the whole block |
+| 3 | The Street (built) | a giant ant | **humans**, not piles or bugs | the whole block |
 | 4 | The City | a squad | crowds, offices, buses | city hall |
 | 5 | Antmerica | a colony | cities | the government |
 | 6 | Earth | a country | continents, one at a time | **the last continent** |
@@ -437,6 +437,19 @@ Rules that keep it one game all the way up:
 - **Abilities.** Mass gainer (big-headed ant), Company farm (leafcutter ant), Exit interview (bullet ant).
 - **Locals.** Paper Trail (silverfish), Moonlighter (Indian meal moth), Vested Interest (grain weevil), Golden Handcuffs
   (mousetrap), Rat Race (house mouse). **Boss:** the Chairman, a cat that naps on the job.
+
+### The Street (built)
+
+Two front lawns, two pavements and a road, with a door on every house. There are no piles at all.
+
+- **People** (commuter, jogger, courier) walk between doors and street ends. They see ants, scream, warn people nearby, run until they
+  are out of breath, and are safe once through a door. Staff who are out foraging chase anybody on charted ground by themselves.
+- **People who hit back** (neighbour with a slipper, gardener with a hose, inspector with soap) stay near where they came out. Strike
+  teams and security deal with them.
+- **Nobody becomes a pile.** Six staff pick a caught human up whole and carry them home, still kicking. The company is paid on arrival.
+- **Cars** run staff over. Ten staff in the road stop one; hold it for a few seconds and the driver gets out and runs.
+- **Abilities:** Neck day (rank, mound ant), Swarm raid (army ant), Life raft (fire ant), Propaganda (slave-maker ant).
+- **Boss:** The Agency, a pest control van. Closing it down ends the act and points at the City.
 
 ## 10. Prestige: the spin-off
 

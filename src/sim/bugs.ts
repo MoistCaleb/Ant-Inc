@@ -1,7 +1,8 @@
 import type { World } from './world';
+import { STREET } from './config';
 import { WAR } from './war';
 
-export type BugKind = 'headhunter' | 'hiddenfee' | 'auditor' | 'fasttrack' | 'identity' | 'consultant' | 'spy' | 'downsizer' | 'redtape' | 'landlord' | 'roach' | 'corner' | 'upward' | 'freelunch' | 'multitasker' | 'automation' | 'papertrail' | 'moonlighter' | 'vested' | 'handcuffs' | 'ratrace' | 'chairman';
+export type BugKind = 'headhunter' | 'hiddenfee' | 'auditor' | 'fasttrack' | 'identity' | 'consultant' | 'spy' | 'downsizer' | 'redtape' | 'landlord' | 'roach' | 'corner' | 'upward' | 'freelunch' | 'multitasker' | 'automation' | 'papertrail' | 'moonlighter' | 'vested' | 'handcuffs' | 'ratrace' | 'chairman' | 'commuter' | 'jogger' | 'courier' | 'neighbour' | 'gardener' | 'inspector' | 'agency';
 
 export interface BugType {
   id: BugKind;
@@ -24,7 +25,11 @@ export interface BugType {
   /** Closest it lives to the nest. */
   from: number;
   /** Lives here instead of the yard. */
-  region?: 'kitchen' | 'pantry';
+  region?: 'kitchen' | 'pantry' | 'street';
+  /** A human. Runs, tires, hides indoors, and is carried home whole. Brave ones come at you instead. */
+  person?: 'runs' | 'brave';
+  /** Hits everyone this close to whoever it aims at. */
+  splash?: number;
   /** Runs the place. There is only ever one, and it never comes back. */
   boss?: { x: number; y: number };
   /** Bugs beaten before the first of these turns up, and how many there are. */
@@ -165,6 +170,48 @@ const list: BugType[] = [
     fact: 'Cats sleep for around half the day or more, mostly in short naps they can wake from in a moment.',
     hp: 800000, bite: 14, every: 0.16, speed: 21, radius: 15, sight: 40, range: 95, food: 9000, from: 0, after: Infinity, many: 0, boss: { x: 105, y: -140 },
   },
+  {
+    id: 'commuter', region: 'street', person: 'runs', name: 'Commuter', species: 'Human, in a hurry',
+    how: 'Looks at a small bright rectangle, not at you. Runs badly in those shoes.',
+    fact: 'One study put a human at about 125,000 calories. A mammoth is worth 3.6 million, but those are hard to find near a bus stop.',
+    hp: 5200, bite: 0, every: 9, speed: 8, radius: 2.2, sight: 15, range: 999, food: 2600, from: 0, after: 0, many: 6,
+  },
+  {
+    id: 'jogger', region: 'street', person: 'runs', name: 'Jogger', species: 'Human, by choice',
+    how: 'Already running when you get there. Cut it off, do not chase it.',
+    fact: 'Humans sweat better than almost any other animal, so they can keep running in heat that stops a horse.',
+    hp: 6500, bite: 0, every: 9, speed: 13, radius: 2.2, sight: 20, range: 999, food: 3400, from: 0, after: 3, many: 3,
+  },
+  {
+    id: 'courier', region: 'street', person: 'runs', name: 'Courier', species: 'Human, with a parcel',
+    how: 'Goes to every single door, so you know where it will be.',
+    fact: 'The word "courier" comes from the Latin for "to run".',
+    hp: 5600, bite: 0, every: 9, speed: 10, radius: 2.2, sight: 14, range: 999, food: 4400, from: 0, after: 8, many: 2,
+  },
+  {
+    id: 'neighbour', region: 'street', person: 'brave', name: 'Concerned Neighbour', species: 'Human, in a dressing gown',
+    how: 'Has a slipper and knows how to use it. Get round behind.',
+    fact: 'Insects feel a slipper coming: tiny hairs on their bodies pick up the moving air.',
+    hp: 26000, bite: 9, every: 0.8, speed: 9, radius: 2.4, sight: 26, range: 70, food: 5200, from: 0, after: 6, many: 2, splash: 3,
+  },
+  {
+    id: 'gardener', region: 'street', person: 'brave', name: 'Hose Pipe Harold', species: 'Human, retired',
+    how: 'Washes away anybody who cannot float.',
+    fact: 'Water beads on an ant instead of soaking in, so a wet ant is mostly just annoyed.',
+    hp: 34000, bite: 7, every: 0.5, speed: 6, radius: 2.4, sight: 30, range: 60, food: 6500, from: 0, after: 14, many: 2, splash: 5,
+  },
+  {
+    id: 'inspector', region: 'street', person: 'brave', name: 'Inspector', species: 'Human, licensed',
+    how: 'Boiler suit, tank, clipboard. The soap sinks any raft, so go in fast.',
+    fact: 'Soap breaks the skin on water. A raft of fire ants that shrugs off a flood sinks in seconds once there is soap in it.',
+    hp: 70000, bite: 8, every: 0.4, speed: 9, radius: 2.4, sight: 28, range: 90, food: 11000, from: 0, after: 30, many: 2, splash: 6,
+  },
+  {
+    id: 'agency', region: 'street', name: 'The Agency', species: 'Pest control van',
+    how: 'Six wheels of opinion. It sprays from the roof, all the way round, and has to stop to refill.',
+    fact: 'People have fought ants with poison for a century. There are still something like 20 quadrillion of us.',
+    hp: 2400000, bite: 9, every: 0.3, speed: 11, radius: 14, sight: 42, range: 130, food: 60000, from: 0, after: Infinity, many: 0, splash: 7, boss: { x: -190, y: -112 },
+  },
 ];
 export const BUGS = Object.fromEntries(list.map((t) => [t.id, t])) as Record<BugKind, BugType>;
 
@@ -193,6 +240,9 @@ export interface Bug {
   /** Naps, for those who take them. */
   clock2: number;
   asleep: boolean;
+  /** Seconds of panic left, and breath left to run with, from 1 to 0. */
+  scared: number;
+  puff: number;
 }
 
 const RESPAWN = 45;
@@ -204,6 +254,8 @@ export class Bugs {
   kills = 0;
   eaten = 0;
   evicted = false;
+  /** People who got indoors in time. */
+  escaped = 0;
   private waiting: { kind: BugKind; at: number }[] = [];
   /** Kinds that have moved in so far. */
   readonly met = new Set<BugKind>();
@@ -227,6 +279,15 @@ export class Bugs {
   private settle(kind: BugKind): void {
     const w = this.world;
     const t = BUGS[kind];
+    if (t.person) {
+      // Out of a front door, or along the pavement from the next street.
+      const door = STREET.doors[Math.floor(w.random() * STREET.doors.length)];
+      const side = w.random() < 0.5 ? w.place.west + 3 : w.place.east - 3;
+      const inside = w.random() < 0.5;
+      const b = inside ? this.add(t, door[0], door[1], 1) : this.add(t, side, STREET.walks[w.random() < 0.5 ? 0 : 1], 1);
+      this.sendOff(b);
+      return;
+    }
     for (let n = 0; n < 60; n++) {
       const a = w.random() * Math.PI * 2;
       const d = t.from + w.random() ** 1.5 * (w.half - t.from - 12);
@@ -253,9 +314,46 @@ export class Bugs {
 
   private add(type: BugType, x: number, y: number, tough: number): Bug {
     const hp = type.hp * tough;
-    const b: Bug = { id: this.nextId++, type, x, y, px: x, py: y, hx: x, hy: y, h: this.world.random() * 6.28, hp, max: hp, clock: 0, goal: 0, calm: 99, seen: type.id !== 'spy', meals: 0, lift: 0, clock2: 0, asleep: false };
+    const b: Bug = { id: this.nextId++, type, x, y, px: x, py: y, hx: x, hy: y, h: this.world.random() * 6.28, hp, max: hp, clock: 0, goal: 0, calm: 99, seen: type.id !== 'spy', meals: 0, lift: 0, clock2: 0, asleep: false, scared: 0, puff: 1 };
     this.list.push(b);
     return b;
+  }
+
+  /** Gives a person somewhere to be. */
+  private sendOff(b: Bug): void {
+    const w = this.world;
+    const doors = b.type.id === 'courier' || w.random() < 0.4;
+    const d = STREET.doors[Math.floor(w.random() * STREET.doors.length)];
+    [b.hx, b.hy] = doors ? [d[0], d[1]] : [w.random() < 0.5 ? w.place.west + 3 : w.place.east - 3, STREET.walks[w.random() < 0.5 ? 0 : 1]];
+  }
+  /** Somebody is suddenly on foot: a driver who gave up on a car, or a human we dropped. */
+  bail(x: number, y: number, kind: BugKind = 'commuter'): void {
+    const b = this.add(BUGS[kind], x, y, 1);
+    b.scared = 6;
+    this.sendOff(b);
+  }
+  /** Somebody worth setting out for: any human on ground we know, nearer ones more often. */
+  lead(from: { x: number; y: number }): Bug | undefined {
+    const w = this.world;
+    let best: Bug | undefined;
+    let bestAt = Infinity;
+    for (const b of this.list) {
+      if (!b.type.person || b.hp <= 0 || !w.isKnown(b.x, b.y)) continue;
+      const at = (Math.hypot(b.x - from.x, b.y - from.y) + 30) * (0.4 + w.random());
+      if (at < bestAt) [best, bestAt] = [b, at];
+    }
+    return best;
+  }
+  /** The nearest human to a point that hunters would go for. */
+  quarry(x: number, y: number, range: number): Bug | undefined {
+    let best: Bug | undefined;
+    let bestD = range * range;
+    for (const b of this.list) {
+      if (!b.type.person || b.hp <= 0) continue;
+      const d = (b.x - x) ** 2 + (b.y - y) ** 2;
+      if (d < bestD) [best, bestD] = [b, d];
+    }
+    return best;
   }
 
   /** Whoever runs this place turns up. */
@@ -299,15 +397,27 @@ export class Bugs {
       if (b.hp <= 0) {
         this.list.splice(i, 1);
         this.kills++;
-        w.effect('dead', b.x, b.y);
+        if (!b.type.person) w.effect('dead', b.x, b.y);
         if (b.type.boss) this.evicted = true;
-        else this.waiting.push({ kind: b.type.id, at: w.time + RESPAWN });
+        else if (b.type.person) {
+          this.replace(b);
+          w.effect('caught', b.x, b.y);
+          w.carryOff(b, b.type.food * w.traits.carry * w.traits.neck);
+          continue;
+        } else this.waiting.push({ kind: b.type.id, at: w.time + RESPAWN });
         // The body feeds a big colony for a while, and a small one for longer.
         w.addBody(b.x, b.y, Math.round(b.type.food * (b.max / b.type.hp) * (2.5 + w.count / 120)));
         continue;
       }
       this.stepBug(b, dt, (this.tick + b.id) % 3 === 0);
     }
+  }
+
+  /** Somebody else will be along. Drivers were never on the list. */
+  private replace(b: Bug): void {
+    const { id, many } = b.type;
+    const coming = this.list.filter((k) => k.type.id === id && k !== b).length + this.waiting.filter((k) => k.kind === id).length;
+    if (coming < many) this.waiting.push({ kind: id, at: this.world.time + (b.type.person === 'brave' ? 30 : 8) + this.world.random() * 14 });
   }
 
   private target = new Map<number, number>();
@@ -319,7 +429,7 @@ export class Bugs {
     b.py = b.y;
     b.clock += dt;
     b.calm += dt;
-    const reach = t.radius + 1.4;
+    const reach = t.radius + 1.4 + (w.region === 'street' ? 1 : 0);
     if (look) {
       let best = -1;
       let bestD = t.sight ** 2;
@@ -340,7 +450,7 @@ export class Bugs {
         const soldier = w.isSoldier(i);
         if (flying && !(soldier && traits.acid)) continue;
         if (ignored && w.strike !== b) continue;
-        if (d < reach * reach || (soldier && d < acid * acid)) hurt += soldier ? WAR.soldierBite * traits.power * (traits.snap ? 1.8 : 1) : w.striking(i) ? traits.mob * armour * traits.grip : WAR.workerBite * armour;
+        if (d < reach * reach || (soldier && d < acid * acid)) hurt += soldier ? WAR.soldierBite * traits.power * (traits.snap ? 1.8 : 1) : w.striking(i) || t.person ? traits.mob * armour * traits.grip : WAR.workerBite * armour;
       }
       this.target.set(b.id, best);
       if (hurt) {
@@ -372,6 +482,10 @@ export class Bugs {
       this.move(b, to ? Math.atan2(to.y - b.y, to.x - b.x) + Math.sin(w.time * 3 + b.id) * 0.3 : b.h + 0.5, pace * dt, 6 * dt);
       return;
     }
+    if (t.person === 'runs') {
+      this.stepPerson(b, dt);
+      return;
+    }
     if (t.id === 'spy' && b.calm > 12 && b.clock > 12) b.seen = false;
     const prey = this.target.get(b.id) ?? -1;
     let want = b.h;
@@ -382,12 +496,20 @@ export class Bugs {
       const dy = w.y[prey] - b.y;
       const d = Math.hypot(dx, dy);
       want = Math.atan2(dy, dx);
-      if (d < reach) {
+      // Hoses and sprays have some reach.
+      if (d < reach + (t.splash && t.id !== 'neighbour' ? 11 : 0)) {
         pace *= 0.1;
         if (b.clock > t.every) {
           b.clock = 0;
           const before = w.health[prey];
-          w.hurtAnt(prey, t.bite);
+          if (t.splash) {
+            // Rafts ride out clean water. Soap is another matter.
+            const [x, y] = [w.x[prey], w.y[prey]];
+            const bite = t.id === 'gardener' && w.traits.raft ? 0 : t.id === 'inspector' && w.traits.raft ? t.bite * 0.7 : t.bite;
+            w.effect(t.id === 'neighbour' ? 'stomp' : 'spray', x, y);
+            for (let i = 0; i < w.count; i++) if (i !== prey && bite && w.exposed(i) && Math.hypot(w.x[i] - x, w.y[i] - y) < t.splash) w.hurtAnt(i, bite * 0.35);
+            w.hurtAnt(prey, bite);
+          } else w.hurtAnt(prey, t.bite);
           b.seen = true;
           if (before > 0 && w.health[prey] <= 0) {
             this.eaten++;
@@ -436,7 +558,7 @@ export class Bugs {
       b.lift += ((down ? 0.2 : 4) - b.lift) * Math.min(1, dt * 5);
     }
     const home = Math.hypot(b.hx - b.x, b.hy - b.y);
-    if (home > t.range || Math.hypot(b.x, b.y) < 40) want = Math.atan2(b.hy - b.y, b.hx - b.x);
+    if (home > t.range || (Math.hypot(b.x, b.y) < 40 && !t.person)) want = Math.atan2(b.hy - b.y, b.hx - b.x);
     if (!t.speed) {
       if (t.id === 'hiddenfee') b.h += 0.4 * dt;
       return;
@@ -449,6 +571,47 @@ export class Bugs {
     b.x = m.x;
     b.y = m.y;
     b.h = m.h;
+  }
+
+  /** Walks where it was going until it sees us. Then it runs, puffs, and makes for the nearest front door. */
+  private stepPerson(b: Bug, dt: number): void {
+    const w = this.world;
+    const t = b.type;
+    const near = this.target.get(b.id) ?? -1;
+    const spotted = near >= 0 && near < w.count && Math.hypot(w.x[near] - b.x, w.y[near] - b.y) < t.sight;
+    if (spotted || b.calm < 0.5) {
+      if (!b.scared) w.effect('scream', b.x, b.y);
+      b.scared = 5;
+      // Nothing travels faster than bad news.
+      if (!w.traits.propaganda && this.tick % 10 === 0)
+        for (const o of this.list) if (o.type.person === 'runs' && !o.scared && Math.hypot(o.x - b.x, o.y - b.y) < 34) o.scared = 3;
+    }
+    b.scared = Math.max(0, b.scared - dt);
+    let pace = t.speed * 0.6;
+    let want = Math.atan2(b.hy - b.y, b.hx - b.x);
+    if (b.scared) {
+      b.puff = Math.max(0, b.puff - dt / (t.id === 'jogger' ? 9 : 5));
+      pace = t.speed * (b.puff > 0 ? 1.6 : 0.55);
+      if (!b.puff && w.random() < dt * 0.4) b.puff = 0.5;
+      let best = Infinity;
+      for (const [x, y] of STREET.doors) {
+        const d = Math.hypot(x - b.x, y - b.y);
+        if (d < best) [best, want] = [d, Math.atan2(y - b.y, x - b.x)];
+      }
+      if (spotted) {
+        // Away from whoever is closest, but not for long: the door is that way.
+        const away = Math.atan2(b.y - w.y[near], b.x - w.x[near]);
+        want = Math.atan2(Math.sin(want) + Math.sin(away) * 0.9, Math.cos(want) + Math.cos(away) * 0.9);
+      }
+    } else b.puff = Math.min(1, b.puff + dt * 0.15);
+    // Heavy, with several of us round each leg.
+    if (traitsSlow(w, b)) pace *= 0.35;
+    this.move(b, want, pace * dt, 6 * dt);
+    const safe = b.scared && STREET.doors.some(([x, y]) => Math.hypot(x - b.x, y - b.y) < 6);
+    if (!safe && Math.hypot(b.hx - b.x, b.hy - b.y) > 6) return;
+    if (safe) this.escaped++;
+    this.list.splice(this.list.indexOf(b), 1);
+    this.replace(b);
   }
 
   /** Straight on until something is in the way, then a new direction. Whatever is in front goes up the pipe. */
