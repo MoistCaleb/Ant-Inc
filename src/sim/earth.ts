@@ -143,6 +143,8 @@ export class Earth extends City {
   protected override lose(a: Address): void {
     super.lose(a);
     a.poll = 0;
+    // Our people never really left. Getting back in is quicker than getting in.
+    a.doorLeft = a.door * 0.35;
     this.news = `The humans have taken back ${a.name}.`;
     this.tally();
   }
@@ -216,7 +218,7 @@ export class Earth extends City {
     if (!this.alarm || !w.bugs || w.time < this.next) return;
     const busy = w.bugs.list.some((b) => b.type.boss);
     this.next = w.time + ((this.next ? 48 : 8) + w.random() * 30) * (busy ? 2 : 1);
-    if (!this.taken || w.bugs.evicted || w.bugs.list.filter((b) => b.type.city === 'team').length >= (busy ? 1 : 4)) return;
+    if (!this.taken || w.bugs.evicted || w.bugs.list.filter((b) => b.type.city === 'team').length >= (busy ? 1 : Math.min(4, 1 + Math.floor(this.taken / 8)))) return;
     const able = TEAMS.filter(([, c]) => c < 0 || !this.whole[c]);
     const [kind] = able[Math.floor(w.random() * able.length)];
     const free = this.list.filter((a) => a.state !== 'ours');
