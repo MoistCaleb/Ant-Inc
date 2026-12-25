@@ -12,6 +12,7 @@ import { Office } from './office';
 import { AntBatch, Ants, Chunks, dress, Eggs } from './ants';
 import { NestView } from './nest';
 import { Biscuit, buildScenery, FoodPiles, Rain } from './scenery';
+import { Shoes } from './kitchen';
 import { groundHeight, Terrain } from './terrain';
 
 const SKY = '#bfe3ee';
@@ -24,6 +25,9 @@ interface Mood {
   ground: string;
   cover: number;
 }
+/** Lamplight and warm walls. */
+const INDOORS: Mood = { sky: '#f1dfbd', sun: '#ffe9c4', sunPower: 2.2, fill: 2.0, ground: '#ffffff', cover: 0 };
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const MOODS: Record<Weather, Mood> = {
   clear: { sky: SKY, sun: '#fff0d0', sunPower: 2.5, fill: 1.9, ground: '#ffffff', cover: 0 },
   cold: { sky: '#dfe9f2', sun: '#dbe8ff', sunPower: 1.9, fill: 2.2, ground: '#e4eef6', cover: 0.5 },
@@ -46,6 +50,8 @@ export class View {
   private readonly rain = new Rain();
   private readonly battle = new Battle();
   private readonly beasts = new Beasts();
+  private readonly shoes = new Shoes();
+  private indoors = false;
   private office!: Office;
   /** Bugs on screen, with where their name tags go in pixels. */
   readonly tags: { bug: Bug; x: number; y: number }[] = [];
@@ -90,7 +96,7 @@ export class View {
     sc.left = sc.bottom = -125;
     sc.right = sc.top = 125;
     sc.far = 420;
-    this.scene.add(sun, this.sky, this.guest.group, this.biscuit.group, this.rain.lines, this.battle.group, this.beasts.group, this.sun.target, this.ants.batch.group, this.chunks.mesh, this.brood.mesh);
+    this.scene.add(sun, this.sky, this.guest.group, this.biscuit.group, this.rain.lines, this.battle.group, this.beasts.group, this.shoes.group, this.sun.target, this.ants.batch.group, this.chunks.mesh, this.brood.mesh);
     this.nest = new NestView(canvas);
 
     this.controls = new MapControls(this.camera, canvas);
@@ -137,7 +143,10 @@ export class View {
         if (o instanceof THREE.InstancedMesh) o.dispose();
       });
     }
-    this.terrain = new Terrain(world.size, world.scentSize);
+    this.terrain = new Terrain(world.size, world.scentSize, world.region);
+    this.indoors = world.region === 'kitchen';
+    this.sky.groundColor.set(this.indoors ? '#c9a77a' : '#a87f52');
+    this.renderer.shadowMap.needsUpdate = true;
     this.terrain.showScent = this.scentOn;
     this.food = new FoodPiles();
     this.site = buildScenery(world);
@@ -173,7 +182,7 @@ export class View {
 
   /** Eases light, sky and ground toward the current weather. */
   private setMood(weather: Weather, seconds: number): void {
-    const m = MOODS[weather];
+    const m = this.indoors ? INDOORS : MOODS[weather];
     const k = 1 - Math.exp(-seconds * 1.2);
     const c = new THREE.Color();
     (this.scene.background as THREE.Color).lerp(c.set(m.sky), k);
@@ -275,10 +284,11 @@ export class View {
     // Keep the view over ground that has been seen.
     const reach = world.knownReach + 12;
     const r = Math.hypot(t.x, t.z);
-    if (r > reach || t.z < -276) {
+    const p = world.place;
+    if (r > reach || t.z < p.north + 6 || t.z > p.south || t.x < p.west || t.x > p.east) {
       const f = Math.min(1, reach / r);
-      const dx = t.x * (f - 1);
-      const dz = Math.max(-276, t.z * f) - t.z;
+      const dx = Math.max(p.west, Math.min(p.east, t.x * f)) - t.x;
+      const dz = Math.max(p.north + 6, Math.min(p.south, t.z * f)) - t.z;
       t.x += dx;
       t.z += dz;
       this.camera.position.x += dx;
@@ -317,6 +327,7 @@ export class View {
       if (guest.far > 3 && p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1) this.guestAt = { name: guest.beat.who.name, x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h };
     }
     this.office.update(colony, stage(colony), frameSeconds);
+    this.shoes.update(world.human?.steps ?? [], world.time + (alpha - 1) / 30);
     this.beasts.update(world, world.bugs, alpha, colony.played);
     this.tags.length = 0;
     for (const bug of world.bugs?.list ?? []) {
@@ -337,6 +348,12 @@ export class View {
       const z = Math.sin(a) * r;
       out.set(x, groundHeight(x, z) + 0.2, z);
     });
+    // Footfalls shake the picture, never the name tags' idea of where things are.
+    const near = world.human?.steps.find((s) => s.landed);
+    const jolt = calm.matches || !near ? 0 : this.shoes.shake ** 2 * Math.max(0, 1 - Math.hypot(near.x - t.x, near.y - t.z) / 260);
+    const hop = Math.sin(colony.played * 70) * jolt * this.camera.position.distanceTo(t) * 0.012;
+    this.camera.position.y += hop;
     this.renderer.render(this.scene, this.camera);
+    this.camera.position.y -= hop;
   }
 }

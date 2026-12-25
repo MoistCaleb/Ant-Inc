@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CFG } from '../sim/config';
+import { CFG, REGIONS, type RegionId } from '../sim/config';
 import type { World } from '../sim/world';
 import { misty } from './mist';
 
@@ -9,6 +9,9 @@ const mound = { radius: 4, height: 1.5, width: 4 };
 /** The rival mound. Flat until there is a rival. */
 export const rival = { x: 0, z: 0, height: 0 };
 
+/** Indoors, everything but the mound is level. */
+let indoors = false;
+
 /** Ground height. Purely visual: the simulation is flat. */
 export function groundHeight(x: number, z: number): number {
   const r2 = x * x + z * z;
@@ -17,7 +20,7 @@ export function groundHeight(x: number, z: number): number {
   const p = CFG.patio;
   const off = Math.max(Math.abs(x) - p.x, p.from - 30 - z, z - p.to, 0);
   const calm = Math.min(1, r / 30) * Math.min(1, off / 14);
-  const roll = (Math.sin(x * 0.071 + 1.3) * Math.cos(z * 0.063) + Math.sin((x + z) * 0.037) * 0.8) * 0.9 * calm;
+  const roll = indoors ? 0 : (Math.sin(x * 0.071 + 1.3) * Math.cos(z * 0.063) + Math.sin((x + z) * 0.037) * 0.8) * 0.9 * calm;
   const ring = r - mound.radius;
   let other = 0;
   if (rival.height) {
@@ -32,6 +35,35 @@ function hash(x: number, y: number): number {
   return s - Math.floor(s);
 }
 
+/** Kitchen tiles, with a hole knocked through the one by the back door. */
+const TILES = `
+          vec2 slab = (vPlace + vec2(424.0, 420.0)) / 46.0;
+          vec2 id = floor(slab);
+          vec2 gap = min(fract(slab), 1.0 - fract(slab)) * 46.0;
+          float tone = fract(sin(dot(id, vec2(12.99, 78.23))) * 43758.5);
+          float dark0 = mod(id.x + id.y, 2.0);
+          vec3 tile = mix(vec3(0.80, 0.74, 0.62), vec3(0.36, 0.52, 0.50), dark0) * (0.95 + tone * 0.08);
+          // A soft bevel, and a sheen from the window.
+          tile *= 0.93 + 0.07 * smoothstep(1.2, 3.2, min(gap.x, gap.y));
+          tile *= 1.0 + 0.05 * sin((vPlace.x + vPlace.y) * 0.02);
+          float turn = atan(vPlace.y, vPlace.x);
+          float rim = length(vPlace) - (14.5 + 2.2 * sin(turn * 3.0 + 0.6) + 1.3 * sin(turn * 7.0) + 0.7 * sin(turn * 13.0 + 2.0));
+          // Three cracks run off from it.
+          float crack = 9.0;
+          for (int k = 0; k < 3; k++) {
+            float a = 0.5 + float(k) * 2.2;
+            vec2 d = vec2(cos(a), sin(a));
+            float along = dot(vPlace, d);
+            float bend = sin(along * 0.31 + float(k)) * 1.1 + sin(along * 0.83) * 0.4;
+            if (along > 0.0 && along < 44.0) crack = min(crack, abs(dot(vPlace, vec2(-d.y, d.x)) - bend) / (1.0 - along / 46.0));
+          }
+          tile = mix(vec3(0.30, 0.25, 0.20), tile, smoothstep(0.15, 0.4, crack));
+          vec3 floor0 = mix(vec3(0.42, 0.35, 0.27), tile, smoothstep(0.7, 1.2, min(gap.x, gap.y)));
+          // The broken edge shows the pale clay inside the tile.
+          floor0 = mix(vec3(0.86, 0.60, 0.42), floor0, smoothstep(0.7, 1.0, rim));
+          diffuseColor.rgb = mix(diffuseColor.rgb, floor0, smoothstep(-0.15, 0.1, rim));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.61, 0.48, 0.28), step(${(REGIONS.kitchen.south + 9).toFixed(1)}, vPlace.y));`;
+
 export class Terrain {
   readonly mesh: THREE.Mesh;
   private readonly data: Uint8Array;
@@ -44,7 +76,8 @@ export class Terrain {
   /** The rival entrance: x, z, and 1 if there is one. */
   private readonly den = { value: new THREE.Vector3() };
 
-  constructor(size: number, scentSize: number) {
+  constructor(size: number, scentSize: number, region: RegionId = 'yard') {
+    indoors = region === 'kitchen';
     const cells = scentSize * scentSize;
     this.data = new Uint8Array(cells * 2);
     this.texture = new THREE.DataTexture(this.data, scentSize, scentSize, THREE.RGFormat, THREE.UnsignedByteType);
@@ -61,6 +94,7 @@ export class Terrain {
     const idx: number[] = [];
     const dirt = [new THREE.Color('#b98550'), new THREE.Color('#c6935c'), new THREE.Color('#ad7845')];
     const lawn = new THREE.Color('#6f9a3e');
+    const plaster = ['#c9ac86', '#d3b892', '#bf9f78'].map((k) => new THREE.Color(k));
     const dug = new THREE.Color('#8a5a33');
     const c = new THREE.Color();
     for (let j = 0; j <= seg; j++)
@@ -73,11 +107,13 @@ export class Terrain {
         // Beyond the clearing it is lawn with bald patches.
         const bald = THREE.MathUtils.smoothstep(Math.sin(x * 0.043 + 1) * Math.sin(z * 0.037 + 2) + Math.sin((x - z) * 0.021) * 0.5, 0.45, 0.8);
         const green = THREE.MathUtils.smoothstep(edge, 104, 120) * (1 - bald * 0.85);
-        pos.push(x, groundHeight(x, z), z);
+        // Past the back door the floor stops.
+        pos.push(x, groundHeight(x, z) - (indoors && z > REGIONS.kitchen.south + 9 ? 3 : 0), z);
         uv.push(u, v);
         c.copy(dirt[Math.floor(hash(i, j) * 3)]);
         c.lerp(dug, 0.75 * Math.exp(-Math.pow(Math.max(0, Math.hypot(x, z) - 4) / 5, 2)));
         c.lerp(lawn, green);
+        if (indoors) c.copy(plaster[Math.floor(hash(i, j) * 3)]);
         col.push(c.r, c.g, c.b);
       }
     for (let j = 0; j < seg; j++)
@@ -107,7 +143,7 @@ export class Terrain {
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
-          // Paving, with gaps.
+          ${indoors ? TILES : `// Paving, with gaps.
           vec2 edge = vec2(${CFG.patio.x.toFixed(1)} - abs(vPlace.x), min(vPlace.y - ${(CFG.patio.from - 40).toFixed(1)}, ${CFG.patio.to.toFixed(1)} - vPlace.y));
           if (min(edge.x, edge.y) > 0.0) {
             vec2 slab = vec2(vPlace.x + 14.0 * mod(floor((vPlace.y + 400.0) / 28.0), 2.0), vPlace.y + 400.0) / 28.0;
@@ -116,7 +152,7 @@ export class Terrain {
             float tone = fract(sin(dot(id, vec2(12.99, 78.23))) * 43758.5);
             vec3 stone = mix(vec3(0.42, 0.40, 0.37), vec3(0.52, 0.48, 0.42), tone);
             diffuseColor.rgb = mix(vec3(0.10, 0.11, 0.05), stone, smoothstep(0.7, 1.1, min(gap.x, gap.y)));
-          }
+          }`}
           vec2 trail = texture2D(uTrail, vGround).rg;
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.74, 0.53, 0.30), trail.g * 0.6);
           diffuseColor.rgb = mix(diffuseColor.rgb, uTint, uTinted * (1.0 - trail.g * 0.6));
@@ -133,7 +169,7 @@ export class Terrain {
           totalEmissiveRadiance += vec3(1.0, 0.66, 0.02) * trail.r * 0.13 * uGlow * (1.0 - dark);`,
         );
     };
-    this.mesh = new THREE.Mesh(geo, misty(mat, 'terrain'));
+    this.mesh = new THREE.Mesh(geo, misty(mat, `terrain-${region}`));
     this.mesh.receiveShadow = true;
   }
 

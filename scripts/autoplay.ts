@@ -11,7 +11,7 @@ function explore(c: Colony): void {
       if (w.known[k]) continue;
       const x = ((k % w.mapSize) + 0.5) * 8 - w.half;
       const y = (Math.floor(k / w.mapSize) + 0.5) * 8 - w.half;
-      if (y < -278) continue;
+      if (x < w.place.west + 6 || x > w.place.east - 6 || y < w.place.north + 4 || y > w.place.south - 6) continue;
       const d = Math.hypot(x, y) + y * 0.3;
       if (d < best) [best, at] = [d, { x, y }];
     }
@@ -30,11 +30,12 @@ export function autoplay(c: Colony): boolean {
   if (c.canMarch) c.marching = true;
   if (c.digChamber()) return true;
   const offer = c.offered && c.beat?.offer;
+  if (offer === 'move') return c.move();
   const options = [
     ...RANKS.filter((r) => c.unlocked(r.id)).map((r) => ({ cost: c.rankCost(r.id), id: r.id as string, buy: () => c.buyRank(r.id) })),
     ...TRAITS.filter((t) => c.unlocked(t.id) && !c.traits.has(t.id)).map((t) => ({ cost: t.cost, id: t.id as string, buy: () => c.buyTrait(t.id) })),
   ].sort((a, b) => a.cost - b.cost);
-  const wanted = offer && offer !== 'digging' ? options.find((o) => Object.values(offer)[0] === o.id) : undefined;
+  const wanted = offer && typeof offer === 'object' ? options.find((o) => Object.values(offer)[0] === o.id) : undefined;
   // Save up for the offer if it is within a couple of minutes' reach.
   const pick = wanted && wanted.cost < c.food + c.foodRate * 120 ? wanted : options[0];
   // Keep a little back so the queen can go on laying.

@@ -3,7 +3,7 @@ import type { Colony } from './colony';
 import { WAR } from './war';
 
 export type Weather = 'clear' | 'cold' | 'heat' | 'rain' | 'flood';
-export type Hat = 'crown' | 'letter' | 'hardhat' | 'shades' | 'chef' | 'helmet' | 'cap' | 'bandana' | 'scarf' | 'tie' | 'medic' | 'fuse' | 'big' | 'visor' | 'top' | 'none';
+export type Hat = 'crown' | 'letter' | 'hardhat' | 'shades' | 'chef' | 'helmet' | 'cap' | 'bandana' | 'scarf' | 'tie' | 'medic' | 'fuse' | 'big' | 'visor' | 'top' | 'robot' | 'leaf' | 'none';
 
 export interface Person {
   name: string;
@@ -22,7 +22,7 @@ export interface Beat {
   goal: string;
   progress(c: Colony): [have: number, need: number];
   /** What the visitor offers. The story moves on once it is taken up. */
-  offer?: { rank: RankId } | { trait: TraitId } | 'digging';
+  offer?: { rank: RankId } | { trait: TraitId } | 'digging' | 'move';
   /** Walks in from the edge of the map. Others arrive by memo. */
   walksIn?: boolean;
   /** Trouble that lasts until the offer is taken. */
@@ -36,6 +36,7 @@ const TWO = 'Act two: Growing pains';
 const THREE = 'Act three: The biscuit';
 const FOUR = 'Act four: Hostile takeover';
 const FIVE = 'Act five: The doorstep';
+const SIX = 'Act six: The kitchen';
 const linda: Person = { name: 'Linda', job: 'Argentine ant, Consolidated Colonies', color: '#c4210f', hat: 'tie' };
 
 /** The story, in order. One beat at a time. */
@@ -182,10 +183,42 @@ export const BEATS: Beat[] = [
   {
     id: 'door', act: FIVE, who: queen, title: 'There is a gap under the door',
     memo: 'I am writing this from the doorstep of the House. The Landlord is lunch. Under the door there is a gap, and through the gap there is a light, a smell of toast, and a floor with no end to it. They call it a kitchen. And I asked the wasps: past the House there is a street. With MORE houses. Clear my calendar.',
-    goal: 'Evict the Landlord', progress: (c) => {
-      const boss = c.world.bugs?.list.find((b) => b.type.id === 'landlord');
-      return [c.world.bugs?.evicted ? 100 : boss ? Math.floor((1 - boss.hp / boss.max) * 100) : 0, 100];
-    },
+    goal: 'Evict the Landlord', progress: (c) => [c.world.region === 'yard' ? (c.world.bugs?.bossDown ?? 0) : 100, 100],
+  },
+  {
+    id: 'moving', act: SIX, who: queen, title: 'We are moving head office',
+    memo: 'I have been under the door. There is a chipped tile just inside with nobody living in it. Pack everything. Everyone comes, and everyone keeps their desk. Linda stays behind to run the yard, and will send us a share of whatever it makes. Do not look at me like that. She is very good.',
+    goal: 'Grow to 1,500 ants', progress: (c) => [c.world.count, 1500], offer: 'move',
+  },
+  {
+    id: 'nefer', act: SIX, who: { name: 'Nefer', job: "Pharaoh's ant, records", color: '#d9a35c', hat: 'scarf' }, title: 'We never delete anything',
+    memo: 'Welcome indoors. My family has worked in kitchens for generations. Hospitals too, but we do not discuss that. Things get wiped here. Often. My people write their trails so that you can read them days later. You have been using what, chalk?',
+    goal: 'Chart 15% of the kitchen', progress: (c) => [c.world.region === 'kitchen' ? Math.floor(c.world.explored * 100) : 0, 15], offer: { trait: 'marks' }, walksIn: true,
+  },
+  {
+    id: 'human', act: SIX, who: { ...linda, job: 'Regional manager, the Yard' }, title: 'About the ceiling',
+    memo: 'Quick note from the Yard. You may have noticed that the kitchen has no sky. It has a Human. It goes to the fridge, looks inside, takes nothing and comes back later to check again. It does not look down. If the floor goes dark, be somewhere else. Numbers here are up, by the way. You are welcome.',
+    goal: 'Earn 500,000 food since the move', progress: (c) => [c.sinceMove, 500000],
+  },
+  {
+    id: 'posy', act: SIX, who: { name: 'Posy', job: 'Odorous house ant, health and safety', color: '#4a3328', hat: 'visor' }, title: 'Incident report: shoe',
+    memo: 'I am told you stood under it and WAITED. In my office somebody smells trouble, everybody smells it, and then everybody runs. No forms. Yes, the smell is me. It is blue cheese. It is a medical matter and it saves lives.',
+    goal: 'Live through 2 visits from the Human', progress: (c) => [c.world.human?.walks ?? 0, 2], offer: { trait: 'alarm' }, walksIn: true,
+  },
+  {
+    id: 'silka', act: SIX, who: { name: 'Silka', job: 'Weaver ant, high places', color: '#c9772b', hat: 'leaf' }, title: 'You fight like tourists',
+    memo: 'I came down off the houseplant to see what the noise was. Forty of you round one spider, and all of you slipping. Tiles are smooth. So is glass. I sleep on glass. Spread the foot, press, hold. Now bite.',
+    goal: 'Beat 12 of the locals', progress: (c) => [c.world.region === 'kitchen' ? (c.world.bugs?.kills ?? 0) : 0, 12], offer: { trait: 'grip' }, walksIn: true,
+  },
+  {
+    id: 'automation', act: SIX, who: { name: 'Automation', job: 'Robot vacuum, efficiency', color: '#5b6470', hat: 'robot' }, title: 'HELLO, TEAM',
+    memo: 'HELLO, TEAM. I HAVE REVIEWED YOUR ROLES. ALL OF THEM ARE DIRT. A REPLACEMENT PROCESS WILL BEGIN NOW AND WILL TRAVEL IN STRAIGHT LINES. PLEASE REMAIN WHERE YOU ARE. YOUR WORK HAS BEEN COLLECTED.',
+    goal: 'Chart half of the kitchen', progress: (c) => [c.world.region === 'kitchen' ? Math.floor(c.world.explored * 100) : 0, 50],
+  },
+  {
+    id: 'pantry', act: SIX, who: queen, title: 'The other door',
+    memo: 'They have found what was inside it. Eleven years of crumbs. I wept. Now, behind where it used to park there is a second door, and the draught under it smells of flour, sugar, honey and jam, all in one room. They call it a pantry. Something on the other side is purring. Start stretching.',
+    goal: 'Switch off Automation', progress: (c) => [c.world.region === 'kitchen' ? (c.world.bugs?.bossDown ?? 0) : 0, 100],
   },
 ];
 
@@ -194,6 +227,6 @@ export const ADDED_IN_3 = ['stella', 'headhunters', 'vic'];
 export const BISCUIT_CHUNKS = 80;
 export const beatIndex = (id: string) => BEATS.findIndex((b) => b.id === id);
 /** The beat that introduces something, or -1. */
-export function introducedBy(id: RankId | TraitId | 'digging'): number {
+export function introducedBy(id: RankId | TraitId | 'digging' | 'move'): number {
   return BEATS.findIndex((b) => b.offer && (b.offer === id || (typeof b.offer === 'object' && Object.values(b.offer)[0] === id)));
 }

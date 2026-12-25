@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Queen & Co.</title>
-<meta name="claude:search" content="A playable 3D incremental ant colony game and parody of corporate America. Grow a company from one ant: a queen hires, foragers with briefcases form winding trails, survey parties chart a large misty yard, strike teams bring down predatory bugs, and real ant species arrive one by one with a story and an ability. Fight a rival colony and work toward the House. Idle, clicker-style ant farm with a red, white and blue interface.">
+<meta name="claude:search" content="A playable 3D incremental ant colony game and parody of corporate America. Grow a company from one ant: a queen hires, foragers with briefcases form winding trails, survey parties chart a large misty yard, strike teams bring down predatory bugs, and real ant species arrive one by one with a story and an ability. Fight a rival colony evict the Landlord and move into the kitchen of the House. Idle, clicker-style ant farm with a red, white and blue interface.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Public+Sans:ital,wght@0,500;0,600;0,700;0,800;1,500&display=swap">
 </head>
@@ -44,7 +44,8 @@
     <div id="owned"></div>
   </section>
   <section data-dept="yard">
-    <div class="figure"><strong id="charted"></strong><span>of the yard charted</span></div>
+    <div class="figure"><strong id="charted"></strong><span id="chartedOf">of the yard charted</span></div>
+    <p id="dividend" hidden></p>
     <p id="surveyNews"></p>
     <p id="strikeNews"></p>
     <button id="callOff" hidden>Call off the strike team</button>
@@ -72,7 +73,7 @@
 <nav id="dock" aria-label="Departments">
   <button data-dept="nest" aria-expanded="false" aria-controls="sheet" hidden><svg class="ic" aria-hidden="true"><use href="#i-nest"/></svg><span>Nest</span><i class="dot" hidden></i></button>
   <button data-dept="team" aria-expanded="false" aria-controls="sheet" hidden><svg class="ic" aria-hidden="true"><use href="#i-team"/></svg><span>Team</span><i class="dot" hidden></i></button>
-  <button data-dept="yard" aria-expanded="false" aria-controls="sheet" hidden><svg class="ic" aria-hidden="true"><use href="#i-yard"/></svg><span>Yard</span><i class="dot" hidden></i></button>
+  <button data-dept="yard" aria-expanded="false" aria-controls="sheet" hidden><svg class="ic" aria-hidden="true"><use href="#i-yard"/></svg><span id="yardName">Yard</span><i class="dot" hidden></i></button>
   <button data-dept="guard" aria-expanded="false" aria-controls="sheet" hidden><svg class="ic" aria-hidden="true"><use href="#i-guard"/></svg><span>Security</span><i class="dot" hidden></i></button>
   <button id="menuOpen"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg><span>Menu</span></button>
 </nav>

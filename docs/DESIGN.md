@@ -258,6 +258,7 @@ ability. The full script lives in `src/sim/story.ts`.
 | Three: The biscuit | Sergeant Burch (flood), Lou, the biscuit | The Queen wants the House |
 | Four: Hostile takeover | Linda, Heddie, Rufus again, Dr Mabel, Jax, Boomer, Linda again, the Queen | A branch office, and a patio in the way |
 | Five: The doorstep | Tess, the Landlord, the Queen | A gap under the kitchen door |
+| Six: The kitchen | the Queen, Nefer, Linda, Posy, Silka, Automation, the Queen | The pantry door, and something purring behind it |
 
 Rules: one new thing at a time, a new arrival every few minutes, and the problem always comes before
 its answer. Every future ability needs a character, a reason to turn up and a true fact.
@@ -292,7 +293,7 @@ Sources: [supercolony](https://pmc.ncbi.nlm.nih.gov/articles/PMC122904/),
 - **Food is finite and never pops in.** Every pile is on the map from the start, small near home and huge far away. When one is eaten it is gone, and saves remember it.
   The only new food is dead bugs. Piles count loads, so better jaws and stomachs make each one go further. Survey finds are marked, and foragers walk straight to them.
 - New bugs walk in from the edge of the map.
-- Indoors comes next: rooms of the House as new maps, then the street.
+- Indoors is a new map. See "The kitchen" in section 9. After it: the pantry, the rest of the House, then the street.
 - **Bugs** hold territories, eat ants and become food when beaten. Tapping one sends a strike team. New kinds move in as more are beaten, so the yard keeps changing.
 
 | Bug | Real animal | How it differs |
@@ -356,6 +357,56 @@ Year-end bosses: a **Wasp queen**, a **Toad**, and the region's final boss, the 
 | Garden | Aphid herds make steady food that needs guarding | The greenhouse |
 | Kitchen | Rich food, but a human cleans on a schedule | The pantry |
 | The House | Everything at once | Ending |
+
+### The kitchen (built)
+
+- **The move.** For 300,000 food the whole colony goes under the door and digs in below a chipped tile. The yard is
+  left with Linda as a division that sends 30% of its old income for good. There is no way back yet.
+- **The map.** One room, 600 by 362 ant-lengths, on the same grid as the yard but with its own walls. Furniture is cut off
+  at knee height like an architect's model, so nothing hides the floor. Piles are richer than in the yard, and as finite.
+- **The Human.** Every minute or two it walks from one part of the room to another. A shadow shows where each shoe will
+  land, 1.7 seconds ahead. Whoever is under it is gone, and bugs are hurt too. It never treads on the nest.
+- **Abilities.** Permanent marks (Pharaoh's ant), Raise the alarm (odorous house ant), Sticky feet (weaver ant).
+
+| Local | Really a | Trouble |
+|---|---|---|
+| Middle Manager | German cockroach | Eats whole piles |
+| Corner Office | American house spider | A web that does not move |
+| Upward Mobility | Jumping spider | Leaps over the front row |
+| Free Lunch | Ant bait station | Lures staff in |
+| Multitasker | House centipede | Grabs many at once |
+| Automation | Robot vacuum | Boss. Takes staff from the front and cleans trails away |
+
+The automatic player finishes act six about 18 minutes after the move.
+
+### The long road: one hole to many planets
+
+The game ends as an interplanetary ant empire. It gets there by repeating one step that the kitchen already uses:
+**outgrow a place, move head office up, and the old place becomes a division that pays for good.**
+
+| Tier | Head office | One dot on screen is | Divisions paying in | Ends with buying |
+|---|---|---|---|---|
+| 1 | The Yard (built) | an ant | none | the House's doorstep |
+| 2 | The House, room by room (kitchen built) | an ant | the Yard, then each room | the deeds |
+| 3 | The Street | a squad | houses | the city council |
+| 4 | The City | a colony | streets | the airport |
+| 5 | Antmerica | a city | cities | the government |
+| 6 | The Planet | a country | countries | the space agency |
+| 7 | Orbit and the Moon | a rocket of ants | the whole Earth | the first launch window |
+| 8 | The planets | a world | worlds | whatever is out there |
+
+Rules that keep it one game all the way up:
+
+- **Same verbs, bigger nouns.** Trails, piles, mist, rivals and a boss at every tier. Ant trails become roads, then
+  flight paths, then shipping lanes between worlds. The player never has to learn a second game.
+- **A new problem per tier**, as the Human is to the kitchen: traffic on the Street, politics in Antmerica, launch
+  windows in Orbit.
+- **Numbers climb by tier.** Each move should lift income by roughly ten to a hundred times, so prices and
+  the number format (K, M, B, T and beyond) must be ready for it.
+- **Real ants still come first.** Fire ants link into rafts and cross floods. Argentine ants already hold a supercolony on
+  several continents. Pavement ants, Tess's own species, were taken to the space station in 2014 and went on searching together in free fall, only not as well.
+- **You can look back.** Zooming out from a planet should end, somewhere, at the first hole.
+- Prestige (section 10) fits between tiers, so a second climb is faster and stranger than the first.
 
 ## 10. Prestige: the spin-off
 

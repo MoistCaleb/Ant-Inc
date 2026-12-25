@@ -5,7 +5,7 @@ import { AntBatch } from './ants';
 import { groundHeight, rival } from './terrain';
 
 const BITS = 1400;
-const COLORS = { acid: '#eaf27a', goo: '#ffd400', snap: '#ffffff', dead: '#9c1c0d', saved: '#ffffff' };
+const COLORS = { acid: '#eaf27a', goo: '#ffd400', snap: '#ffffff', dead: '#9c1c0d', saved: '#ffffff', stomp: '#efe3c8' };
 export const RIVAL_COLOR = '#c4210f';
 
 /** Droplets, goo, sparks and bits thrown up by a fight. */
@@ -32,6 +32,12 @@ class Bits {
       for (let k = 0; k < 6; k++) this.bit(e, 0.6, [(e.tx - e.x) / 0.5 + any(0.9), 5 + any(1), (e.ty - e.y) / 0.5 + any(0.9)], 0.55, 0.75);
     else if (e.kind === 'goo') for (let k = 0; k < 16; k++) this.bit(e, 0.4, [any(5), 3 + Math.random() * 6, any(5)], 5, 1 + Math.random() * 1.3);
     else if (e.kind === 'snap') for (let k = 0; k < 7; k++) this.bit(e, 0.5, [(e.tx - e.x) * 5 + any(4), 2 + any(2), (e.ty - e.y) * 5 + any(4)], 0.25, 0.8, false);
+    else if (e.kind === 'stomp')
+      // Dust, out from under the sole.
+      for (let k = 0; k < 44; k++) {
+        const a = Math.random() * 6.283;
+        this.bit({ ...e, x: e.x + Math.cos(a) * 13, y: e.y + Math.sin(a) * 13 }, 0.4, [Math.cos(a) * (10 + any(6)), 3 + Math.random() * 6, Math.sin(a) * (10 + any(6))], 1.1, 1.5 + Math.random() * 2);
+      }
     else if (e.kind === 'dead') for (let k = 0; k < 5; k++) this.bit(e, 0.3, [any(2.5), 2 + Math.random() * 3, any(2.5)], 3, 0.8 + Math.random() * 0.8);
     else for (let k = 0; k < 4; k++) this.bit(e, 0.8, [any(0.5), 2.2 + any(0.4), any(0.5)], 0.9, 0.9, false);
   }

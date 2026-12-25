@@ -3,12 +3,15 @@ import {
   CARRY, DIG, LAY, POWER, RANKS, SMELL, SPEED, TRAITS, VALUE, type RankId, type TraitId,
 } from './abilities';
 import type { Bugs } from './bugs';
-import { CFG } from './config';
+import { CFG, type RegionId } from './config';
 import { ADDED_IN_3, BEATS, BISCUIT_CHUNKS, beatIndex, introducedBy, type Beat, type Weather } from './story';
 import { WAR, type War } from './war';
 import { World, type Source, type Crew } from './world';
 
 export const EGG_COST = 3;
+export const MOVE_COST = 300000;
+/** Share of the old income that the yard still sends after the move. */
+const DIVIDEND = 0.3;
 export const HATCH_SECONDS = 14;
 export const OFFLINE_CAP = 8 * 3600;
 export const OFFLINE_SHARE = 0.5;
@@ -41,6 +44,11 @@ export interface Save {
   offered: boolean;
   biscuit: number;
   soldiers: number;
+  /** Where head office is, what the yard sends each second, and what had been earned before the move. */
+  region: RegionId;
+  dividend: number;
+  before: number;
+  walks: number;
   known: string;
   /** What is left of the food on the map. */
   larder: { piles: number[]; bodies: number[][] };
@@ -95,8 +103,15 @@ export class Colony {
   private biscuitFull = 1;
   private biscuitGone = false;
 
-  constructor(seed: number, ants = 1) {
-    this.world = new World(seed);
+  /** Food the yard sends every second, once head office has left it. */
+  dividend = 0;
+  /** Earned before the move. */
+  private before = 0;
+  /** Called when head office moves to another map. */
+  onMove?: () => void;
+
+  constructor(seed: number, ants = 1, region: RegionId = 'yard') {
+    this.world = new World(seed, region);
     this.world.setPopulation(ants);
   }
 
@@ -139,13 +154,14 @@ export class Colony {
     return this.biscuit ? Math.ceil((this.biscuit.amount / this.biscuitFull) * BISCUIT_CHUNKS) : BISCUIT_CHUNKS;
   }
   /** Things are on offer from the beat that introduces them. */
-  unlocked(id: RankId | TraitId | 'digging'): boolean {
+  unlocked(id: RankId | TraitId | 'digging' | 'move'): boolean {
     const at = introducedBy(id);
     return this.chapter > at || (this.chapter === at && this.offered);
   }
   private taken(b: Beat): boolean {
     if (!b.offer) return true;
     if (b.offer === 'digging') return this.housing > 0;
+    if (b.offer === 'move') return this.world.region === 'kitchen';
     return 'rank' in b.offer ? this.ranks[b.offer.rank] > 0 : this.traits.has(b.offer.trait);
   }
 
@@ -185,13 +201,37 @@ export class Colony {
     if (b.id === 'lou') this.dropBiscuit(1);
     if (b.id === 'rivals') this.openWar();
     if (b.id === 'headhunters') this.openYard();
-    if (b.id === 'landlord') this.openYard().landlord();
+    if (b.id === 'landlord' || b.id === 'automation') this.openYard().openBoss();
+    if (b.id === 'human') this.world.startHuman();
     this.applyTraits();
     this.onMemo?.(b);
   }
 
   /** Food lost to the last consultant, for the interface to report. */
   fee = 0;
+  get sinceMove(): number {
+    return this.world.region === 'yard' ? 0 : this.earned - this.before;
+  }
+
+  /** Everyone packs up and goes under the door. The yard becomes a division that sends money. */
+  move(): boolean {
+    if (!this.unlocked('move') || this.world.region !== 'yard' || this.food < MOVE_COST) return false;
+    this.food -= MOVE_COST;
+    const old = this.world;
+    this.dividend = Math.max(150, this.foodRate * DIVIDEND);
+    this.before = this.earned;
+    this.biscuit = undefined;
+    this.biscuitGone = true;
+    this.world = new World(old.seed, 'kitchen');
+    Object.assign(this.world.traits, old.traits);
+    this.world.lost = old.lost;
+    this.world.setPopulation(old.count);
+    this.applyTraits();
+    this.openYard();
+    this.onMove?.();
+    return true;
+  }
+
   private openYard(): Bugs {
     const bugs = this.world.startBugs();
     bugs.onFee = () => {
@@ -283,7 +323,10 @@ export class Colony {
     const t = this.world.traits;
     t.carry = CARRY(this.ranks.jaws) * (this.traits.has('crop') ? 1.5 : 1);
     t.speed = SPEED(this.ranks.stride) * (this.weather === 'heat' ? 0.8 : 1);
-    t.washout = this.weather === 'rain' ? 3 : 1;
+    t.marks = this.traits.has('marks');
+    t.alarm = this.traits.has('alarm');
+    t.grip = this.traits.has('grip') ? 2.5 : 1;
+    t.washout = this.weather === 'rain' ? 3 : t.marks ? 1 / 3 : 1;
     t.dig = DIG(this.ranks.dig);
     t.smell = SMELL(this.ranks.antennae);
     t.value = VALUE(this.ranks.antennae);
@@ -297,8 +340,10 @@ export class Colony {
     t.bomb = this.traits.has('bomb');
     t.mob = this.traits.has('mob') ? 2.5 : 1;
     t.counting = this.traits.has('counting');
-    if (this.traits.has('super')) this.world.openBranch();
-    if (this.traits.has('depot')) this.world.openDepot();
+    // Branch offices stayed behind in the yard.
+    const yard = this.world.region === 'yard';
+    if (yard && this.traits.has('super')) this.world.openBranch();
+    if (yard && this.traits.has('depot')) this.world.openDepot();
     t.moundRadius = 5 + this.housing * 0.35;
   }
 
@@ -309,7 +354,7 @@ export class Colony {
     const w = this.world;
     this.played += dt;
     w.step();
-    const f = w.takeFood();
+    const f = w.takeFood() + this.dividend * dt;
     const s = w.takeSoil();
     this.food += f;
     this.earned += f;
@@ -364,6 +409,7 @@ export class Colony {
       chapter: this.chapter, offered: this.offered,
       biscuit: this.biscuitGone ? 0 : this.biscuit ? this.biscuit.amount / this.biscuitFull : 1,
       soldiers: this.soldiers,
+      region: this.world.region, dividend: this.dividend, before: this.before, walks: this.world.human?.walks ?? 0,
       known: packBits(this.world.known),
       larder: this.world.larder,
       crew: this.world.packCrew(),
@@ -384,7 +430,9 @@ export class Colony {
     if (!d || typeof d !== 'object' || ![1, 2, SAVE_VERSION].includes(d.v as number)) return undefined;
     const num = (v: unknown, lo: number, hi: number, or: number) =>
       typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : or;
-    const c = new Colony(Math.floor(num(d.seed, 1, 2 ** 31, 7)), Math.floor(num(d.ants, 1, CFG.maxAnts, 1)));
+    const c = new Colony(Math.floor(num(d.seed, 1, 2 ** 31, 7)), Math.floor(num(d.ants, 1, CFG.maxAnts, 1)), d.region === 'kitchen' ? 'kitchen' : 'yard');
+    c.dividend = num(d.dividend, 0, 1e9, 0);
+    c.before = num(d.before, 0, 1e15, 0);
     c.food = num(d.food, 0, 1e15, 0);
     c.soil = num(d.soil, 0, 1e15, 0);
     c.earned = num(d.earned, 0, 1e15, 0);
@@ -407,8 +455,10 @@ export class Colony {
       if (d.v === 2) for (const id of ADDED_IN_3) if (c.chapter >= beatIndex(id)) c.chapter++;
       c.offered = d.offered === true && c.chapter < BEATS.length;
     }
+    if (c.world.region === 'kitchen') c.chapter = Math.max(c.chapter, beatIndex('moving'));
     const rivals = beatIndex('rivals');
-    if (c.chapter > rivals || (c.chapter === rivals && c.offered)) {
+    const yard = c.world.region === 'yard';
+    if (yard && (c.chapter > rivals || (c.chapter === rivals && c.offered))) {
       const war = c.openWar();
       war.health = num(d.war?.health, 0, WAR.nestHealth, WAR.nestHealth);
       war.taken = war.health <= 0;
@@ -429,14 +479,15 @@ export class Colony {
       bugs.kills = Math.floor(num(d.bugs?.kills, 0, 1e9, 0));
       bugs.eaten = Math.floor(num(d.bugs?.eaten, 0, 1e9, 0));
       bugs.evicted = d.bugs?.evicted === true;
-      if (past('landlord')) bugs.landlord();
+      if (past(yard ? 'landlord' : 'automation')) bugs.openBoss();
+      if (!yard && past('human')) c.world.startHuman(Math.floor(num(d.walks, 0, 1e9, 0)));
     }
     c.world.depotDelivered = num(d.bugs?.depot, 0, 1e15, 0);
     c.applyTraits();
     const lou = beatIndex('lou');
     const share = num(d.biscuit, 0, 1, 1);
     if (c.chapter > lou || (c.chapter === lou && c.offered)) {
-      if (share > 0) c.dropBiscuit(share);
+      if (share > 0 && yard) c.dropBiscuit(share);
       else c.biscuitGone = true;
     }
     c.world.restoreCrew(d.crew);

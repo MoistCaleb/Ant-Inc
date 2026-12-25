@@ -120,7 +120,89 @@ const SHAPES: Record<BugKind, { size: number; build: () => THREE.BufferGeometry[
       part(new THREE.CylinderGeometry(0.27, 0.25, 0.5, 12).translate(0.1, 1.26, 0), col('#15110e')), part(new THREE.CylinderGeometry(0.275, 0.275, 0.1, 12).translate(0.1, 1.09, 0), col('#d8324a')),
     ],
   },
+  roach: {
+    size: 1.7,
+    build: () => [
+      ball(1, 1.95, 0.5, 0.95, -0.5, 0.62, 0, '#b0692f'), ball(0.62, 0.9, 0.55, 1.35, 1.05, 0.72, 0, '#d39a55'), box(0.75, 0.06, 0.2, 1.05, 1.06, 0.3, '#4a2a14'), box(0.75, 0.06, 0.2, 1.05, 1.06, -0.3, '#4a2a14'),
+      box(3, 0.04, 0.05, -0.8, 1.12, 0, '#6e3d18'), ball(0.34, 1, 0.8, 1, 1.68, 0.6, 0, '#8a4d20'), ...eyes(1.8, 0.72, 0.24, 0.1),
+      ...[-1, 1].map((s) => part(stick(v(1.85, 0.75, s * 0.12), v(4.1, 1.5, s * 1.5), 0.03), col('#5a3216'))), ...legs([0.9, 0.1, -0.7], 1.75, 0.75, 2, 0.08, '#8a4d20', 0.3),
+      // Tie and clipboard.
+      box(0.1, 0.06, 0.24, 1.42, 1.02, 0, '#c4262e'), box(1.1, 0.06, 0.34, 0.75, 1.13, 0, '#c4262e'),
+    ],
+  },
+  corner: { size: 1, build: () => [...web(), ...spider('#8c6b4a', '#57402b', '#e8d8b8').map((g) => g.scale(1.25, 1.25, 1.25).translate(0, 0.3, 0))] },
+  upward: {
+    size: 1.7,
+    build: () => [
+      ball(0.62, 1.15, 0.85, 1, -0.7, 0.66, 0, '#2b2a33'), box(0.75, 0.05, 0.16, -0.75, 1.17, 0, '#ffffff'), ball(0.55, 1, 0.85, 1.05, 0.3, 0.72, 0, '#3a3945'),
+      // Those eyes.
+      ...eyes(0.78, 0.86, 0.17, 0.2, '#0d1c1a'), ...eyes(0.94, 0.94, 0.14, 0.06, '#ffffff'), ...eyes(0.6, 1.02, 0.4, 0.11, '#0d1c1a'),
+      ...[-1, 1].map((s) => ball(0.14, 1, 1.3, 0.8, 0.86, 0.5, s * 0.13, '#25c2a0')), ...legs([0.45, 0.22, 0, -0.22], 1.15, 0.7, 1.7, 0.1, '#2b2a33', 0.4),
+      box(0.12, 0.3, 0.1, 0.72, 0.28, 0, '#c4262e'),
+    ],
+  },
+  freelunch: {
+    size: 1,
+    build: () => [
+      part(new THREE.CylinderGeometry(4.1, 4.4, 1.1, 8).translate(0, 0.55, 0), col('#f2f0ea')), part(new THREE.CylinderGeometry(2.6, 4, 0.9, 8).translate(0, 1.5, 0), col('#ffffff')),
+      part(new THREE.CylinderGeometry(1.5, 1.5, 0.3, 16).translate(0, 2, 0), col('#d8324a')), part(new THREE.CylinderGeometry(0.95, 0.95, 0.36, 16).translate(0, 2.02, 0), col('#ffcf4a')),
+      ...[0, 1, 2, 3].map((k) => part(new THREE.BoxGeometry(0.7, 0.85, 1.7).translate(4, 0.45, 0).rotateY((k * Math.PI) / 2), col('#241d1a'))),
+      ...[0, 1, 2, 3].map((k) => part(new THREE.IcosahedronGeometry(0.5, 1).scale(1.4, 0.5, 1).translate(5, 0.2, 0.3).rotateY((k * Math.PI) / 2), col('#f2b632'))),
+    ],
+  },
+  multitasker: {
+    size: 1.45,
+    build: () => {
+      const xs = Array.from({ length: 15 }, (_, k) => 2.3 - k * 0.33);
+      return [
+        ball(0.5, 5.4, 0.62, 0.85, 0, 0.95, 0, '#d9b778'), ...[-0.2, 0, 0.2].map((z) => box(4.9, 0.05, 0.07, 0, 1.28 - Math.abs(z) * 0.2, z, '#5d4326')), ball(0.42, 1, 0.8, 1.1, 2.7, 0.95, 0, '#b98f4e'), ...eyes(2.9, 1.08, 0.3, 0.14),
+        ...legs(xs, 2.5, 1.7, 2.4, 0.045, '#8f6a38', 0.75), ...jaws(2.95, 0.8, 0.55),
+        ...[-1, 1].flatMap((s) => [part(stick(v(2.95, 1.1, s * 0.15), v(5.4, 1.9, s * 1.6), 0.03), col('#8f6a38')), part(stick(v(-2.6, 0.95, s * 0.15), v(-5.6, 1.6, s * 1.3), 0.035), col('#8f6a38'))]),
+        // Four calls at once.
+        ...[[1.5, 1.9], [0.3, -2], [-0.8, 2], [-1.7, -1.9]].map(([x, z]) => box(0.5, 0.06, 0.28, x, 1.62, z, '#1c1f24')),
+      ];
+    },
+  },
+  automation: {
+    size: 1,
+    build: () => {
+      const cyl = (r0: number, r1: number, h: number, y: number, c: string, n = 40) => part(new THREE.CylinderGeometry(r0, r1, h, n).translate(0, y, 0), col(c));
+      return [
+        cyl(10.6, 10.9, 3.4, 2.7, '#30353d'), cyl(10.2, 10.6, 0.6, 4.6, '#444b55'), cyl(9.3, 9.3, 0.2, 4.95, '#59626f'), cyl(3.1, 3.3, 1.7, 5.7, '#21252b', 24), cyl(3.1, 3.1, 0.15, 6.6, '#59626f', 24),
+        // A bumper right across the front, and a slot that eats.
+        part(new THREE.CylinderGeometry(11.5, 11.5, 2.1, 30, 1, true, Math.PI * 0.12, Math.PI * 0.76).translate(0, 2.5, 0), col('#c4262e')),
+        part(new THREE.CylinderGeometry(11.55, 11.55, 0.5, 30, 1, true, Math.PI * 0.12, Math.PI * 0.76).translate(0, 3.8, 0), col('#15171a')), box(3.4, 0.9, 15, 7.2, 0.5, 0, '#0c0d0f'),
+        // Two calm green lights.
+        ...[-1, 1].map((s) => ball(0.8, 0.6, 0.35, 1, 7.4, 5.1, s * 2.6, '#7dffb0')), box(0.7, 0.2, 3.2, 5, 5.05, 0, '#7dffb0'),
+        // Side brushes.
+        ...[-1, 1].flatMap((s) => [0, 1, 2, 3, 4].map((k) => {
+          const a = (k / 5) * Math.PI * 2;
+          return part(stick(v(8.4, 0.5, s * 6.6), v(8.4 + Math.cos(a) * 4, 0.15, s * 6.6 + Math.sin(a) * 4), 0.13), col('#ffc81f'));
+        })),
+        // Name badge.
+        box(2.4, 0.12, 5, -6.4, 5.05, 0, '#ffffff'), box(0.7, 0.14, 5, -5.5, 5.06, 0, '#1f4e8c'),
+      ];
+    },
+  },
 };
+/** Threads strung from post to post, all the way round. */
+function web(): THREE.BufferGeometry[] {
+  const out: THREE.BufferGeometry[] = [];
+  const thread = (a: THREE.Vector3, b: THREE.Vector3, r = 0.035) => out.push(part(stick(a, b, r), col('#fffdf4')));
+  const post = (k: number, f: number) => {
+    const a = (k / 9) * Math.PI * 2;
+    const r = (k % 2 ? 5.6 : 4.6) * f;
+    return v(Math.cos(a) * r, 0.1 + f * f * (k % 3 ? 1.5 : 0.5), Math.sin(a) * r);
+  };
+  for (let k = 0; k < 9; k++) {
+    thread(v(0, 0.35, 0), post(k, 1), 0.05);
+    for (const f of [0.3, 0.5, 0.7, 0.88]) thread(post(k, f), post((k + 1) % 9, f));
+  }
+  // Two who came to ask about the vacancy.
+  for (const [x, z] of [[2.6, 1.6], [-1.2, -3]]) out.push(ball(0.5, 1.7, 0.8, 0.8, x, 0.95, z, '#fbf8ec'));
+  return out;
+}
+
 /** Stops the legs of the dead from walking. */
 function still(g: THREE.BufferGeometry): THREE.BufferGeometry {
   const leg = g.getAttribute('aLeg');
@@ -134,7 +216,7 @@ export class Beasts {
 
   constructor() {
     for (const [id, shape] of Object.entries(SHAPES) as [BugKind, (typeof SHAPES)[BugKind]][]) {
-      const b = new AntBatch(6, id !== 'hiddenfee', mergeGeometries(shape.build())!);
+      const b = new AntBatch(6, id !== 'hiddenfee' && id !== 'corner', mergeGeometries(shape.build())!);
       this.batches.set(id, b);
       this.group.add(b.group);
     }
@@ -150,7 +232,7 @@ export class Beasts {
         const y = groundHeight(x, z) + b.lift;
         const ahead = groundHeight(x + Math.cos(b.h) * 2, z + Math.sin(b.h) * 2) + b.lift - y;
         const grown = 1 + (id === 'identity' ? Math.min(12, b.meals) * 0.05 : 0);
-        batch.t.set([x, y, z, b.h], n * 4);
+        batch.t.set([x, y, z, id === 'freelunch' ? 0.4 : b.h], n * 4);
         const phase = id === 'downsizer' ? time * 70 : id === 'hiddenfee' ? 0 : (batch.s[n * 4] + (Math.hypot(b.x - b.px, b.y - b.py) * 2.6) / SHAPES[id].size) % (Math.PI * 200);
         batch.s.set([phase, SHAPES[id].size * grown, 0, Math.atan2(ahead, 2)], n * 4);
         n++;

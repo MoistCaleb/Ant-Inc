@@ -1,7 +1,7 @@
 import type { World } from './world';
 import { WAR } from './war';
 
-export type BugKind = 'headhunter' | 'hiddenfee' | 'auditor' | 'fasttrack' | 'identity' | 'consultant' | 'spy' | 'downsizer' | 'redtape' | 'landlord';
+export type BugKind = 'headhunter' | 'hiddenfee' | 'auditor' | 'fasttrack' | 'identity' | 'consultant' | 'spy' | 'downsizer' | 'redtape' | 'landlord' | 'roach' | 'corner' | 'upward' | 'freelunch' | 'multitasker' | 'automation';
 
 export interface BugType {
   id: BugKind;
@@ -23,6 +23,10 @@ export interface BugType {
   food: number;
   /** Closest it lives to the nest. */
   from: number;
+  /** Lives here instead of the yard. */
+  region?: 'kitchen';
+  /** Runs the place. There is only ever one, and it never comes back. */
+  boss?: { x: number; y: number };
   /** Bugs beaten before the first of these turns up, and how many there are. */
   after: number;
   many: number;
@@ -87,7 +91,43 @@ const list: BugType[] = [
     id: 'landlord', name: 'The Landlord', species: 'Wolf spider',
     how: 'Owns the patio. Collects rent in ants.',
     fact: 'Wolf spiders build no web. They run their prey down, helped by some of the best eyesight of any spider.',
-    hp: 34000, bite: 14, every: 0.28, speed: 8, radius: 7.5, sight: 24, range: 34, food: 2500, from: 0, after: Infinity, many: 0,
+    hp: 34000, bite: 14, every: 0.28, speed: 8, radius: 7.5, sight: 24, range: 34, food: 2500, from: 0, after: Infinity, many: 0, boss: { x: 0, y: -248 },
+  },
+  {
+    id: 'roach', region: 'kitchen', name: 'Middle Manager', species: 'German cockroach',
+    how: 'Harms nobody. Finds the nearest food and eats it all. Stop it before the pile is gone.',
+    fact: 'German cockroaches live almost entirely in buildings, alongside people. They hardly ever survive out in the wild.',
+    hp: 2600, bite: 0, every: 9, speed: 15, radius: 4, sight: 9, range: 999, food: 130, from: 120, after: 0, many: 3,
+  },
+  {
+    id: 'corner', region: 'kitchen', name: 'Corner Office', species: 'American house spider',
+    how: 'Never leaves its web. Anyone who walks in stays in.',
+    fact: 'House spiders spin tangled webs in corners. Any that catch nothing are abandoned, and the spider tries somewhere else.',
+    hp: 4200, bite: 9, every: 0.7, speed: 0, radius: 5, sight: 9, range: 0, food: 190, from: 90, after: 0, many: 3,
+  },
+  {
+    id: 'upward', region: 'kitchen', name: 'Upward Mobility', species: 'Jumping spider',
+    how: 'Stalks, then leaps. Hit it between jumps.',
+    fact: 'Jumping spiders have no big jumping muscles. They straighten their back legs by pumping fluid into them.',
+    hp: 3200, bite: 8, every: 0.6, speed: 36, radius: 3, sight: 26, range: 60, food: 170, from: 100, after: 2, many: 3,
+  },
+  {
+    id: 'freelunch', region: 'kitchen', name: 'Free Lunch', species: 'Ant bait station',
+    how: 'Not a bug. It smells wonderful, and anyone who goes near takes some. Have it dismantled.',
+    fact: 'The poison in ant bait works slowly on purpose, so that workers have time to share it mouth to mouth at home.',
+    hp: 5200, bite: 40, every: 0.5, speed: 0, radius: 4.5, sight: 13, range: 0, food: 60, from: 95, after: 5, many: 2,
+  },
+  {
+    id: 'multitasker', region: 'kitchen', name: 'Multitasker', species: 'House centipede',
+    how: 'Fifteen pairs of legs and a different ant in each. Bring everyone.',
+    fact: 'House centipedes lasso prey with their legs, and can hold on to several victims while eating another.',
+    hp: 15000, bite: 9, every: 0.22, speed: 17, radius: 5, sight: 22, range: 70, food: 420, from: 170, after: 9, many: 2,
+  },
+  {
+    id: 'automation', region: 'kitchen', name: 'Automation', species: 'Robot vacuum',
+    how: 'Cleans in straight lines and takes staff, trails and all. The front is the dangerous end.',
+    fact: 'Early robot vacuums did not map the room at all. They bumped into things, turned, and tried again.',
+    hp: 90000, bite: 1, every: 1, speed: 15, radius: 11, sight: 13, range: 999, food: 3000, from: 0, after: Infinity, many: 0, boss: { x: 262, y: -120 },
   },
 ];
 export const BUGS = Object.fromEntries(list.map((t) => [t.id, t])) as Record<BugKind, BugType>;
@@ -121,7 +161,7 @@ const RESPAWN = 45;
 /** Predators. They hold territories, eat ants, and turn into food when they lose. */
 export class Bugs {
   readonly list: Bug[] = [];
-  /** Total beaten, and whether the patio boss is gone for good. */
+  /** Total beaten, and whether the boss is gone for good. */
   kills = 0;
   eaten = 0;
   evicted = false;
@@ -138,7 +178,7 @@ export class Bugs {
   /** New kinds move in as word gets round. */
   private recruit(): void {
     for (const t of list) {
-      if (this.kills < t.after || this.met.has(t.id)) continue;
+      if ((t.region ?? 'yard') !== this.world.region || this.kills < t.after || this.met.has(t.id)) continue;
       this.met.add(t.id);
       for (let n = 0; n < t.many; n++) this.settle(t.id);
     }
@@ -179,10 +219,16 @@ export class Bugs {
     return b;
   }
 
-  /** The boss of the patio moves in. */
-  landlord(): void {
-    if (this.evicted || this.list.some((b) => b.type.id === 'landlord')) return;
-    this.add(BUGS.landlord, 0, -248, 1);
+  /** Whoever runs this place turns up. */
+  openBoss(): void {
+    const t = list.find((k) => k.boss && (k.region ?? 'yard') === this.world.region);
+    if (!t?.boss || this.evicted || this.list.some((b) => b.type === t)) return;
+    this.add(t, t.boss.x, t.boss.y, 1);
+  }
+  /** How far along beating the boss is, from 0 to 100. */
+  get bossDown(): number {
+    const b = this.list.find((k) => k.type.boss);
+    return this.evicted ? 100 : b ? Math.floor((1 - b.hp / b.max) * 100) : 0;
   }
 
   /** The closest bug to a point that ants can see. */
@@ -215,7 +261,7 @@ export class Bugs {
         this.list.splice(i, 1);
         this.kills++;
         w.effect('dead', b.x, b.y);
-        if (b.type.id === 'landlord') this.evicted = true;
+        if (b.type.boss) this.evicted = true;
         else this.waiting.push({ kind: b.type.id, at: w.time + RESPAWN });
         // The body feeds a big colony for a while, and a small one for longer.
         w.addBody(b.x, b.y, Math.round(b.type.food * (b.max / b.type.hp) * (2.5 + w.count / 120)));
@@ -255,7 +301,7 @@ export class Bugs {
         const soldier = w.isSoldier(i);
         if (flying && !(soldier && traits.acid)) continue;
         if (ignored && w.strike !== b) continue;
-        if (d < reach * reach || (soldier && d < acid * acid)) hurt += soldier ? WAR.soldierBite * traits.power * (traits.snap ? 1.8 : 1) : w.striking(i) ? traits.mob * armour : WAR.workerBite * armour;
+        if (d < reach * reach || (soldier && d < acid * acid)) hurt += soldier ? WAR.soldierBite * traits.power * (traits.snap ? 1.8 : 1) : w.striking(i) ? traits.mob * armour * traits.grip : WAR.workerBite * armour;
       }
       this.target.set(b.id, best);
       if (hurt) {
@@ -268,6 +314,16 @@ export class Bugs {
     if (b.calm > 8) b.hp = Math.min(b.max, b.hp + b.max * 0.04 * dt);
     if (t.id === 'consultant') {
       this.stepConsultant(b, dt);
+      return;
+    }
+    if (t.id === 'automation') {
+      this.stepVacuum(b, dt);
+      return;
+    }
+    if (t.id === 'roach') {
+      const to = w.graze(b.x, b.y, 45 * dt);
+      const pace = t.speed * (traitsSlow(w, b) ? 0.4 : 1) * (to?.eating ? 0 : 1);
+      this.move(b, to ? Math.atan2(to.y - b.y, to.x - b.x) + Math.sin(w.time * 3 + b.id) * 0.3 : b.h + 0.5, pace * dt, 6 * dt);
       return;
     }
     if (t.id === 'spy' && b.calm > 12 && b.clock > 12) b.seen = false;
@@ -316,6 +372,18 @@ export class Bugs {
         turn = 9;
       } else turn = 0.8;
     }
+    if (t.id === 'upward') {
+      // Sits still to aim, then clears everybody's heads.
+      const beat = (w.time + b.id * 0.7) % 2.2;
+      if (beat > 0.55) {
+        pace = 0;
+        turn = 7;
+        b.lift = 0;
+      } else {
+        turn = 0.5;
+        b.lift = Math.sin((beat / 0.55) * Math.PI) * 5;
+      }
+    }
     if (t.id === 'downsizer') {
       const diving = b.clock > t.every * 0.8 && prey >= 0;
       const down = diving || b.clock < 0.9;
@@ -324,7 +392,7 @@ export class Bugs {
     const home = Math.hypot(b.hx - b.x, b.hy - b.y);
     if (home > t.range || Math.hypot(b.x, b.y) < 40) want = Math.atan2(b.hy - b.y, b.hx - b.x);
     if (!t.speed) {
-      b.h += 0.4 * dt;
+      if (t.id === 'hiddenfee') b.h += 0.4 * dt;
       return;
     }
     this.move(b, want, pace * dt, turn * dt);
@@ -335,6 +403,43 @@ export class Bugs {
     b.x = m.x;
     b.y = m.y;
     b.h = m.h;
+  }
+
+  /** Straight on until something is in the way, then a new direction. Whatever is in front goes up the pipe. */
+  private stepVacuum(b: Bug, dt: number): void {
+    const w = this.world;
+    const r = b.type.radius;
+    const free = (h: number, d: number) => {
+      const x = b.x + Math.cos(h) * d;
+      const y = b.y + Math.sin(h) * d;
+      // It has learnt not to drive into the hole.
+      return w.clear(x, y, r - 3) && (Math.hypot(x, y) > 30 || Math.hypot(x, y) > Math.hypot(b.x, b.y));
+    };
+    if (b.clock > 1) {
+      b.clock = 0;
+      if (!free(b.h, 5)) for (let k = 0; k < 24; k++) {
+        b.goal = w.random() * Math.PI * 2;
+        if (free(b.goal, 22)) break;
+      }
+      else b.goal = b.h;
+    }
+    const off = Math.atan2(Math.sin(b.goal - b.h), Math.cos(b.goal - b.h));
+    b.h += Math.max(-1.6 * dt, Math.min(1.6 * dt, off));
+    if (Math.abs(off) < 0.1 && free(b.h, 3)) {
+      const pace = b.type.speed * (traitsSlow(w, b) ? 0.35 : 1) * dt;
+      b.x += Math.cos(b.h) * pace;
+      b.y += Math.sin(b.h) * pace;
+    }
+    if (this.tick % 5) return;
+    w.mop(b.x, b.y, r);
+    for (let i = 0; i < w.count; i++) {
+      const dx = w.x[i] - b.x;
+      const dy = w.y[i] - b.y;
+      const d = Math.hypot(dx, dy);
+      if (d > r + 1 || !w.exposed(i) || (dx * Math.cos(b.h) + dy * Math.sin(b.h)) / (d || 1) < 0.45 || w.random() > 0.09) continue;
+      w.hurtAnt(i, 1e6);
+      this.eaten++;
+    }
   }
 
   /** Strolls to the nest, helps itself, and leaves as a butterfly. */

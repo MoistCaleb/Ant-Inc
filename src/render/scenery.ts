@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { CFG } from '../sim/config';
+import { REGIONS } from '../sim/config';
 import { Rng } from '../sim/rng';
 import type { World } from '../sim/world';
 import { FOOD_COLORS } from './ants';
+import { buildKitchen } from './kitchen';
 import { misty } from './mist';
 import { groundHeight } from './terrain';
 
@@ -12,6 +13,7 @@ const MAX_SOURCES = 110;
 
 /** Rocks, grass and the House. Built once per map. */
 export function buildScenery(world: World): THREE.Group {
+  if (world.region === 'kitchen') return buildKitchen(world);
   const g = new THREE.Group();
   const rng = new Rng(world.seed ^ 0x5eed);
 
@@ -38,7 +40,7 @@ export function buildScenery(world: World): THREE.Group {
     const a = rng.range(0, 6.283);
     const d = i < 500 ? rng.range(12, 112) : rng.range(112, 300);
     const x = Math.cos(a) * d;
-    const z = Math.max(CFG.wallY + 6, Math.sin(a) * d);
+    const z = Math.max(REGIONS.yard.north + 6, Math.sin(a) * d);
     dummy.position.set(x, groundHeight(x, z), z);
     dummy.rotation.set(a, d, 0);
     dummy.scale.setScalar(rng.range(0.3, 0.9));
@@ -71,11 +73,11 @@ export function buildScenery(world: World): THREE.Group {
         // Clumps of a dozen or so, with room to walk between.
         const clump = new Rng(Math.floor(i / 13) * 97 + 5 + t * 7919);
         x = clump.range(-half + 6, half - 6) + rng.range(-5, 5);
-        z = clump.range(CFG.wallY + 12, half - 6) + rng.range(-5, 5);
+        z = clump.range(REGIONS.yard.north + 12, half - 6) + rng.range(-5, 5);
         if (Math.hypot(x, z) > 118 && room(x, z)) break;
       } else {
         x = rng.range(-half - 110, half + 110);
-        z = rng.range(CFG.wallY, half + 110);
+        z = rng.range(REGIONS.yard.north, half + 110);
         if (Math.abs(x) > half - 1 || z > half - 1) break;
       }
       x = 0;
@@ -125,7 +127,7 @@ function house(): THREE.Group {
   box(36, 2.2, 1, 0, 1.6, 64.6, new THREE.MeshBasicMaterial({ color: '#ffe9a8' }));
   box(56, 1.6, 10, 0, 0.2, 66, lambert('#a9a196'));
   g.scale.setScalar(2.1);
-  g.position.set(0, -1, CFG.wallY - 6 - 71 * 2.1);
+  g.position.set(0, -1, REGIONS.yard.north - 6 - 71 * 2.1);
   return g;
 }
 

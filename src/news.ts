@@ -3,6 +3,7 @@ import type { Colony } from './sim/colony';
 /** What kind of company this is by now. */
 export function stage(c: Colony): string {
   const n = c.world.count;
+  if (c.world.region === 'kitchen') return c.world.bugs?.evicted ? 'A household name' : 'Head office, Kitchen';
   if (c.world.bugs?.evicted) return 'An Antmerican institution';
   if (n < 14) return 'A startup in a hole';
   if (n < 60) return 'A small business';
@@ -38,7 +39,11 @@ export function headline(c: Colony): string {
   if (w.bugs?.eaten) real.push(`${n} "let go" by local predator, desk already reassigned`, `${w.bugs.eaten.toLocaleString()} staff lost to competitors, morale described as "present"`);
   if (w.bugs?.kills) real.push(`Hostile acquisition number ${w.bugs.kills.toLocaleString()} closes, described as "delicious"`);
   if (w.survey) real.push('Market research team enters the mist, expenses pending');
-  if (w.surveys > 2) real.push(`${Math.round(w.explored * 100)}% of the yard now charted, 100% of it claimed`);
+  if (w.surveys > 2) real.push(`${Math.round(w.explored * 100)}% of the ${w.place.name} now charted, 100% of it claimed`);
+  if (w.human) real.push('Large shoe described as "a market correction"', 'Human opens fridge, sees nothing, closes fridge');
+  if (w.human?.crushed) real.push(`${n} flattened in latest restructuring, now fits under any door`, `Shoe-related absences reach ${w.human.crushed.toLocaleString()}`);
+  if (w.region === 'kitchen') real.push('Yard division reports record quarter, Linda reports it twice', 'Floor "suspiciously clean", say experts', 'Middle Manager seen eating department budget');
+  if (w.region === 'kitchen' && w.bugs?.evicted) real.push('Automation automated: robot now a break room');
   if (c.weather === 'cold') real.push('Cold snap hits hatchery, analysts blame weather');
   if (c.weather === 'heat') real.push('Heatwave: staff reminded that shade is a benefit');
   if (c.weather === 'rain') real.push('Rain washes out roads, commuters furious');

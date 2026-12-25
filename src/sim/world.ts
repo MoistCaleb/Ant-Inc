@@ -1,5 +1,6 @@
 import { packBytes, packGrid, unpackBytes, unpackGrid } from './pack';
-import { CFG } from './config';
+import { CFG, REGIONS, type Region, type RegionId } from './config';
+import { Human } from './human';
 import { Rng } from './rng';
 import { Bugs, type Bug } from './bugs';
 import { War, WAR } from './war';
@@ -23,7 +24,7 @@ export const enum State {
 
 /** Something worth drawing that happened in a fight. */
 export interface Effect {
-  kind: 'acid' | 'goo' | 'snap' | 'dead' | 'saved';
+  kind: 'acid' | 'goo' | 'snap' | 'dead' | 'saved' | 'stomp';
   x: number;
   y: number;
   tx: number;
@@ -56,6 +57,12 @@ export interface Traits {
   mob: number;
   /** Surveyors walk faster and see further. */
   counting: boolean;
+  /** Trails that cleaning cannot remove. */
+  marks: boolean;
+  /** Ants run from under a falling shoe. */
+  alarm: boolean;
+  /** How much harder a strike team bites, thanks to better footing. */
+  grip: number;
   moundRadius: number;
 }
 
@@ -98,7 +105,10 @@ export interface Crew {
 /** Bytes per saved ant. */
 const ANT_BYTES = 16;
 
+export type Thing = 'stone' | 'table' | 'chair' | 'bowl' | 'grape' | 'cap' | 'brick' | 'coin' | 'pea';
 export interface Rock {
+  /** What it looks like. Stones, unless it says otherwise. */
+  thing?: Thing;
   x: number;
   y: number;
   r: number;
@@ -162,7 +172,7 @@ export class World {
   readonly rocks: Rock[] = [];
   readonly hauls: Haul[] = [];
   readonly traits: Traits = {
-    carry: 1, speed: 1, dig: 1, smell: 1, washout: 1, value: 1, tandem: false, trunk: false, team: false, diggers: 0, soldiers: 0, power: 1, acid: false, snap: false, medics: false, bomb: false, mob: 1, counting: false,
+    carry: 1, speed: 1, dig: 1, smell: 1, washout: 1, value: 1, tandem: false, trunk: false, team: false, diggers: 0, soldiers: 0, power: 1, acid: false, snap: false, medics: false, bomb: false, mob: 1, counting: false, marks: false, alarm: false, grip: 1,
     moundRadius: 5,
   };
   /** How worn the ground is, 0 to 1, on the scent grid. */
@@ -215,7 +225,11 @@ export class World {
   private readonly rng: Rng;
   private readonly bendPhase: number[];
 
-  constructor(readonly seed: number) {
+  readonly place: Region;
+  human?: Human;
+
+  constructor(readonly seed: number, readonly region: RegionId = 'yard') {
+    this.place = REGIONS[region];
     this.rng = new Rng(seed);
     const cells = this.size * this.size;
     this.scent = new Float32Array(this.scentSize * this.scentSize);
@@ -224,7 +238,8 @@ export class World {
     this.bendPhase = [0, 1, 2].map(() => this.rng.range(0, TAU));
     this.lastInCell = new Int32Array(cells);
     this.rockNear = new Uint8Array(cells);
-    this.placeRocks();
+    if (region === 'kitchen') this.furnish();
+    else this.placeRocks();
     this.reveal(0, 0, CFG.firstView);
     // A few crumbs by the door, so even a single ant finds something soon.
     const a = this.rng.range(0, TAU);
@@ -256,14 +271,33 @@ export class World {
     for (let tries = 0; tries < 3000 && this.rocks.length < CFG.rocks + CFG.farRocks; tries++) {
       const r = far.range(3, 12);
       const x = far.range(-this.half + 16, this.half - 16);
-      const y = far.range(CFG.wallY + 16, this.half - 16);
+      const y = far.range(this.place.north + 16, this.half - 16);
       if (Math.hypot(x, y) < 122 || this.onPatio(x, y, r + 4)) continue;
       if (this.rocks.some((k) => Math.hypot(k.x - x, k.y - y) < k.r + r + 6)) continue;
       this.rocks.push({ x, y, r });
     }
   }
 
+  /** Table and chair legs, the cat's bowl, and what has been dropped on the floor. */
+  private furnish(): void {
+    const put = (x: number, y: number, r: number, thing: Thing) => this.rocks.push({ x, y, r, thing });
+    for (const [x, y] of [[-5, -120], [135, -120], [-5, -210], [135, -210]]) put(x, y, 6, 'table');
+    for (const [cx, cy] of [[30, -88], [104, -84], [20, -246], [112, -243], [182, -160]])
+      for (const [dx, dy] of [[-14, -13], [14, -13], [-14, 13], [14, 13]]) put(cx + dx, cy + dy, 2.6, 'chair');
+    put(-205, -70, 17, 'bowl');
+    const dice = new Rng(this.seed ^ 0xfa7);
+    const things: [Thing, number][] = [['grape', 5], ['cap', 5.5], ['brick', 6], ['coin', 4], ['pea', 2.6]];
+    for (let tries = 0; tries < 3000 && this.rocks.length < 62; tries++) {
+      const [thing, r] = things[dice.int(things.length)];
+      const x = dice.range(this.place.west + 14, this.place.east - 14);
+      const y = dice.range(this.place.north + 14, this.place.south - 12);
+      if (Math.hypot(x, y) < 40 || this.rocks.some((k) => Math.hypot(k.x - x, k.y - y) < k.r + r + 9)) continue;
+      put(x, y, r, thing);
+    }
+  }
+
   onPatio(x: number, y: number, margin = 0): boolean {
+    if (this.region !== 'yard') return false;
     const p = CFG.patio;
     return Math.abs(x) < p.x + margin && y > p.from - 20 - margin && y < p.to + margin;
   }
@@ -304,12 +338,14 @@ export class World {
   }
   /** Share of the reachable map that has been explored, 0 to 1. */
   get explored(): number {
-    return Math.min(1, this.knownCount / (this.mapSize * this.mapSize * 0.93));
+    const p = this.place;
+    return Math.min(1, this.knownCount / (((p.east - p.west) * (p.south - p.north)) / CFG.mapCell ** 2));
   }
 
   /** Ground that is not a rock and not outside the map. */
   clear(x: number, y: number, margin: number): boolean {
-    if (Math.max(Math.abs(x), Math.abs(y)) > this.half - margin - 2 || y < CFG.wallY + margin) return false;
+    const p = this.place;
+    if (x < p.west + margin + 2 || x > p.east - margin - 2 || y > p.south - margin - 2 || y < p.north + margin) return false;
     return !this.rocks.some((k) => Math.hypot(k.x - x, k.y - y) < k.r + margin);
   }
 
@@ -342,8 +378,9 @@ export class World {
   /** Sends a small party to map somewhere. Returns false if nobody can go. */
   sendSurvey(x: number, y: number): boolean {
     if (this.survey) return false;
-    x = Math.max(-this.half + 6, Math.min(this.half - 6, x));
-    y = Math.max(CFG.wallY + 4, Math.min(this.half - 6, y));
+    const p = this.place;
+    x = Math.max(p.west + 6, Math.min(p.east - 6, x));
+    y = Math.max(p.north + 4, Math.min(p.south - 6, y));
     if (!this.enlist(State.Survey, Math.max(1, Math.min(8, Math.floor(this.count * 0.25))), x, y)) return false;
     const b = this.bases[this.nearestBase(x, y)];
     this.survey = { x, y, until: this.time + 25 + Math.hypot(x - b.x, y - b.y) / 4 };
@@ -419,6 +456,40 @@ export class World {
     this.bugs ??= new Bugs(this);
     return this.bugs;
   }
+  /** The Human starts using the kitchen. */
+  startHuman(walks = 0): void {
+    this.human ??= new Human(this);
+    this.human.walks = walks;
+  }
+  /** Something eats from the nearest pile. Returns which way it is, or undefined once there is none. */
+  graze(x: number, y: number, bite: number): { x: number; y: number; eating: boolean } | undefined {
+    let best: Source | undefined;
+    let bestD = Infinity;
+    for (const s of this.sources) {
+      const d = Math.hypot(s.x - x, s.y - y) - s.radius;
+      if (!s.giant && d < bestD) [best, bestD] = [s, d];
+    }
+    if (!best) return undefined;
+    const eating = bestD < 1.5;
+    if (eating) {
+      best.amount = Math.max(0, best.amount - bite);
+      this.checkEmpty(best);
+    }
+    return { x: best.x, y: best.y, eating };
+  }
+  /** Cleans the floor. Scent goes with the dirt, unless it has soaked in. */
+  mop(x: number, y: number, radius: number): void {
+    if (this.traits.marks) return;
+    const n = this.scentSize;
+    const r = Math.ceil(radius * CFG.scentRes);
+    const at = this.scentCell(x, y);
+    const cx = at % n;
+    const cy = Math.floor(at / n);
+    for (let j = Math.max(1, cy - r); j <= Math.min(n - 2, cy + r); j++)
+      for (let i = Math.max(1, cx - r); i <= Math.min(n - 2, cx + r); i++)
+        if ((i - cx) ** 2 + (j - cy) ** 2 < r * r) this.scent[j * n + i] = 0;
+  }
+
   /** What is left of a bug. */
   addBody(x: number, y: number, amount: number): void {
     this.addSource(x, y, amount, 3);
@@ -452,6 +523,7 @@ export class World {
   private stock(): void {
     const dice = new Rng(this.seed ^ 0xf00d);
     const rival = this.rivalSpot();
+    const yard = this.region === 'yard';
     const place = (cx: number, cy: number, from: number, to: number, amount: number) => {
       for (let t = 0; t < 150; t++) {
         const a = dice.range(0, TAU);
@@ -459,13 +531,13 @@ export class World {
         const x = cx + Math.cos(a) * d;
         const y = cy + Math.sin(a) * d;
         // Nothing worth eating grows on a rival's doorstep, or in the way of our own branches.
-        if (!this.isFree(x, y, 9) || Math.hypot(x - rival.x, y - rival.y) < 30 || Math.hypot(x - DEPOT.x, y - DEPOT.y) < 14) continue;
+        if (!this.isFree(x, y, 9) || (yard && (Math.hypot(x - rival.x, y - rival.y) < 30 || Math.hypot(x - DEPOT.x, y - DEPOT.y) < 14))) continue;
         this.addSource(x, y, Math.round(amount), dice.int(3));
         return;
       }
     };
-    for (const ring of CFG.larder) for (let k = 0; k < ring.piles; k++) place(0, 0, ring.from, ring.to, dice.range(ring.least, ring.most));
-    for (let k = 0; k < CFG.patioPiles; k++) place(DEPOT.x, DEPOT.y, 18, 60, dice.range(5000, 9000));
+    for (const ring of this.place.larder) for (let k = 0; k < ring.piles; k++) place(0, 0, ring.from, ring.to, dice.range(ring.least, ring.most));
+    if (yard) for (let k = 0; k < CFG.patioPiles; k++) place(DEPOT.x, DEPOT.y, 18, 60, dice.range(5000, 9000));
     this.stocked = this.nextSourceId;
   }
   /** Piles laid out at the start have ids below this. */
@@ -492,8 +564,8 @@ export class World {
     });
     for (const b of bodies) {
       if (!Array.isArray(b) || b.length < 4 || !b.every(Number.isFinite) || b[2] <= 0) continue;
-      const lim = this.half - 6;
-      this.addSource(Math.max(-lim, Math.min(lim, b[0])), Math.max(CFG.wallY + 4, Math.min(lim, b[1])), Math.min(1e6, b[2]), Math.abs(Math.floor(b[3])) % 4);
+      const p = this.place;
+      this.addSource(Math.max(p.west + 6, Math.min(p.east - 6, b[0])), Math.max(p.north + 4, Math.min(p.south - 6, b[1])), Math.min(1e6, b[2]), Math.abs(Math.floor(b[3])) % 4);
       this.sources[this.sources.length - 1].charted = true;
     }
     this.sourceVersion++;
@@ -764,6 +836,7 @@ export class World {
     this.stepHauls(dt);
     this.war?.step(dt);
     this.bugs?.step(dt);
+    this.human?.step();
     this.bury();
     if (this.survey && this.time > this.survey.until) {
       this.survey = undefined;
@@ -780,6 +853,16 @@ export class World {
       return;
     }
     if (this.state[i] === State.Inside) this.leaveNest(i);
+    if (this.traits.alarm && this.human?.walking) {
+      const out = this.human.escape(this.x[i], this.y[i]);
+      if (out !== undefined) {
+        const m = this.walk(this.x[i], this.y[i], this.heading[i], out, CFG.speed * this.traits.speed * 2.4 * dt, 14 * dt);
+        this.x[i] = m.x;
+        this.y[i] = m.y;
+        this.heading[i] = m.h;
+        return;
+      }
+    }
     if (this.state[i] === State.Patrol) {
       this.stepSoldier(i, dt);
       return;
@@ -863,8 +946,8 @@ export class World {
     }
 
     // Turn back before the edge of the map.
-    const edge = this.half - 4;
-    if (x > edge || x < -edge || y > edge || y < CFG.wallY + 4) want = Math.atan2(-y, -x) + this.wob[i];
+    const p = this.place;
+    if (x > p.east - 4 || x < p.west + 4 || y > p.south - 4 || y < p.north + 4) want = Math.atan2(-y, -x) + this.wob[i];
     if ((this.tick + i) % 30 === 0) {
       // Only scouts push into the unknown. Everyone else turns back at the edge of the map they have.
       if (st === State.Search && !this.scout[i] && !this.remembers[i] && !this.isKnown(x, y)) this.state[i] = State.EmptyHome;
@@ -926,9 +1009,8 @@ export class World {
         ny = rock.y + (dy / d) * min;
       }
     }
-    const lim = this.half - 1;
-    this.x[i] = Math.max(-lim, Math.min(lim, nx));
-    this.y[i] = Math.max(CFG.wallY, Math.min(lim, ny));
+    this.x[i] = Math.max(p.west + 1, Math.min(p.east - 1, nx));
+    this.y[i] = Math.max(p.north, Math.min(p.south - 1, ny));
     this.heading[i] = nh;
   }
 
@@ -953,7 +1035,7 @@ export class World {
     return CFG.bend * calm * Math.sin(x * 0.085 + a + 1.6 * Math.sin(y * 0.05 + b)) * Math.cos(y * 0.075 + c);
   }
 
-  private scentCell(x: number, y: number): number {
+  scentCell(x: number, y: number): number {
     const n = this.scentSize;
     const cx = Math.min(n - 1, Math.max(0, Math.floor((x + this.half) * CFG.scentRes)));
     const cy = Math.min(n - 1, Math.max(0, Math.floor((y + this.half) * CFG.scentRes)));
@@ -1065,10 +1147,10 @@ export class World {
         y = rock.y + ((y - rock.y) / d) * min;
       }
     }
-    const lim = this.half - 1;
+    const p = this.place;
     const m = this.step2;
-    m.x = Math.max(-lim, Math.min(lim, x));
-    m.y = Math.max(CFG.wallY, Math.min(lim, y));
+    m.x = Math.max(p.west + 1, Math.min(p.east - 1, x));
+    m.y = Math.max(p.north, Math.min(p.south - 1, y));
     m.h = h;
     return m;
   }

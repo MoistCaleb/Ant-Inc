@@ -1,7 +1,7 @@
 /** Everything the colony can evolve. Each one is a real ant trait. Data only: effects live in Colony.applyTraits. */
 
 export type RankId = 'jaws' | 'stride' | 'queen' | 'dig' | 'antennae' | 'soldier';
-export type TraitId = 'tandem' | 'sun' | 'crop' | 'trunk' | 'bivouac' | 'team' | 'acid' | 'medics' | 'snap' | 'bomb' | 'super' | 'counting' | 'mob' | 'depot';
+export type TraitId = 'tandem' | 'sun' | 'crop' | 'trunk' | 'bivouac' | 'team' | 'acid' | 'medics' | 'snap' | 'bomb' | 'super' | 'counting' | 'mob' | 'depot' | 'marks' | 'alarm' | 'grip';
 
 export interface Rank {
   id: RankId;
@@ -137,5 +137,20 @@ export const TRAITS: Trait[] = [
     id: 'depot', name: 'Pavement depot', species: 'Pavement ant, Tetramorium immigrans',
     fact: 'Pavement ants nest under paving stones, which soak up heat by day and keep the nest warm at night.',
     cost: 250000, effect: 'A third nest opens under the patio, right by the House. Ants deliver there too.',
+  },
+  {
+    id: 'marks', name: 'Permanent marks', species: "Pharaoh's ant, Monomorium pharaonis",
+    fact: "Pharaoh's ants can pick up a busy trail again two days after the last ant walked it.",
+    cost: 250000, effect: 'Trails last three times as long, and cleaning no longer wipes them out.',
+  },
+  {
+    id: 'alarm', name: 'Raise the alarm', species: 'Odorous house ant, Tapinoma sessile',
+    fact: 'Disturbed odorous house ants lift their tails and run about in all directions. Crush one and it smells of blue cheese.',
+    cost: 320000, effect: 'Everyone under a falling shoe drops what they are doing and runs for it.',
+  },
+  {
+    id: 'grip', name: 'Sticky feet', species: 'Weaver ant, Oecophylla smaragdina',
+    fact: 'A weaver ant can hang upside down from glass while holding more than a hundred times its own weight.',
+    cost: 420000, effect: 'Strike teams climb on and hold tight. Trained workers bite two and a half times as hard.',
   },
 ];

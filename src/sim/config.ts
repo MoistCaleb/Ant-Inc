@@ -8,8 +8,6 @@ export const CFG = {
   firstView: 64,
   antView: 9,
   surveyView: 17,
-  /** Ants cannot walk through the wall of the House. */
-  wallY: -282,
   patio: { x: 150, from: -272, to: -188 },
   dt: 1 / 30,
 
@@ -59,16 +57,6 @@ export const CFG = {
   teamSpeed: 0.65,
   teamWait: 10,
 
-  /**
-   * All the food there will ever be, apart from bugs: how many piles, how far out, and how many loads each holds.
-   * Nothing grows back, so a growing colony has to go farther or fight.
-   */
-  larder: [
-    { piles: 8, from: 28, to: 64, least: 130, most: 320 },
-    { piles: 13, from: 62, to: 108, least: 700, most: 1600 },
-    { piles: 18, from: 108, to: 180, least: 2500, most: 5500 },
-    { piles: 26, from: 180, to: 310, least: 6000, most: 14000 },
-  ],
   /** What the House drops on its own doorstep. */
   patioPiles: 5,
   /** Chance that a forager with nothing in mind heads for a marked pile. */
@@ -76,3 +64,47 @@ export const CFG = {
   rocks: 13,
   farRocks: 55,
 } as const;
+
+export type RegionId = 'yard' | 'kitchen';
+interface Ring {
+  piles: number;
+  from: number;
+  to: number;
+  least: number;
+  most: number;
+}
+export interface Region {
+  /** What the ground is called, as in "12% of the yard". */
+  name: string;
+  /** Where walking stops. The nest is always at (0, 0), and north is negative. */
+  north: number;
+  south: number;
+  west: number;
+  east: number;
+  /**
+   * All the food there will ever be, apart from bugs: how many piles, how far out, and how many loads each holds.
+   * Nothing grows back, so a growing colony has to go farther or fight.
+   */
+  larder: Ring[];
+}
+export const REGIONS: Record<RegionId, Region> = {
+  yard: {
+    name: 'yard', north: -282, south: 320, west: -320, east: 320,
+    larder: [
+      { piles: 8, from: 28, to: 64, least: 130, most: 320 },
+      { piles: 13, from: 62, to: 108, least: 700, most: 1600 },
+      { piles: 18, from: 108, to: 180, least: 2500, most: 5500 },
+      { piles: 26, from: 180, to: 310, least: 6000, most: 14000 },
+    ],
+  },
+  // The hole is a chipped tile just inside the back door.
+  kitchen: {
+    name: 'kitchen', north: -296, south: 66, west: -300, east: 300,
+    larder: [
+      { piles: 6, from: 30, to: 66, least: 1500, most: 3000 },
+      { piles: 12, from: 66, to: 150, least: 5000, most: 10000 },
+      { piles: 22, from: 150, to: 270, least: 11000, most: 22000 },
+      { piles: 12, from: 270, to: 400, least: 20000, most: 36000 },
+    ],
+  },
+};

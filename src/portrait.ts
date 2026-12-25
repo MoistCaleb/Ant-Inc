@@ -17,6 +17,8 @@ const HATS: Record<Person['hat'], string> = {
   cap: '<path d="M29 32c0-24 38-24 38 0z" fill="#1f7a8c"/><path d="M60 28h22v5H60z" fill="#155765"/>',
   bandana: '<path d="M28 33c2-22 38-22 40 0z" fill="#d8324a"/><path d="m67 31 14-3-4 7 4 6-14-5z" fill="#b32238"/><circle cx="40" cy="25" r="2" fill="#fff"/><circle cx="50" cy="21" r="2" fill="#fff"/><circle cx="58" cy="27" r="2" fill="#fff"/>',
   scarf: '<path d="M28 72h40l5 11H23z" fill="#2f8f6b"/><path d="m59 78 13 16-12 1-8-15z" fill="#23704f"/>',
+  leaf: '<path d="M24 34C22 12 52 0 76 10 72 34 46 40 24 34z" fill="#5f9a3c"/><path d="M26 33c14-4 32-12 46-21M40 28l-3-12M52 22l-2-12M44 26l10 6" fill="none" stroke="#3f7027" stroke-width="2.500" stroke-linecap="round"/>',
+  robot: '<path d="M0 0h96v96H0z" fill="#c9d8f2"/><circle cx="48" cy="54" r="38" fill="#30353d"/><path d="M12 64a38 38 0 0 0 72 0l-7-2a30 30 0 0 1-58 0z" fill="#c4262e"/><circle cx="48" cy="54" r="29" fill="#59626f"/><circle cx="48" cy="38" r="9" fill="#21252b"/><g fill="#7dffb0"><circle cx="37" cy="58" r="4.500"/><circle cx="59" cy="58" r="4.500"/><path d="M40 69h16v3H40z"/></g>',
 };
 
 /** A head-on portrait. Every value comes from our own story data. */
