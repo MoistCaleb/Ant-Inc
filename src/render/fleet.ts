@@ -191,3 +191,71 @@ export function summit(): THREE.BufferGeometry[] {
   }
   return out;
 }
+
+/** An urn on wheels, and whoever is allowed to touch it. */
+export function trolley(): THREE.BufferGeometry[] {
+  return [
+    box(6, 0.3, 3.4, 0.6, 3, 0, '#d9dee2'), box(6, 0.3, 3.4, 0.6, 1.2, 0, '#d9dee2'), ...[-2.2, 3.4].flatMap((x) => [-1.5, 1.5].flatMap((z) => [box(0.2, 3, 0.2, x, 1.7, z, '#8b9197'), wheel(x, z, 0.5)])), part(new THREE.CylinderGeometry(1.1, 1.1, 2.6, 12).translate(-0.6, 4.4, 0), col('#c9ced1')), part(new THREE.ConeGeometry(1.1, 0.7, 12).translate(-0.6, 6, 0), col('#8b9197')), box(0.6, 0.2, 0.2, 0.8, 3.8, 0, '#26292d'),
+    ...[0, 1, 2, 3, 4, 5].map((k) => part(new THREE.CylinderGeometry(0.34, 0.26, 0.5, 8).translate(1.5 + (k % 3) * 0.8, 3.4, k < 3 ? -0.8 : 0.6), col('#ffffff'))), part(new THREE.CylinderGeometry(0.7, 0.7, 0.16, 12).translate(1.6, 1.5, 0), col('#e9b04a')), ...mini(-4.2, 0, '#d987a8', '#d8d2c8', 0).map((g) => g.scale(1.5, 1.5, 1.5).translate(2.1, 0, 0)),
+  ];
+}
+
+/** Lanyards, a box each, and no idea. */
+export function interns(): THREE.BufferGeometry[] {
+  return Array.from({ length: 9 }, (_, k) => {
+    const [x, z] = [Math.cos(k * 2.4) * Math.sqrt(k + 0.3) * 1.7, Math.sin(k * 2.4) * Math.sqrt(k + 0.3) * 1.7];
+    return [...mini(x, z, '#f0ead8', ['#1d1512', '#b2622a', '#4a2f1e'][k % 3], k * 1.7), box(0.06, 0.7, 0.3, x + 0.45, 1.9, z, HUES[k % 3]), ...(k % 2 ? [box(1, 0.8, 1, x + 0.9, 1.6, z, '#c79a63')] : [box(0.5, 0.3, 0.6, x + 0.7, 1.7, z, '#ffffff')])];
+  }).flat();
+}
+const HUES = ['#c4262e', '#1f4e8c', '#4f8a34'];
+
+/** A cavalry charge, on castors. */
+export function chairs(): THREE.BufferGeometry[] {
+  return [[4, 0], [-1, -4], [-1, 4], [-5.4, -1.6], [-5.4, 2.4]].flatMap(([x, z], k) => {
+    const suit = ['#1b2435', '#4b4f57', '#5a2f3a'][k % 3];
+    return [
+      box(2.2, 0.4, 2.2, x, 2, z, '#17181b'), box(0.4, 3, 2.2, x - 1.2, 3.5, z, '#17181b'), box(0.3, 1.6, 0.3, x, 1.1, z, '#8b9197'), box(2.6, 0.2, 0.3, x, 0.5, z, '#8b9197'), box(0.3, 0.2, 2.6, x, 0.5, z, '#8b9197'), ...[-1.2, 1.2].map((s) => part(new THREE.IcosahedronGeometry(0.3, 0).translate(x + s, 0.3, z), col('#17181b'))),
+      part(new THREE.CylinderGeometry(0.75, 0.65, 2, 7).translate(x - 0.3, 3.2, z), col(suit)), box(0.1, 1.2, 0.3, x + 0.45, 3.3, z, '#c4262e'), box(1.6, 0.6, 1.2, x + 0.5, 2.4, z, suit), part(new THREE.IcosahedronGeometry(0.65, 1).translate(x - 0.2, 4.8, z), col('#e0a880')), part(new THREE.IcosahedronGeometry(0.68, 0).scale(1, 0.6, 1).translate(x - 0.35, 5.2, z), col('#d8d2c8')),
+      part(stick(v(x - 1, 3.4, z + 1), v(x + 5, 3.8, z + 0.6), 0.16), col('#c99a62')), box(1, 1, 1.8, x + 5.2, 3.8, z + 0.6, '#e0b84a'),
+    ];
+  });
+}
+
+/** One briefcase, eight partners, and wheels, which were billed for. */
+export function lawyers(): THREE.BufferGeometry[] {
+  const out = [box(13, 5, 6, 0, 3.4, 0, '#6b4426'), box(13.2, 0.4, 6.2, 0, 5.2, 0, '#4a2c16'), box(0.6, 1.6, 0.8, 6.6, 4.8, -1.8, '#ffc81f'), box(0.6, 1.6, 0.8, 6.6, 4.8, 1.8, '#ffc81f'), box(0.5, 0.6, 3, 7.4, 3.4, 0, '#24160d'), ...[-4.6, 4.6].flatMap((x) => [wheel(x, 2.8, 1), wheel(x, -2.8, 1)]), box(0.2, 1.4, 5, 6.7, 2, 0, '#fff6cf')];
+  for (let k = 0; k < 8; k++) out.push(...mini(-4.6 + (k % 4) * 3, k < 4 ? -1.4 : 1.4, '#17181b', '#f0ead8', k).map((g) => g.scale(1.15, 1.15, 1.15).translate(0, 4.6, 0)), box(0.7, 0.9, 0.06, -4.2 + (k % 4) * 3.4, 7.8, k < 4 ? -2.4 : 2.4, '#ffffff'));
+  return out;
+}
+
+/** The one from the second floor. It has seen things and copied all of them. */
+export function printer(): THREE.BufferGeometry[] {
+  return [
+    box(9, 8, 7, 0, 5, 0, '#d9dde0'), box(9.2, 1.4, 7.2, 0, 9.4, 0, '#4b4f57'), part(new THREE.BoxGeometry(9, 0.6, 7).rotateZ(0.5).translate(-0.8, 12.2, 0), col('#4b4f57')), box(7.6, 0.1, 5.6, 0, 10.2, 0, '#7dffb0'), ...[-3, 3].flatMap((x) => [wheel(x, 3, 1), wheel(x, -3, 1)]),
+    // Two warning lights and a tray, which make a face.
+    box(0.3, 1.4, 1.4, 4.6, 7.4, -1.8, '#e0322b'), box(0.3, 1.4, 1.4, 4.6, 7.4, 1.8, '#e0322b'), box(0.3, 1.4, 5, 4.6, 4.6, 0, '#17181b'), box(3.4, 0.25, 4.6, 6.2, 4.2, 0, '#b9c0c5'), ...[0, 1, 2, 3, 4, 5].map((k) => part(new THREE.BoxGeometry(1.8, 0.06, 1.3).rotateZ(k * 0.5).rotateX(k).translate(7 + k * 1.1, 4.6 + (k % 3) * 1.6, Math.sin(k * 2) * 3), col('#ffffff'))),
+    ...[2, 4].map((y) => box(8, 0.12, 0.12, 0, y, 3.6, '#8b9197')), box(2.6, 1.6, 0.2, -2, 7.2, 3.6, '#57c7e8'),
+  ];
+}
+
+export function drone(): THREE.BufferGeometry[] {
+  return [
+    part(new THREE.SphereGeometry(2.4, 12, 8).scale(1.2, 0.7, 1).translate(0, 3, 0), col('#26292d')), part(new THREE.SphereGeometry(1.3, 12, 8).translate(2.2, 2.6, 0), col('#ffffff')), part(new THREE.SphereGeometry(0.8, 10, 6).translate(3.1, 2.5, 0), col('#c4262e')), part(new THREE.SphereGeometry(0.35, 8, 5).translate(3.75, 2.5, 0), col('#17181b')),
+    ...[-1, 1].flatMap((i) => [-1, 1].flatMap((j) => [part(stick(v(0, 3.4, 0), v(i * 4, 4, j * 4), 0.3), col('#8b9197')), part(new THREE.TorusGeometry(2, 0.2, 5, 14).rotateX(Math.PI / 2).translate(i * 4, 4.3, j * 4), col('#ffc81f')), box(3.6, 0.08, 0.4, i * 4, 4.4, j * 4, '#d9dee2'), box(0.4, 0.08, 3.6, i * 4, 4.4, j * 4, '#d9dee2')])), box(3, 2, 0.1, -0.4, 4.9, 0, '#ffffff'), box(2, 0.24, 0.16, -0.4, 5.3, 0, '#c4262e'),
+  ];
+}
+
+/** The last human boss, still at his desk, under forty square metres of gold. The cabinet hangs from it separately. */
+export function parachute(): THREE.BufferGeometry[] {
+  const out = [
+    box(9, 0.7, 5, 2.4, 4.6, 0, '#6b3a22'), box(1, 3.6, 4.6, -1, 2.8, 0, '#5b3018'), box(1, 3.6, 4.6, 5.6, 2.8, 0, '#5b3018'), box(1.4, 0.7, 2.6, 4, 5.3, 0.4, '#e9b04a'), part(new THREE.CylinderGeometry(0.3, 0.3, 1.8, 7).translate(4.6, 5.8, -1.6), col('#2f7f56')),
+    box(3.4, 0.7, 3.8, -4, 3.4, 0, '#7a1f22'), box(0.9, 7, 3.8, -5.6, 6.2, 0, '#7a1f22'), part(new THREE.CylinderGeometry(1.5, 1.4, 3.6, 9).translate(-3.8, 5.6, 0), col('#1b2435')), box(0.12, 2.6, 1, -2.4, 6, 0, '#ffffff'), box(0.14, 2.4, 0.5, -2.32, 5.9, 0, '#ffc81f'), part(new THREE.IcosahedronGeometry(1.35, 2).translate(-3.6, 8.7, 0), col('#e0a880')),
+    part(new THREE.TorusGeometry(1.25, 0.35, 5, 14).rotateX(Math.PI / 2).translate(-3.8, 9, 0), col('#e9ecee')), box(0.2, 0.35, 1.5, -2.35, 8.3, 0, '#ffffff'), ...[-1, 1].map((s) => part(stick(v(-3.8, 6.8, s * 1.4), v(-0.4, 9.4, s * 3), 0.4), col('#1b2435'))),
+  ];
+  // The canopy, in panels.
+  for (let k = 0; k < 12; k++) {
+    const a = (k / 12) * Math.PI * 2;
+    out.push(part(new THREE.SphereGeometry(14, 3, 6, a, Math.PI / 6, 0, Math.PI * 0.42).scale(1, 0.72, 1).translate(0, 21, 0), col(k % 2 ? '#ffc81f' : '#f0a81f')), part(stick(v(Math.cos(a) * 13, 23.6, Math.sin(a) * 13), v(Math.cos(a) * 2.4 - 1.5, 9.8, Math.sin(a) * 2.2), 0.1), col('#8a6a1a')));
+  }
+  return out;
+}

@@ -4,7 +4,7 @@ import { State } from './state';
 import type { Source, World } from './world';
 
 /** Some addresses matter more than others. */
-export type Trade = 'shop' | 'office' | 'fire' | 'police' | 'tv' | 'exchange' | 'hall' | 'town' | 'farm' | 'fort' | 'air' | 'land';
+export type Trade = 'shop' | 'office' | 'fire' | 'police' | 'tv' | 'exchange' | 'hall' | 'town' | 'farm' | 'fort' | 'air' | 'land' | 'print' | 'accounts' | 'hr' | 'it' | 'legal' | 'research';
 
 export interface Address {
   id: number;
@@ -182,6 +182,11 @@ export class City {
     if (a.hold <= 0) this.lose(a);
   }
 
+  /** How hard one of ours leans on a door. */
+  protected push(_a: Address): number {
+    return this.world.traits.scaffold;
+  }
+
   step(dt: number): void {
     const w = this.world;
     for (const a of this.list) if (a.source && a.source.amount <= 1e-6) {
@@ -200,7 +205,7 @@ export class City {
     for (const a of this.list) {
       if (a.state === 'shut') {
         const n = this.crowd[a.id];
-        if (n) a.doorLeft -= n * w.traits.scaffold * dt * 10;
+        if (n) a.doorLeft -= n * this.push(a) * dt * 10;
         else a.doorLeft = Math.min(a.door, a.doorLeft + a.door * 0.004 * dt * 10);
         if (a.doorLeft <= 0) {
           this.open(a);
@@ -220,7 +225,7 @@ export class City {
   }
 
   /** City Hall sends whoever still answers the phone. */
-  private respond(): void {
+  protected respond(): void {
     const w = this.world;
     if (!this.alarm || !w.bugs || w.time < this.next) return;
     const wait = (this.next ? 45 : 8) + w.random() * 25;

@@ -102,6 +102,10 @@ breakthroughs, but not combat lines, executive decisions, perks, bosses or real 
 swarm prototype must replace those assumptions with measurements. Later runs, helped by Shares,
 are where the colony reaches 5,000.
 
+**Past 5,000 (built).** 5,000 is only how many ants walk about on screen. The nest goes on down to 35 floors, each with 60% more
+room. Extra ants make everyone on screen stand for several, and loads of food and soil grow with the square root of that, so
+twice the ants bring home about 40% more.
+
 There is **no starvation**. Running out of food stops hatching but never kills ants. Losing
 progress while away feels bad and adds little.
 
@@ -399,7 +403,7 @@ The game ends as an interplanetary ant empire. It gets there by repeating one st
 | 4 | The City (built) | a squad of 100 | crowds, offices, buses | city hall |
 | 5 | Antmerica (built) | a colony of 100,000 | cities | the government |
 | 6 | Earth (built) | 10 million ants, up to 4 trillion | continents, one at a time | **the last continent** |
-| 7 | The Upgrade | a manager in a suit | meetings | the launch pad opens |
+| 7 | The Upgrade (built) | a manager in a suit, 4 trillion ants | meetings | the launch pad opens |
 | 8 | Orbit and the Moon | a rocket of staff | the whole Earth pays in | the first launch window |
 | 9 | The planets | a world | worlds | whatever is out there |
 
@@ -506,6 +510,23 @@ share 538 votes, and 270 wins. Three new ideas, one decision each:
 - It ends with Brenda standing up on two legs and asking for a jacket, which is where The Upgrade begins.
 - Real ants: Argentine ants' global supercolony, lemon ants' devil's gardens, driver ants, bull ants, and ants that nest
   through hard frost.
+
+### The Upgrade (built)
+
+- **The place.** The whole Earth, carpeted: one office floor of 26 departments, with a launch pad at the far end. Everybody
+  walks on two legs, in a suit, with a bag, a coffee and a phone. No two suits in a row are the same.
+- **The new problem is meetings.** Greg, a human manager we kept on, teaches the staff to hold them. A meeting fills a
+  corridor, traps whoever walks past, and stops the department next door from working at all. A tap ends it. Left alone it
+  ends by itself, so an idle game still moves, only slower.
+- **The decision is profit or rocket.** Everybody on profit, half each, or everybody on the rocket. It goes up in five
+  parts that can be seen on the pad.
+- **Departments worth having:** Accounts (half as much again from everybody), Research (rocket half as fast again), Human
+  Resources (more pressure), and Legal, the Print Room and IT, which each stop one kind of objection.
+- **Objections** come from the old management: swivel chair charges, lawyers in one briefcase, a photocopier and a drone.
+- **The boss** is the Golden Parachute, the last human boss, who floats out of reach half the time until staff learn to jump.
+- It ends with the launch, and the Queen in the window seat. Orbit is next.
+- Real ants: desert ants' long legs, leafcutter assembly lines and rubbish teams, idle rock ants, fire ants that give up
+  on a crowded tunnel and nap 250 times a day, and turtle ants that glide back to their tree.
 
 ## 10. Prestige: the spin-off
 

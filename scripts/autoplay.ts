@@ -33,6 +33,17 @@ function explore(c: Colony): void {
     const go = earth.list.filter((a) => a.state === 'shut' && earth.reachable(a) && w.isKnown(a.dx, a.dy) && !earth.cold(a.y) && earth.members(earth.on[a.id]).filter((k) => k.state !== 'ours').length === 1)[0];
     if (go) earth.pick(go);
   }
+  if (w.campus) {
+    // Profit first, then half and half once there is a pad. A tap on a table every so often, as a person would.
+    const { campus } = w;
+    campus.duty = campus.pad ? 0.5 : 0;
+    const long = campus.meetings.find((m) => m.stalls >= 0 && m.until - w.time < 50);
+    if (long && !process.env.IDLE) campus.adjourn(long);
+    if (!campus.picked) {
+      const key = campus.list.find((a) => a.state !== 'ours' && (['accounts', 'research'].includes(a.trade) || (campus.alarm && ['legal', 'print', 'it'].includes(a.trade))) && w.isKnown(a.dx, a.dy));
+      if (key) campus.pick(key);
+    }
+  }
   if (w.city) {
     // Quiet the phones first, then whatever is closest.
     const { city } = w;
@@ -66,6 +77,6 @@ export function autoplay(c: Colony): boolean {
   // Save up for the offer if it is within a couple of minutes' reach.
   const pick = wanted && wanted.cost < c.food + c.foodRate * 120 ? wanted : options[0];
   // Keep a little back so the queen can go on laying.
-  const reserve = c.full ? 0 : EGG_COST * Math.min(5, c.capacity - c.world.count);
+  const reserve = c.full ? 0 : EGG_COST * Math.min(5, c.places - c.world.count);
   return !!pick && c.food >= pick.cost + reserve && pick.buy();
 }

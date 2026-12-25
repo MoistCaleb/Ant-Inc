@@ -7,6 +7,7 @@ import { Banks } from './banks';
 import { land } from './atlas';
 import { Country } from './country';
 import { Earth } from './earth';
+import { Campus } from './campus';
 import { Rng } from './rng';
 import { State } from './state';
 import { Bugs, type Bug, type BugKind } from './bugs';
@@ -86,11 +87,20 @@ export interface Traits {
   gardens: boolean;
   drivers: boolean;
   antifreeze: boolean;
+  /** In the office: what a department gets done, and everything that keeps people out of meetings. */
+  assembly: number;
+  reserve: boolean;
+  email: boolean;
+  naps: boolean;
+  shredder: boolean;
+  glide: boolean;
   /** Pace at sea, and what overseas pays. */
   freight: number;
   /** What a city pays. */
   honey: number;
   moundRadius: number;
+  /** What the ants that are not shown add to every load. */
+  crowd: number;
 }
 
 /** A chunk of food carried by several ants. */
@@ -185,7 +195,7 @@ export class World {
   private readonly wob = new Float32Array(CFG.maxAnts);
   private readonly pace = new Float32Array(CFG.maxAnts);
   /** Time remaining before the ant may move. */
-  private readonly wait = new Float32Array(CFG.maxAnts);
+  readonly wait = new Float32Array(CFG.maxAnts);
   /** Time since leaving the nest, or since picking up food. */
   private readonly clock = new Float32Array(CFG.maxAnts);
   private readonly tripStart = new Float32Array(CFG.maxAnts);
@@ -203,8 +213,9 @@ export class World {
   readonly rocks: Rock[] = [];
   readonly hauls: Haul[] = [];
   readonly traits: Traits = {
-    carry: 1, speed: 1, dig: 1, smell: 1, washout: 1, value: 1, tandem: false, trunk: false, team: false, diggers: 0, soldiers: 0, power: 1, acid: false, snap: false, medics: false, bomb: false, mob: 1, counting: false, marks: false, alarm: false, grip: 1, sting: 1, size: 1, neck: 1, swarm: false, raft: false, propaganda: false, squad: 1, scaffold: 1, budding: false, shorts: false, quorum: false, candidates: false, stitched: false, links: false, union: false, gardens: false, drivers: false, antifreeze: false, freight: 1, honey: 1,
+    assembly: 1, reserve: false, email: false, naps: false, shredder: false, glide: false, carry: 1, speed: 1, dig: 1, smell: 1, washout: 1, value: 1, tandem: false, trunk: false, team: false, diggers: 0, soldiers: 0, power: 1, acid: false, snap: false, medics: false, bomb: false, mob: 1, counting: false, marks: false, alarm: false, grip: 1, sting: 1, size: 1, neck: 1, swarm: false, raft: false, propaganda: false, squad: 1, scaffold: 1, budding: false, shorts: false, quorum: false, candidates: false, stitched: false, links: false, union: false, gardens: false, drivers: false, antifreeze: false, freight: 1, honey: 1,
     moundRadius: 5,
+    crowd: 1,
   };
   /** How worn the ground is, 0 to 1, on the scent grid. */
   readonly wear: Float32Array;
@@ -270,6 +281,11 @@ export class World {
     return this.city instanceof Earth ? this.city : undefined;
   }
 
+  /** Or an office with a rocket in it. */
+  get campus(): Campus | undefined {
+    return this.city instanceof Campus ? this.city : undefined;
+  }
+
   constructor(readonly seed: number, readonly region: RegionId = 'yard') {
     this.place = REGIONS[region];
     this.rng = new Rng(seed);
@@ -283,8 +299,8 @@ export class World {
     if (region === 'kitchen') this.furnish();
     else if (region === 'pantry') this.shelve();
     else if (region === 'street') this.pave();
-    else if (region === 'city') {
-      this.city = new City(this);
+    else if (region === 'city' || region === 'campus') {
+      this.city = region === 'city' ? new City(this) : new Campus(this);
       for (const a of [...this.city.list, CITY.hall]) this.rocks.push({ x: a.x, y: a.y, r: CITY.radius, thing: 'building' });
     }
     else if (region === 'country') this.chartLand();
@@ -801,7 +817,7 @@ export class World {
       const state = job & 15;
       const load = from.getFloat32(o + 8);
       const base = from.getUint8(o + 14);
-      if (state > State.Patrol || state === State.Haul || base >= this.bases.length || !(load >= 0 && load < 1e9)) continue;
+      if (state > State.Patrol || state === State.Haul || base >= this.bases.length || !(load >= 0 && load < 1e12)) continue;
       this.x[i] = this.px[i] = place(from.getUint16(o));
       this.y[i] = this.py[i] = place(from.getUint16(o + 2));
       this.heading[i] = (from.getUint8(o + 12) / 256) * TAU;
@@ -887,7 +903,7 @@ export class World {
     const each = near.length ? loads / near.length : 0;
     for (const [, i] of near) {
       this.state[i] = State.CarryHome;
-      this.load[i] = each * this.traits.carry * this.traits.squad;
+      this.load[i] = each * this.traits.carry * this.traits.squad * this.traits.crowd;
       this.cargo[i] = 0;
       this.base[i] = this.nearestBase(this.x[i], this.y[i]);
       this.remembers[i] = 0;
@@ -1360,7 +1376,7 @@ export class World {
     // Piles are counted in loads, so better jaws and stomachs make every pile go further.
     const share = Math.min(src.amount, 1);
     src.amount -= share;
-    this.load[i] = share * this.traits.carry * this.traits.squad;
+    this.load[i] = share * this.traits.carry * this.traits.squad * this.traits.crowd;
     if (src.x * src.x + src.y * src.y > CFG.firstView ** 2) src.charted = true;
     this.state[i] = State.CarryHome;
     this.cargo[i] = src.kind;
@@ -1587,7 +1603,7 @@ export class World {
       if (src.giant) taken = Math.min(taken, src.amount);
       if (this.hauls.length >= 48 || (src.giant ? src.amount <= 0 : src.amount < taken * 2 || this.rng.next() > 0.12)) return false;
       src.amount -= taken;
-      const load = src.giant ? taken : taken * this.traits.carry * this.traits.squad;
+      const load = src.giant ? taken : taken * this.traits.carry * this.traits.squad * this.traits.crowd;
       const to = this.bases[this.nearestBase(src.x, src.y)];
       const a = Math.atan2(to.y - src.y, to.x - src.x) + this.rng.range(-0.9, 0.9);
       const r = src.radius + 1.8;
@@ -1751,7 +1767,7 @@ export class World {
     } else if (this.isDigger(i)) {
       this.state[i] = State.Dump;
       this.remembers[i] = 0;
-      this.load[i] = this.traits.dig;
+      this.load[i] = this.traits.dig * this.traits.crowd;
     } else if (this.city) {
       // Four squads in five go where they are told. The rest look around for whoever is out on the pavement.
       const to = this.rng.next() < 0.8 ? this.city.orders(nest) : undefined;

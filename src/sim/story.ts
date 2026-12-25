@@ -4,10 +4,10 @@ import { COUNTRY, TUB } from './config';
 import { WAR } from './war';
 
 export type Weather = 'clear' | 'cold' | 'heat' | 'rain' | 'flood';
-export type Hat = 'crown' | 'letter' | 'hardhat' | 'shades' | 'chef' | 'helmet' | 'cap' | 'bandana' | 'scarf' | 'tie' | 'medic' | 'fuse' | 'big' | 'visor' | 'top' | 'robot' | 'leaf' | 'sweatband' | 'cat' | 'straw' | 'beret' | 'raft' | 'megaphone' | 'gasmask' | 'crane' | 'goggles' | 'keys' | 'bolt' | 'sash' | 'stetson' | 'poll' | 'flagtie' | 'rosette' | 'thimble' | 'jar' | 'container' | 'lemon' | 'headlamp' | 'cork' | 'earmuffs' | 'laurel' | 'none';
+export type Hat = 'crown' | 'letter' | 'hardhat' | 'shades' | 'chef' | 'helmet' | 'cap' | 'bandana' | 'scarf' | 'tie' | 'medic' | 'fuse' | 'big' | 'visor' | 'top' | 'robot' | 'leaf' | 'sweatband' | 'cat' | 'straw' | 'beret' | 'raft' | 'megaphone' | 'gasmask' | 'crane' | 'goggles' | 'keys' | 'bolt' | 'sash' | 'stetson' | 'poll' | 'flagtie' | 'rosette' | 'thimble' | 'jar' | 'container' | 'lemon' | 'headlamp' | 'cork' | 'earmuffs' | 'laurel' | 'trilby' | 'visorcap' | 'lanyard' | 'nightcap' | 'spacesuit' | 'gown' | 'shreds' | 'aviator' | 'goldtie' | 'none';
 
 /** Offers that move head office somewhere else. */
-export type Door = 'move' | 'enter' | 'outside' | 'commute' | 'nationwide' | 'worldwide';
+export type Door = 'move' | 'enter' | 'outside' | 'commute' | 'nationwide' | 'worldwide' | 'upright';
 
 export interface Person {
   name: string;
@@ -46,6 +46,9 @@ const EIGHT = 'Act eight: The Street';
 const NINE = 'Act nine: The City';
 const TEN = 'Act ten: Antmerica';
 const ELEVEN = 'Act eleven: The Earth';
+const TWELVE = 'Act twelve: The Upgrade';
+const depts = (c: Colony) => (c.world.campus ? c.world.campus.taken : 0);
+const built = (c: Colony) => Math.floor((c.world.campus?.rocket ?? 0) * 100);
 const lands = (c: Colony) => (c.world.earth ? c.world.earth.taken : 0);
 const votes = (c: Colony) => c.world.country?.votes ?? 0;
 const held = (c: Colony) => c.world.city?.taken ?? 0;
@@ -442,6 +445,71 @@ export const BEATS: Beat[] = [
     id: 'earthed', act: ELEVEN, who: queen, title: 'Planet, singular',
     memo: 'So that is all of it. They have signed. I had them each sign six times, once for every leg. I went out this evening and stood on top of the mound, and for the first time there was nobody in any direction to be more important than. It was very quiet. Then Brenda from accounts stood up. I do not mean she spoke. I mean she stood up, on the back two, and she stayed there. She said the view was better. She asked if there was a jacket that went with it. By morning there was a queue. I have ordered twenty quadrillion suits.',
     goal: 'Bring down the Emergency Summit', progress: (c) => [c.world.earth ? (c.world.bugs?.bossDown ?? 0) : 0, 100],
+  },
+  {
+    id: 'upright', act: TWELVE, who: queen, title: 'The suits are here',
+    memo: 'Twenty quadrillion suits, and every one of them has four sleeves and two trousers, which is exactly what I asked for and has made the tailor cry. I have had the Earth carpeted. It is a sort of blue. If everybody is going to walk about on two legs with a briefcase, then I want somewhere for them to walk about IN, so I have put all of it on one floor. You will find it is mostly corridors. I am told that is the good part.',
+    goal: 'Hold 28 countries', progress: (c) => [c.world.earth ? c.world.earth.taken : 28, 28], offer: 'upright',
+  },
+  {
+    id: 'desk', act: TWELVE, who: { name: 'Brenda', job: 'Accounts, now upstanding', color: '#6b3a2a', hat: 'lanyard' }, title: 'I said the view was better',
+    memo: 'Hello. Brenda. From accounts. I would just like it written down that I was first. Now everybody is up here they all want to know how you stop falling over. You do not think about it. That is all it is. You hold your coffee in one hand and your phone in the other and your bag in the other, and you still have one left for the door. I have been on two legs since Tuesday and I have already been promoted twice.',
+    goal: 'Take over 1 department', progress: (c) => [depts(c), 1], offer: { trait: 'desk' }, walksIn: true,
+  },
+  {
+    id: 'line', act: TWELVE, who: { name: 'Fordham', job: 'Leafcutter, operations', color: '#8a4a24', hat: 'visorcap' }, title: 'One job each',
+    memo: 'I walked through Stationery. There was one ant making a whole stapler. By herself. From the beginning! I had to sit down. Listen to me. She does the spring. Only the spring. The next one does the bit that goes over the spring. Nobody knows what they are making and nobody has to ask. My family has been feeding a mushroom like that for fifty million years, and it has never once complained about the wait.',
+    goal: 'Take over 3 departments', progress: (c) => [depts(c), 3], offer: { rank: 'assembly' }, walksIn: true,
+  },
+  {
+    id: 'quick', act: TWELVE, who: { name: 'Greg', job: 'Human, middle manager, kept on', color: '#8fa3ad', hat: 'goldtie' }, title: 'Have you got five minutes?',
+    memo: 'Hi! Greg. I used to run this floor, and you very kindly let me stay on. I have noticed that nobody here has meetings. None! You all just know what to do, and then you do it. That must be awful. So I have shown a few of your people how to book a corridor. You stand round a table and you say what you were going to do, and then you say it again slower. They have really taken to it. They will not stop, actually. If you need the corridor back, just tap on the table.',
+    goal: 'Take over 5 departments', progress: (c) => [depts(c), 5],
+  },
+  {
+    id: 'idle', act: TWELVE, who: { name: 'Des', job: 'Rock ant, strategy', color: '#b0763c', hat: 'trilby' }, title: 'I could go',
+    memo: 'I do not do much. People ask what I do and I say I am in reserve. That is a real job. Four in ten of us are in reserve. We stand near the wall and we look like we are about to go somewhere. Now, I hear you have got meetings, and all the ones who DO things keep getting stuck in them. Send me. Send my lot. We will nod. We were going to be standing there anyway.',
+    goal: 'Get through 4 meetings', progress: (c) => [c.world.campus?.held ?? 0, 4], offer: { trait: 'reserve' }, walksIn: true,
+  },
+  {
+    id: 'nova', act: TWELVE, who: { name: 'Dr. Nova', job: 'Pavement ant, has been up', color: '#4a2f28', hat: 'spacesuit' }, title: 'There is an up',
+    memo: 'They sent my grandmother up in 2014. In a box, to the space station, to see what she would do. She let go of the wall. She floated. She paddled about until she got hold of the wall again, and then she carried on looking for lunch. That is the whole report. I have read it every day of my life. You have run out of ground, haven\'t you? I can see it on your face. There is a lot more up there, and nobody is standing on it. I need a pad, some engines, and people who are not in a meeting.',
+    goal: 'Take over 9 departments', progress: (c) => [depts(c), 9], walksIn: true,
+  },
+  {
+    id: 'objection', act: TWELVE, who: { name: 'Pemberton, Pemberton & Son', job: 'Lawyers, for the old management', color: '#d8d2c8', hat: 'gown' }, title: 'We object',
+    memo: 'To the insect. We act for the former owners of everything. Our clients have instructed us to object, in general. They object to the carpet. They object to the rocket. They object to being called former. Officers of the court will attend your departments in person, with the photocopier, and some of our clients will be coming on their chairs. Please regard this letter as having been slammed on a desk.',
+    goal: 'Build 15% of the rocket', progress: (c) => [built(c), 15],
+  },
+  {
+    id: 'email', act: TWELVE, who: { name: 'Jam', job: 'Fire ant, traffic', color: '#b2381c', hat: 'cap' }, title: 'Leave',
+    memo: 'Here is a thing I know about tunnels. If there are too many of you in it, go away. That is it. That is the science. You do not say sorry, you do not squeeze past, you turn round and you leave and you do something else, and the tunnel gets dug quicker. They built little robots to check, and the robots that gave up did best. Now I look at that corridor and I see ninety people watching one person read out a list. Go AWAY. Send it to them!',
+    goal: 'Build 30% of the rocket', progress: (c) => [built(c), 30], offer: { trait: 'email' }, walksIn: true,
+  },
+  {
+    id: 'naps', act: TWELVE, who: { name: 'Winks', job: 'Fire ant, wellbeing', color: '#c4502a', hat: 'nightcap' }, title: 'Back in a minute',
+    memo: 'I am so sorry, where were we. Yes. Sleep. You are all doing it wrong. You save it up and do it in one go like a human, and then you are no use to anybody for eight hours. I have had two hundred and fifty naps today. I had one while I was knocking. One minute, bang, new ant. Nobody in my whole family has ever been tired. The Queen gets six minutes, because she is the',
+    goal: 'Take over 16 departments', progress: (c) => [depts(c), 16], offer: { trait: 'naps' }, walksIn: true,
+  },
+  {
+    id: 'shred', act: TWELVE, who: { name: 'Mulch', job: 'Leafcutter, records', color: '#6a4a2c', hat: 'shreds' }, title: 'What records?',
+    memo: 'Do not come any closer, please. Nobody is allowed near me, it is in my contract. I do the heap. Everything you do not want goes on the heap, and I turn it over until it is not anything any more. I have not been indoors in years. I hear you have lawyers. Lawyers need paper. They need the paper to say something. Leave a box by the door tonight. Do not wave.',
+    goal: 'See off 5 objections', progress: (c) => [c.world.campus?.repelled ?? 0, 5], offer: { trait: 'shredder' }, walksIn: true,
+  },
+  {
+    id: 'jump', act: TWELVE, who: { name: 'Captain Drop', job: 'Turtle ant, falling', color: '#1f1a18', hat: 'aviator' }, title: 'Step off the cabinet',
+    memo: 'First lesson. Step off the cabinet. Do not look at me like that, step off it. Where I live the ground is a hundred feet down and it is full of fish, so when you fall out of the tree you had better fall back INTO the tree. You turn round. You point your backside where you want to go. Eighty-five in a hundred of us make it, and we do not talk about the others in front of the students. Your last boss is up there on a very expensive parachute. He thinks nobody can get at him.',
+    goal: 'Build 60% of the rocket', progress: (c) => [built(c), 60], offer: { trait: 'glide' }, walksIn: true,
+  },
+  {
+    id: 'chute', act: TWELVE, who: { name: 'Sir Reginald Vane', job: 'The last human boss', color: '#e0b48c', hat: 'goldtie' }, title: 'My terms',
+    memo: 'I see. You have my building, my planet and my chair. Very well. I resign. I would draw your attention to clause nine, however, under which I leave by parachute, and the parachute is gold, and I do not have to come down. I have been up here since the merger. There is a hamper. I shall be floating about over your little launch pad and dropping filing cabinets on it, one at a time, in alphabetical order, until somebody apologises.',
+    goal: 'Take over 22 departments', progress: (c) => [depts(c), 22],
+  },
+  {
+    id: 'liftoff', act: TWELVE, who: queen, title: 'I am not wearing a seat belt',
+    memo: 'I went to look at a window and I could not tell which side of the glass was us. Everybody had a tie on. Everybody was saying they would circle back. Greg went past and I called him Kevin, and he answered. So I think that is enough of that. I have been under a lawn, a sink, a street, a city and a flag, and every time I have looked up there was a bit more. Dr. Nova says it goes on. I have packed one bag. Tell them to light it. I would like to be out of the building before the next meeting starts.',
+    goal: 'Finish the rocket, and ground the Golden Parachute', progress: (c) => [c.world.campus ? Math.floor(built(c) / 2 + (c.world.bugs?.bossDown ?? 0) / 2) : 0, 100],
   },
 ];
 

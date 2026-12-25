@@ -137,6 +137,9 @@ export class War {
     this.health = 0;
     this.taken = true;
     this.march = false;
+    // Including anybody who was still packing for a raid.
+    this.underway = false;
+    this.toSend = 0;
     // With their nest gone, the rest give up.
     for (let j = 0; j < this.count; j++) this.recovered += this.loot[j];
     this.count = 0;

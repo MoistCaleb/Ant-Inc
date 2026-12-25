@@ -248,6 +248,33 @@ const GLOBE = `
           float rim = length(vPlace) - (13.5 + 1.2 * sin(turn * 5.0) + 0.9 * sin(turn * 11.0 + 1.0) + speck);
           diffuseColor.rgb = mix(diffuseColor.rgb, paper, smoothstep(-0.6, 0.6, rim));`;
 
+/** Carpet tiles laid two ways, a darker runner down every corridor, and the wear and tear of twenty quadrillion shoes. */
+const CARPET = `
+          vec2 off0 = abs(mod(vPlace, 80.0) - 40.0);
+          float lane = min(off0.x, off0.y);
+          float speck = fract(sin(dot(floor(vPlace * 3.0), vec2(12.99, 78.23))) * 43758.5);
+          vec2 tile = floor(vPlace / 4.0);
+          float way = mod(tile.x + tile.y, 2.0);
+          float pile = 0.5 + 0.5 * sin((way > 0.5 ? vPlace.x : vPlace.y) * 9.0);
+          float soft = 1.0 - smoothstep(0.1, 0.5, fwidth(vPlace.x));
+          float dye = fract(sin(dot(tile, vec2(41.3, 289.1))) * 43758.5);
+          vec3 rug = mix(vec3(0.23, 0.35, 0.47), vec3(0.27, 0.39, 0.51), way) * (0.95 + dye * 0.09);
+          rug *= 1.0 - (pile * 0.10 + speck * 0.07) * soft;
+          float runner = 1.0 - smoothstep(${n1(CITY.lane - 1.6)}, ${n1(CITY.lane - 1.4)}, lane);
+          rug = mix(rug, vec3(0.62, 0.60, 0.55) * (0.94 + dye * 0.06 - speck * 0.05 * soft), runner);
+          float trim0 = step(${n1(CITY.lane - 2.3)}, lane) * step(lane, ${n1(CITY.lane - 1.5)});
+          rug = mix(rug, vec3(0.52, 0.03, 0.04), trim0);
+          float hall0 = max(abs(vPlace.x), abs(vPlace.y));
+          rug = mix(vec3(0.70, 0.66, 0.58) * (0.95 + dye * 0.07), rug, smoothstep(26.8, 27.0, hall0));
+          vec2 pad = vPlace - vec2(${n1(CITY.hall.x)}, ${n1(CITY.hall.y)});
+          float yard0 = max(abs(pad.x), abs(pad.y));
+          vec3 concrete = vec3(0.60, 0.60, 0.58) * (0.94 + speck * 0.08);
+          concrete = mix(concrete, vec3(0.98, 0.76, 0.10), step(26.0, yard0) * step(0.5, fract((pad.x + pad.y) / 5.0)));
+          rug = mix(concrete, rug, smoothstep(28.6, 28.8, yard0));
+          float turn = atan(vPlace.y, vPlace.x);
+          float rim = length(vPlace) - (16.0 + 1.0 * sin(turn * 5.0) + 0.8 * sin(turn * 11.0 + 1.0) + speck * 0.6);
+          diffuseColor.rgb = mix(diffuseColor.rgb, rug, smoothstep(-0.6, 0.6, rim));`;
+
 export class Terrain {
   readonly mesh: THREE.Mesh;
   private readonly data: Uint8Array;
@@ -340,7 +367,7 @@ export class Terrain {
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
-          ${region === 'earth' ? GLOBE : region === 'country' ? MAP : region === 'city' ? GRID : region === 'street' ? TARMAC : region === 'pantry' ? BOARDS : indoors ? TILES : `// Paving, with gaps.
+          ${region === 'earth' ? GLOBE : region === 'country' ? MAP : region === 'campus' ? CARPET : region === 'city' ? GRID : region === 'street' ? TARMAC : region === 'pantry' ? BOARDS : indoors ? TILES : `// Paving, with gaps.
           vec2 edge = vec2(${CFG.patio.x.toFixed(1)} - abs(vPlace.x), min(vPlace.y - ${(CFG.patio.from - 40).toFixed(1)}, ${CFG.patio.to.toFixed(1)} - vPlace.y));
           if (min(edge.x, edge.y) > 0.0) {
             vec2 slab = vec2(vPlace.x + 14.0 * mod(floor((vPlace.y + 400.0) / 28.0), 2.0), vPlace.y + 400.0) / 28.0;

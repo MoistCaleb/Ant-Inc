@@ -122,7 +122,7 @@ export class Earth extends City {
     return this.list.reduce((n, a) => n + this.pays(a), 0);
   }
   /** How hard one of ours leans on a border. */
-  private push(a: Address): number {
+  protected override push(a: Address): number {
     const t = this.world.traits;
     return t.scaffold * (t.union ? 1.5 : 1) * (t.drivers ? 2 : 1) * (this.whole[AFRICA] ? 1.5 : 1) * (!t.antifreeze && this.cold(a.y) ? 0.5 : 1);
   }

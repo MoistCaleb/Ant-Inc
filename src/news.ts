@@ -3,6 +3,7 @@ import type { Colony } from './sim/colony';
 /** What kind of company this is by now. */
 export function stage(c: Colony): string {
   const n = c.world.count;
+  if (c.world.campus) return c.world.campus.launched !== undefined ? 'Going up' : c.world.bugs?.evicted ? 'Management' : c.world.campus.taken > 9 ? 'A very large meeting' : 'Now standing up';
   if (c.world.earth) return c.world.bugs?.evicted ? 'The Earth' : c.world.earth.signed > 2 ? 'Most of the Earth' : 'Now in several languages';
   if (c.world.country) return c.world.bugs?.evicted ? 'The government' : c.world.country.votes > 150 ? 'The leading party' : 'Running for everything';
   if (c.world.city) return c.world.bugs?.evicted ? 'City Hall' : c.world.city.taken > 9 ? 'Your landlord' : 'Now leasing';
@@ -21,6 +22,7 @@ export function stage(c: Colony): string {
 /** Share price in crumbs. It follows staff, income and history. */
 export const sharePrice = (c: Colony) => 1 + c.world.count * 0.06 + Math.sqrt(c.foodRate) * 2.2 + Math.sqrt(c.earned) * 0.05;
 
+const fmtish = (n: number) => n.toLocaleString();
 const pick = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 const NAMES = ['Kevin', 'Brenda', 'Gary', 'Todd', 'Denise', 'Carl', 'Linda from Payroll', 'Big Steve', 'Janet', 'Doug'];
 const FILLER = [
@@ -45,7 +47,16 @@ export function headline(c: Colony): string {
   if (w.banks?.built) real.push('Bridge opens downstream. Bridge is Gary', 'Staff asked to stop walking on staff, except where it saves time', `${w.banks.built} living ${w.banks.built === 1 ? 'bridge' : 'bridges'} built, no planning permission sought`);
   const { country } = w;
   const { earth } = w;
-  if (earth) {
+  const { campus } = w;
+  if (campus) {
+    const own = campus.list.filter((a) => a.state === 'ours');
+    real.push('Earth carpeted. Birds "adjusting"', 'Trouser demand up twenty quadrillion pairs', `${n} asks which hand is for shaking, is told "yes"`, 'Dress code now: dressed', 'Ants and former managers "impossible to tell apart", say both');
+    if (own.length) real.push(`${pick(own).name} restructured, then restructured back`, `${pick(own).name} wins award from ${pick(own).name}`);
+    if (campus.held) real.push(`${fmtish(campus.held)} meetings held, minutes of all of them lost`, 'Meeting to reduce meetings runs over', 'Corridor 4 closed for alignment');
+    if (campus.pad) real.push(`Rocket ${Math.floor(campus.rocket * 100)}% built, 100% discussed`, 'Launch pad gets its own car park', 'Astronaut job advert asks for "own suit". Everybody applies');
+    if (campus.repelled > 1) real.push('Photocopier escorted from the building, again');
+    if (w.traits.naps) real.push('Productivity soars as whole company falls asleep for one minute');
+  } else if (earth) {
     const own = earth.list.filter((a) => a.state === 'ours');
     const [north, south] = earth.winters;
     real.push('Globe redrawn, everybody else now "off to one side"', 'Shipping delayed: containers "already occupied"', 'Time zones merged into one, called "now"', 'World leaders agree on something, ask what to do next');

@@ -1,6 +1,8 @@
 /** Tunable simulation values. One unit is one worker ant's body length. */
 export const CFG = {
+  /** Most ants walking about at once. A nest with room for more has every one of them stand for a few. */
   maxAnts: 5000,
+  maxFloors: 35,
   worldSize: 640,
   /** Size of one square of the explored map. */
   mapCell: 8,
@@ -65,7 +67,7 @@ export const CFG = {
   farRocks: 55,
 } as const;
 
-export type RegionId = 'yard' | 'kitchen' | 'pantry' | 'street' | 'city' | 'country' | 'earth';
+export type RegionId = 'yard' | 'kitchen' | 'pantry' | 'street' | 'city' | 'country' | 'earth' | 'campus';
 interface Ring {
   piles: number;
   from: number;
@@ -124,6 +126,8 @@ export const REGIONS: Record<RegionId, Region> = {
   country: { name: 'country', north: -200, south: 200, west: -304, east: 304, larder: [] },
   // The whole thing. Head office stays where it was, and the map moves.
   earth: { name: 'Earth', north: -134, south: 286, west: -308, east: 308, larder: [] },
+  // The same Earth, carpeted.
+  campus: { name: 'office', north: -292, south: 60, west: -296, east: 296, larder: [] },
 };
 /** Blocks 80 apart, with a park in the middle for head office. */
 export const CITY = {
@@ -179,6 +183,21 @@ export const EARTH = {
   farRange: 180,
   /** Seconds from one summer to the next. */
   year: 400,
+};
+/** One floor, laid out like the City: 26 departments, and a launch pad where City Hall would be. */
+export const CAMPUS = {
+  /** How many of us each suit speaks for. Five thousand of them make 20 quadrillion. */
+  squad: 4e12,
+  /** What a department's door can take, and how much more for each step farther out. */
+  door: 500000,
+  farther: 6500,
+  /** Food a second from a middling department. */
+  rent: 55000000,
+  /** Seconds of everybody's work in one rocket. */
+  rocket: 1500,
+  /** Seconds a meeting lasts, and how big the table is. */
+  meeting: 75,
+  table: 5.5,
 };
 /** Where things are on the Street. The road runs east to west, with a pavement on either side. */
 export const STREET = {

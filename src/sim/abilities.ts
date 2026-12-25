@@ -1,7 +1,7 @@
 /** Everything the colony can evolve. Each one is a real ant trait. Data only: effects live in Colony.applyTraits. */
 
-export type RankId = 'jaws' | 'stride' | 'queen' | 'dig' | 'antennae' | 'soldier' | 'size' | 'neck' | 'scaffold' | 'honeydew' | 'freight';
-export type TraitId = 'tandem' | 'sun' | 'crop' | 'trunk' | 'bivouac' | 'team' | 'acid' | 'medics' | 'snap' | 'bomb' | 'super' | 'counting' | 'mob' | 'depot' | 'marks' | 'alarm' | 'grip' | 'farm' | 'sting' | 'swarm' | 'raft' | 'propaganda' | 'budding' | 'bridges' | 'shorts' | 'quorum' | 'candidates' | 'stitched' | 'larder' | 'union' | 'gardens' | 'drivers' | 'bulldog' | 'antifreeze' | 'links';
+export type RankId = 'jaws' | 'stride' | 'queen' | 'dig' | 'antennae' | 'soldier' | 'size' | 'neck' | 'scaffold' | 'honeydew' | 'freight' | 'assembly';
+export type TraitId = 'tandem' | 'sun' | 'crop' | 'trunk' | 'bivouac' | 'team' | 'acid' | 'medics' | 'snap' | 'bomb' | 'super' | 'counting' | 'mob' | 'depot' | 'marks' | 'alarm' | 'grip' | 'farm' | 'sting' | 'swarm' | 'raft' | 'propaganda' | 'budding' | 'bridges' | 'shorts' | 'quorum' | 'candidates' | 'stitched' | 'larder' | 'union' | 'gardens' | 'drivers' | 'bulldog' | 'antifreeze' | 'links' | 'desk' | 'reserve' | 'email' | 'naps' | 'shredder' | 'glide';
 
 export interface Rank {
   id: RankId;
@@ -38,6 +38,8 @@ export const SCAFFOLD = (r: number) => 1 + 0.5 * r;
 export const HONEY = (r: number) => 1 + 0.25 * r;
 /** Pace at sea, and what overseas pays, with everybody hidden in the cargo. */
 export const FREIGHT = (r: number) => 1 + 0.25 * r;
+/** What a department gets done in a day. */
+export const ASSEMBLY = (r: number) => 1 + 0.25 * r;
 /** What a human is worth once we can carry all of it. */
 export const NECK = (r: number) => 1 + 0.25 * r;
 export const SMELL = (r: number) => 1 + 0.35 * r;
@@ -99,6 +101,11 @@ export const RANKS: Rank[] = [
     id: 'freight', name: 'Stowaways', species: 'Longhorn crazy ant, Paratrechina longicornis',
     fact: 'Longhorn crazy ants are among the most widespread ants on Earth. They got there by hiding in our ships.',
     cost: 3000000000, growth: 1.8, max: 6, effect: (r) => `${times(FREIGHT(r))} the pace at sea and ${times(FREIGHT(r))} the pay from every country overseas. The first helping also lands you half as far away again`,
+  },
+  {
+    id: 'assembly', name: 'Assembly line', species: 'Leafcutter ant, Atta',
+    fact: 'Leafcutters work in a line. One drops the leaf, others cut it smaller and smaller, and more press the pieces into the garden.',
+    cost: 40000000000, growth: 1.9, max: 8, effect: (r) => `${times(ASSEMBLY(r))} work from every department`,
   },
 ];
 
@@ -277,5 +284,35 @@ export const TRAITS: Trait[] = [
     id: 'antifreeze', name: 'Winter coats', species: 'Slender ant, Leptothorax',
     fact: 'In the far north some slender ants spend the winter in nests with ice in them, at more than 20 below.',
     cost: 30000000000, effect: 'Winter no longer slows anybody down, and we can land on Ant-arctica.',
+  },
+  {
+    id: 'desk', name: 'Standing desks', species: 'Desert ant, Cataglyphis',
+    fact: 'Desert ants have very long legs, which hold them up off the burning sand. The air at that height is 6 or 7 degrees cooler.',
+    cost: 60000000000, effect: 'Everybody is up on two legs and in a suit. All staff move 25% faster.',
+  },
+  {
+    id: 'reserve', name: 'Middle management', species: 'Rock ant, Temnothorax rugatulus',
+    fact: 'About 40% of the workers in a rock ant nest do next to nothing. Take the busy ones away, and some of the idle get up and do the work.',
+    cost: 120000000000, effect: 'Somebody with nothing on always goes instead. Meetings trap half as many staff.',
+  },
+  {
+    id: 'email', name: 'This could have been an email', species: 'Red imported fire ant, Solenopsis invicta',
+    fact: 'When a fire ant tunnel gets crowded, some ants turn round and leave without digging. Three in ten do seven tenths of the work, and nothing jams.',
+    cost: 300000000000, effect: 'People leave when it gets crowded. Meetings are over in half the time.',
+  },
+  {
+    id: 'naps', name: 'Power naps', species: 'Red imported fire ant, Solenopsis invicta',
+    fact: 'A fire ant worker takes about 250 naps a day, each around a minute long. A queen takes about 90, of six minutes.',
+    cost: 500000000000, effect: 'Everybody is fresh. Half as much pressure again on every department.',
+  },
+  {
+    id: 'shredder', name: 'The shredding team', species: 'Leafcutter ant, Atta',
+    fact: 'Leafcutter ants keep a rubbish team that works the waste heap. The others stop them from coming back inside.',
+    cost: 800000000000, effect: 'There is no paperwork to object to. Objections come half as often.',
+  },
+  {
+    id: 'glide', name: 'Parachute course', species: 'Turtle ant, Cephalotes atratus',
+    fact: 'Knock this ant out of a tree and it steers through the air, back end first, and lands on its own trunk about 85 times in 100.',
+    cost: 1200000000000, effect: 'Staff jump off the filing cabinets and cut the strings. Nothing gets to hang about up there.',
   },
 ];

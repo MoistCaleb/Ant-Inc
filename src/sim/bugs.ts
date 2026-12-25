@@ -4,7 +4,7 @@ import { BERTHS, BUOYS, LANES } from './atlas';
 import { CAPITAL } from './country';
 import { WAR } from './war';
 
-export type BugKind = 'headhunter' | 'hiddenfee' | 'auditor' | 'fasttrack' | 'identity' | 'consultant' | 'spy' | 'downsizer' | 'redtape' | 'landlord' | 'roach' | 'corner' | 'upward' | 'freelunch' | 'multitasker' | 'automation' | 'papertrail' | 'moonlighter' | 'vested' | 'handcuffs' | 'ratrace' | 'chairman' | 'commuter' | 'jogger' | 'courier' | 'neighbour' | 'gardener' | 'inspector' | 'agency' | 'rush' | 'bus' | 'riot' | 'engine' | 'copter' | 'security' | 'mayor' | 'holiday' | 'rig' | 'convoy' | 'tanks' | 'duster' | 'president' | 'cruise' | 'freighter' | 'hovercraft' | 'jets' | 'blimp' | 'summit';
+export type BugKind = 'headhunter' | 'hiddenfee' | 'auditor' | 'fasttrack' | 'identity' | 'consultant' | 'spy' | 'downsizer' | 'redtape' | 'landlord' | 'roach' | 'corner' | 'upward' | 'freelunch' | 'multitasker' | 'automation' | 'papertrail' | 'moonlighter' | 'vested' | 'handcuffs' | 'ratrace' | 'chairman' | 'commuter' | 'jogger' | 'courier' | 'neighbour' | 'gardener' | 'inspector' | 'agency' | 'rush' | 'bus' | 'riot' | 'engine' | 'copter' | 'security' | 'mayor' | 'holiday' | 'rig' | 'convoy' | 'tanks' | 'duster' | 'president' | 'cruise' | 'freighter' | 'hovercraft' | 'jets' | 'blimp' | 'summit' | 'trolley' | 'interns' | 'chairs' | 'lawyers' | 'printer' | 'drone' | 'chute';
 
 export interface BugType {
   id: BugKind;
@@ -27,7 +27,7 @@ export interface BugType {
   /** Closest it lives to the nest. */
   from: number;
   /** Lives here instead of the yard. */
-  region?: 'kitchen' | 'pantry' | 'street' | 'city' | 'country' | 'earth';
+  region?: 'kitchen' | 'pantry' | 'street' | 'city' | 'country' | 'earth' | 'campus';
   /** In the City: people going about their day, or a team sent to take an address back. */
   city?: 'prey' | 'team' | 'boss';
   /** A human. Runs, tires, hides indoors, and is carried home whole. Brave ones come at you instead. */
@@ -330,6 +330,48 @@ const list: BugType[] = [
     fact: 'Antarctica is the only continent with no native ants.',
     hp: 26000000, bite: 17, every: 1.7, speed: 7, radius: 12, sight: 40, range: 999, food: 8000, from: 0, after: Infinity, many: 0, splash: 12, boss: { x: BERTHS[3][0], y: BERTHS[3][1] },
   },
+  {
+    id: 'trolley', region: 'campus', city: 'prey', name: 'The Tea Trolley', species: 'Human, with an urn',
+    how: 'Goes round all day with one biscuit left on it. Worth having for the urn.',
+    fact: 'Many ants keep herds of aphids and drink the sweet honeydew that comes out of them. It is the nearest thing they have to a tea round.',
+    hp: 500000, bite: 0, every: 9, speed: 9, radius: 5, sight: 14, range: 999, food: 90, from: 0, after: 0, many: 5,
+  },
+  {
+    id: 'interns', region: 'campus', city: 'prey', name: 'The Interns', species: 'Humans, unpaid, lost',
+    how: 'They were told to wait here. That was in March.',
+    fact: 'Young ants mostly start with jobs inside the nest, such as minding the eggs. The dangerous work outdoors is left to the oldest.',
+    hp: 900000, bite: 0, every: 9, speed: 11, radius: 6, sight: 16, range: 999, food: 220, from: 0, after: 3, many: 4,
+  },
+  {
+    id: 'chairs', region: 'campus', city: 'team', name: 'Old Management', species: 'Humans, on swivel chairs',
+    how: 'They charge down the corridors with brooms. Good on carpet, poor at corners.',
+    fact: 'One small woodland ant, Myrmecina graminicola, gets away downhill by curling up and rolling.',
+    hp: 1100000, bite: 9, every: 0.7, speed: 20, radius: 6, sight: 22, range: 999, food: 180, from: 0, after: Infinity, many: 0, splash: 6,
+  },
+  {
+    id: 'lawyers', region: 'campus', city: 'team', name: 'The Legal Team', species: 'Humans, in one large briefcase',
+    how: 'They serve papers on a department until it gives in. Take over Legal and they have nowhere to sit.',
+    fact: 'Ant colonies settle arguments too. When workers of some species lay eggs without permission, the others find them and eat them.',
+    hp: 1500000, bite: 9, every: 0.8, speed: 14, radius: 7, sight: 22, range: 999, food: 220, from: 0, after: Infinity, many: 0, splash: 7,
+  },
+  {
+    id: 'printer', region: 'campus', city: 'team', name: 'The Photocopier', species: 'Machine, jammed since 1998',
+    how: 'Fires paper in every direction and asks for toner. Take over the Print Room and somebody finds the plug.',
+    fact: 'Weaver ants mark their ground with thousands of small spots, and can tell their own colony\'s from a stranger\'s.',
+    hp: 1800000, bite: 10, every: 0.5, speed: 12, radius: 7, sight: 26, range: 999, food: 240, from: 0, after: Infinity, many: 0, splash: 7,
+  },
+  {
+    id: 'drone', region: 'campus', city: 'team', name: 'The Productivity Drone', species: 'Machine, watching',
+    how: 'Hovers over your shoulder and counts how often you blink. Bite it when it drops down to look. Take over IT to unplug it.',
+    fact: 'A male ant is called a drone. He has wings, no father, and one job.',
+    hp: 900000, bite: 8, every: 0.6, speed: 32, radius: 6, sight: 24, range: 999, food: 160, from: 0, after: Infinity, many: 0, splash: 6,
+  },
+  {
+    id: 'chute', region: 'campus', city: 'boss', name: 'The Golden Parachute', species: 'Human, the last boss',
+    how: 'Floats over the launch pad dropping filing cabinets, and drifts low now and then. With a parachute course, staff can pull him down and keep him there.',
+    fact: 'Queen ants are the ones who arrive by air. Most land once, break off their own wings and never fly again.',
+    hp: 28000000, bite: 18, every: 1.8, speed: 8, radius: 12, sight: 40, range: 999, food: 8000, from: 0, after: Infinity, many: 0, splash: 12, boss: { x: 0, y: -200 },
+  },
 ];
 export const BUGS = Object.fromEntries(list.map((t) => [t.id, t])) as Record<BugKind, BugType>;
 
@@ -548,7 +590,7 @@ export class Bugs {
     if (Math.hypot(x - b.x, y - b.y) > t.sight) return;
     b.clock = 0;
     const bite = t.id === 'engine' && w.traits.raft ? 0 : t.bite;
-    w.effect(t.city === 'boss' || t.id === 'tanks' || t.id === 'riot' || t.id === 'security' ? 'stomp' : 'spray', x, y);
+    w.effect(t.city === 'boss' || t.id === 'tanks' || t.id === 'riot' || t.id === 'security' || t.id === 'chairs' || t.id === 'lawyers' ? 'stomp' : 'spray', x, y);
     if (t.city === 'boss') Object.assign(w.city!.boot, { x, y, at: w.time });
     if (!bite) return;
     const was = w.lost;
@@ -582,6 +624,8 @@ export class Bugs {
           b.goal = around[Math.floor(w.random() * around.length)];
         }
       } else if (this.drive(b, b.hx, b.hy, pace)) this.reroute(b);
+      // Up there out of reach half the time, until somebody learns to jump.
+      if (t.id === 'chute') b.lift += ((!w.traits.glide && w.time % 14 < 7 ? 18 : 0.5) - b.lift) * Math.min(1, dt * 1.4);
       if (t.city === 'boss') this.strikeOut(b);
       else if (b.calm < 0.5) {
         if (!b.scared) w.effect('scream', b.x, b.y);
@@ -599,7 +643,7 @@ export class Bugs {
     if (!a) return;
     // Helicopters take the short way, and come down low now and then.
     let there: boolean;
-    if (t.id === 'copter' || t.id === 'duster' || t.id === 'jets' || t.id === 'blimp') {
+    if (t.id === 'copter' || t.id === 'duster' || t.id === 'jets' || t.id === 'blimp' || t.id === 'drone') {
       const [dx, dy] = [a.dx - b.x, a.dy + (w.country || w.earth ? 4 : 12) - b.y];
       const d = Math.hypot(dx, dy);
       there = d < 3;

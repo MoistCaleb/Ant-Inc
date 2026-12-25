@@ -31,7 +31,7 @@ it('charges for things once, and refuses what it cannot afford', () => {
   expect(c.buyRank('queen')).toBe(true);
   expect(c.food).toBe(1);
   expect(c.digChamber()).toBe(false);
-  c.food = 1e12;
+  c.food = 1e14;
   for (const t of TRAITS) {
     expect(c.buyTrait(t.id)).toBe(true);
     expect(c.buyTrait(t.id)).toBe(false);

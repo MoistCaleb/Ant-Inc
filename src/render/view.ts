@@ -18,6 +18,9 @@ import { Skyline } from './city';
 import { Nursery } from './nursery';
 import { Atlas } from './country';
 import { Globe, paintMap } from './earth';
+import { Floor } from './campus';
+import type { Meeting } from '../sim/campus';
+import { CITY } from '../sim/config';
 import type { Address } from '../sim/city';
 import { Creek } from './creek';
 import { groundHeight, lay, Terrain } from './terrain';
@@ -66,6 +69,8 @@ export class View {
   private readonly skyline = new Skyline();
   private readonly atlas = new Atlas();
   private readonly globe = new Globe();
+  private readonly floor = new Floor();
+  private readonly suited = new AntBatch(1, true, undefined, true);
   private indoors = false;
   private dim = false;
   private office!: Office;
@@ -73,6 +78,8 @@ export class View {
   readonly tags: { bug: Bug; x: number; y: number }[] = [];
   /** The same for addresses in the City. */
   readonly places: { a: Address; x: number; y: number }[] = [];
+  /** And for every meeting. */
+  readonly tables: { m: Meeting; x: number; y: number }[] = [];
   private readonly sun = new THREE.DirectionalLight('#fff0d0', 2.5);
   private readonly sky = new THREE.HemisphereLight('#eaf6ff', '#a87f52', 1.9);
   /** Whether the camera is walking in with a visitor. */
@@ -114,7 +121,7 @@ export class View {
     sc.left = sc.bottom = -125;
     sc.right = sc.top = 125;
     sc.far = 420;
-    this.scene.add(sun, this.sky, this.guest.group, this.biscuit.group, this.rain.lines, this.battle.group, this.beasts.group, this.shoes.group, this.paws.group, this.cars.group, this.skyline.group, this.atlas.group, this.globe.group, this.sun.target, this.ants.batch.group, this.chunks.mesh, this.chunks.bosses, this.brood.mesh, this.nursery.group);
+    this.scene.add(sun, this.sky, this.guest.group, this.biscuit.group, this.rain.lines, this.battle.group, this.beasts.group, this.shoes.group, this.paws.group, this.cars.group, this.skyline.group, this.atlas.group, this.globe.group, this.floor.group, this.suited.group, this.sun.target, this.ants.group, this.chunks.mesh, this.chunks.bosses, this.brood.mesh, this.nursery.group);
     this.nest = new NestView(canvas);
 
     this.controls = new MapControls(this.camera, canvas);
@@ -163,7 +170,8 @@ export class View {
     }
     lay(world.banks);
     this.terrain = new Terrain(world.size, world.scentSize, world.region, world.earth && paintMap(world));
-    this.indoors = world.region === 'kitchen' || world.region === 'pantry';
+    this.ants.stand(!!world.campus);
+    this.indoors = !!world.campus || world.region === 'kitchen' || world.region === 'pantry';
     this.dim = world.region === 'pantry';
     this.sky.groundColor.set(this.indoors ? '#c9a77a' : '#a87f52');
     this.renderer.shadowMap.needsUpdate = true;
@@ -227,6 +235,15 @@ export class View {
     this.camera.position.sub(this.controls.target).setLength(17).add(this.controls.target);
   }
 
+  /** A good seat for the launch. */
+  watchPad(): void {
+    this.follow = -1;
+    this.followGuest = false;
+    this.controls.target.set(CITY.hall.x, 30, CITY.hall.y + 6);
+    this.camera.position.set(CITY.hall.x + 34, 22, CITY.hall.y + 128);
+    this.controls.update();
+  }
+
   /** Looks at the rival nest, over the shoulder of anyone marching on it. */
   visit(at: { x: number; y: number }): void {
     this.follow = -1;
@@ -261,7 +278,7 @@ export class View {
       const hit = ray.ray.intersectBox(new THREE.Box3(new THREE.Vector3(a.x - city.radius, 0, a.y - city.radius), new THREE.Vector3(a.x + city.radius, a.tall, a.y + city.radius)), new THREE.Vector3());
       const d = hit ? hit.distanceTo(this.camera.position) : Infinity;
       // Not one that has been thinned out so we can see past it.
-      if (hit && d < bestD && !(!colony.world.country && !colony.world.earth && d < reach && ray.ray.distanceToPoint(this.controls.target) < 22)) [best, bestD] = [a, d];
+      if (hit && d < bestD && !(colony.world.region === 'city' && d < reach && ray.ray.distanceToPoint(this.controls.target) < 22)) [best, bestD] = [a, d];
     }
     return best;
   }
@@ -360,18 +377,20 @@ export class View {
     if (this.food.update(world)) this.renderer.shadowMap.needsUpdate = true;
     this.biscuit.update(colony.biscuit, colony.biscuitLeft, BISCUIT_CHUNKS, 8);
     this.rain.update(colony.weather === 'rain', t.x, t.z, frameSeconds);
-    this.guest.group.visible = !!guest;
+    const caller = world.campus ? this.suited : this.guest;
+    this.guest.group.visible = this.suited.group.visible = false;
+    caller.group.visible = !!guest;
     this.guestAt = undefined;
     if (guest) {
       const x = Math.cos(guest.angle) * guest.far;
       const z = Math.sin(guest.angle) * guest.far;
       const y = groundHeight(x, z) - Math.max(0, 2.6 - guest.far) * 1.1;
-      this.guest.look.coat.value.set(guest.beat.who.color);
-      this.guest.look.coated.value = 0.85;
-      this.guest.t.set([x, y, z, guest.angle + Math.PI]);
-      this.guest.s.set([(-guest.far * 2.6) / bodySize(world), 2.3 * bodySize(world), 0, 0]);
-      this.guest.commit(1, true);
-      const p = new THREE.Vector3(x, y + 2.6 * bodySize(world), z).project(this.camera);
+      caller.look.coat.value.set(guest.beat.who.color);
+      caller.look.coated.value = 0.85;
+      caller.t.set([x, y, z, guest.angle + Math.PI]);
+      caller.s.set([(-guest.far * 2.6) / bodySize(world), (world.campus ? 1.7 : 2.3) * bodySize(world), 0, 0]);
+      caller.commit(1, true);
+      const p = new THREE.Vector3(x, y + (world.campus ? 3.4 : 2.6) * bodySize(world), z).project(this.camera);
       if (guest.far > 3 && p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1) this.guestAt = { name: guest.beat.who.name, x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h };
     }
     this.office.update(colony, stage(colony), frameSeconds);
@@ -379,12 +398,19 @@ export class View {
     this.skyline.update(world, alpha, colony.played, t, this.camera.position.distanceTo(t) < 60);
     this.atlas.update(world, alpha, colony.played);
     this.globe.update(world, alpha, colony.played);
+    this.floor.update(world, alpha, colony.played, this.camera.position.distanceTo(t) < 60);
+    this.tables.length = 0;
+    for (const m of world.campus?.meetings ?? []) {
+      if (!world.isKnown(m.x, m.y)) continue;
+      const p = new THREE.Vector3(m.x, 8, m.y).project(this.camera);
+      if (p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1) this.tables.push({ m, x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h });
+    }
     this.places.length = 0;
     for (const a of world.city?.list ?? []) {
       if (!world.isKnown(a.dx, a.dy) || (a.state === 'ours' && !a.threat && !a.cut)) continue;
       const far = Math.hypot(a.x - t.x, a.y - t.z);
       if (far > 130 && a !== world.city!.target && !a.threat) continue;
-      const p = new THREE.Vector3(a.x, (world.country || world.earth ? 19 : Math.min(a.tall, 40) + 4), a.y).project(this.camera);
+      const p = new THREE.Vector3(a.x, (world.country || world.earth ? 19 : world.campus ? 13 : Math.min(a.tall, 40) + 4), a.y).project(this.camera);
       if (p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1) this.places.push({ a, x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h });
     }
     const { human } = world;

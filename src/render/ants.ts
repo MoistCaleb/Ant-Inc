@@ -87,6 +87,46 @@ export function antGeometry(detail: number): THREE.BufferGeometry {
   return mergeGeometries(parts);
 }
 
+/** Marks on suits, in the leg attribute: cloth, and ties. */
+const CLOTH = 5;
+const TIE = 6;
+
+/** The same ant, promoted. About 1.6 units tall, facing +x, on the back two legs. Briefcase, coffee and phone take up three of the other four. */
+export function suitGeometry(detail: number): THREE.BufferGeometry {
+  const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const mark = (k: number) => (): [number, number] => [k, 0];
+  const blob = (r: number, sx: number, sy: number, sz: number, x: number, y: number, z: number, c: THREE.Color, leg?: () => [number, number]) => part(new THREE.IcosahedronGeometry(r, detail).scale(sx, sy, sz).translate(x, y, z), c, leg);
+  const white = new THREE.Color('#f7f3ea');
+  const parts = [
+    // Jacket, with tails, and what will not go inside it.
+    part(new THREE.CylinderGeometry(0.21, 0.15, 0.52, detail ? 8 : 5).scale(0.8, 1, 1).translate(0, 0.83, 0), DARK, mark(CLOTH)),
+    blob(0.21, 0.78, 0.45, 1.02, 0, 1.09, 0, DARK, mark(CLOTH)),
+    blob(0.24, 0.95, 1.25, 0.95, -0.25, 0.5, 0, DARK, mark(BELLY)),
+    part(new THREE.CylinderGeometry(0.075, 0.1, 0.09, 7).translate(0.02, 1.19, 0), white),
+    blob(0.2, 1.1, 0.95, 1.05, 0.07, 1.36, 0, BODY),
+    part(new THREE.BoxGeometry(0.03, 0.27, 0.15).translate(0.155, 0.97, 0), white),
+    part(new THREE.BoxGeometry(0.03, 0.27, 0.06).translate(0.175, 0.95, 0), DARK, mark(TIE)),
+  ];
+  for (const s of [-1, 1]) {
+    const phase = s > 0 ? Math.PI : 0;
+    const stride = (_x: number, y: number): [number, number] => [phase, Math.max(0, 1 - y / 0.6)];
+    parts.push(part(new THREE.CylinderGeometry(0.085, 0.06, 0.58, detail ? 6 : 4, 2).translate(0, 0.32, s * 0.11), new THREE.Color('#1b2130'), stride), part(new THREE.BoxGeometry(0.2, 0.07, 0.11).translate(0.05, 0.035, s * 0.11), new THREE.Color('#120d0a'), stride));
+    // Lower arm: the bag on one side, coffee on the other. Upper arm: the phone, and one spare.
+    const [low, high] = s > 0 ? [[v(0.02, 0.72, 0.34), v(0.06, 0.5, 0.36)], [v(0.12, 0.9, 0.36), v(0.28, 1.06, 0.4)]] : [[v(0.1, 0.72, -0.34), v(0.34, 0.8, -0.22)], [v(0.06, 1.06, -0.4), v(0.1, 1.36, -0.27)]];
+    for (const [shoulder, [elbow, hand]] of [[v(0, 0.82, s * 0.16), low], [v(0, 1.04, s * 0.19), high]] as [THREE.Vector3, THREE.Vector3[]][]) {
+      parts.push(part(stick(shoulder, elbow, 0.055), DARK, mark(CLOTH)), part(stick(elbow, hand, 0.05), DARK, mark(CLOTH)));
+      if (detail) parts.push(part(new THREE.IcosahedronGeometry(0.045, 0).translate(hand.x, hand.y, hand.z), BODY));
+    }
+    if (!detail) continue;
+    parts.push(part(stick(v(0.18, 1.5, s * 0.07), v(0.26, 1.74, s * 0.17), 0.02), DARK), part(stick(v(0.26, 1.74, s * 0.17), v(0.44, 1.76, s * 0.21), 0.016), DARK), blob(0.05, 0.6, 1.1, 1, 0.23, 1.41, s * 0.12, new THREE.Color('#0b0706')), part(stick(v(0.24, 1.29, s * 0.07), v(0.33, 1.25, s * 0.02), 0.025), DARK));
+  }
+  if (detail) {
+    parts.push(part(new THREE.CylinderGeometry(0.06, 0.045, 0.13, 7).translate(0.37, 0.86, -0.2), white), part(new THREE.CylinderGeometry(0.063, 0.063, 0.02, 7).translate(0.37, 0.93, -0.2), new THREE.Color('#5b3018')), part(new THREE.BoxGeometry(0.06, 0.19, 0.03).translate(0.12, 1.4, -0.285), new THREE.Color('#101216')));
+  }
+  parts.push(part(new THREE.SphereGeometry(0.19, 8, 3, 0, Math.PI * 2, 0, Math.PI / 2).translate(0.05, 1.47, 0), DARK, mark(HAT)), part(new THREE.CylinderGeometry(0.25, 0.25, 0.03, 9).translate(0.07, 1.48, 0), DARK, mark(HAT)));
+  return mergeGeometries(parts)!;
+}
+
 /** A briefcase, held in the jaws on the way to work. */
 function caseGeometry(): THREE.BufferGeometry {
   const c = (hex: string) => new THREE.Color(hex);
@@ -98,8 +138,9 @@ function caseGeometry(): THREE.BufferGeometry {
 }
 
 /** Moves geometry per ant on the graphics card. aT = x, y, z, heading. aS = walk phase, size, cargo, pitch. */
-function animate(mat: THREE.Material, kind: 'ant' | 'crumb' | 'shadow' | 'case' | 'person', look: Look): void {
-  mat.customProgramCacheKey = () => `ants-${kind}`;
+function animate(mat: THREE.Material, kind: 'ant' | 'suit' | 'crumb' | 'shadow' | 'case' | 'person', look: Look, upright = false): void {
+  const legs = kind === 'ant' || kind === 'suit';
+  mat.customProgramCacheKey = () => `ants-${kind}-${upright}`;
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uCrop: look.crop, uSilver: look.silver, uLoad: look.load, uSwell: look.swell, uCoat: look.coat, uCoated: look.coated, uPeople: look.people });
     const body = {
@@ -126,7 +167,30 @@ function animate(mat: THREE.Material, kind: 'ant' | 'crumb' | 'shadow' | 'case' 
             transformed.x += sin(aS.x + aLeg.x) * aLeg.y * 0.17;
             transformed.y += max(0.0, cos(aS.x + aLeg.x)) * aLeg.y * 0.13;
             transformed *= aS.y;`,
-      crumb: `transformed = (transformed * uLoad + vec3(0.6 + 0.12 * uLoad, 0.42, 0.0)) * (cargo > 4.5 || (cargo > 0.5 && uPeople < 0.5) ? aS.y : 0.0);`,
+      // Nobody has the same suit, or everybody would look like staff.
+      suit: `float who = fract(float(gl_InstanceID) * 0.618034 + 0.13);
+            if (aLeg.y < 0.01) {
+              if (aLeg.x > 4.5 && aLeg.x < 5.5) {
+                vColor.rgb = role > 0.5 && role < 1.5 ? vec3(1.0, 0.36, 0.02) : role > 1.5 && role < 2.5 ? vec3(0.012, 0.014, 0.02) : role > 2.5 && role < 3.5 ? vec3(0.04, 0.26, 0.34)
+                  : who < 0.45 ? vec3(0.03, 0.06, 0.16) : who < 0.7 ? vec3(0.075, 0.08, 0.095) : who < 0.85 ? vec3(0.20, 0.11, 0.06) : who < 0.95 ? vec3(0.27, 0.29, 0.32) : vec3(0.22, 0.03, 0.09);
+                vColor.rgb = mix(vColor.rgb, uCoat, uCoated);
+              } else if (aLeg.x > 5.5 && aLeg.x < 6.5) {
+                float tie = fract(who * 9.0);
+                vColor.rgb = tie < 0.4 ? vec3(0.60, 0.02, 0.03) : tie < 0.6 ? vec3(1.0, 0.55, 0.01) : tie < 0.8 ? vec3(0.05, 0.22, 0.70) : vec3(0.06, 0.34, 0.16);
+              } else if (aLeg.x > 7.5 && aLeg.x < 8.5) {
+                vColor.rgb = role < 1.5 ? vec3(1.0, 0.72, 0.02) : role < 2.5 ? vec3(0.03, 0.05, 0.12) : vec3(0.05, 0.42, 0.62);
+                if (role < 0.5 || role > 3.5) transformed *= 0.0;
+              } else if (aLeg.x > 8.5) {
+                transformed = vec3(-0.12, 0.6, 0.0) + (transformed - vec3(-0.12, 0.6, 0.0)) * (1.0 + (cargo > 0.5 && cargo < 4.5 ? uCrop * 0.25 : 0.0));
+              }
+            } else {
+              transformed.x += sin(aS.x + aLeg.x) * aLeg.y * 0.27;
+              transformed.y += max(0.0, cos(aS.x + aLeg.x)) * aLeg.y * 0.12;
+            }
+            // A bit of a bounce.
+            transformed.y += abs(sin(aS.x)) * 0.035 * (1.0 - aLeg.y);
+            transformed *= aS.y;`,
+      crumb: `transformed = (transformed * uLoad + ${upright ? 'vec3(0.42, 0.78, 0.0)' : 'vec3(0.6 + 0.12 * uLoad, 0.42, 0.0)'}) * (cargo > 4.5 || (cargo > 0.5 && uPeople < 0.5) ? aS.y : 0.0);`,
       // Everybody has their own shirt, and nobody lies still.
       person: `{
         float who = fract(float(gl_InstanceID) * 0.618034);
@@ -134,9 +198,9 @@ function animate(mat: THREE.Material, kind: 'ant' | 'crumb' | 'shadow' | 'case' 
           : who < 0.2 ? vec3(0.55, 0.03, 0.04) : who < 0.4 ? vec3(0.05, 0.12, 0.35) : who < 0.55 ? vec3(0.72, 0.42, 0.03) : who < 0.7 ? vec3(0.10, 0.32, 0.10) : who < 0.85 ? vec3(0.80, 0.77, 0.70) : vec3(0.22, 0.09, 0.32);
         float kick = sin(aS.x * 2.0 + who * 6.0) * 0.35 * step(position.z, -0.17);
         transformed.y += kick * 0.3;
-        transformed = (transformed * 1.5 + vec3(0.62, 0.56, 0.0)) * (cargo > 0.5 && cargo < 4.5 ? aS.y : 0.0);
+        transformed = (transformed * 1.5 + ${upright ? 'vec3(0.05, 1.68, 0.0)' : 'vec3(0.62, 0.56, 0.0)'}) * (cargo > 0.5 && cargo < 4.5 ? aS.y : 0.0);
       }`,
-      case: `transformed *= cargo < 0.5 && role < 0.5 ? aS.y : 0.0;`,
+      case: `${upright ? 'transformed += vec3(-0.72, 0.18, 0.36);' : ''} transformed *= cargo < 0.5 && role < 0.5 ? aS.y : 0.0;`,
       shadow: `transformed *= aS.y;`,
     }[kind];
     s.vertexShader = s.vertexShader
@@ -148,7 +212,7 @@ function animate(mat: THREE.Material, kind: 'ant' | 'crumb' | 'shadow' | 'case' 
         uniform float uCrop, uSilver, uLoad, uSwell, uCoated, uPeople;
         ${kind === 'person' ? 'varying vec3 vShirt;' : ''}
         uniform vec3 uCoat;
-        ${kind === 'ant' ? 'attribute vec2 aLeg;' : ''}
+        ${legs ? 'attribute vec2 aLeg;' : ''}
         ${kind === 'crumb' ? 'varying float vKind;' : ''}`,
       )
       .replace(
@@ -192,21 +256,22 @@ export class AntBatch {
   private crowd?: THREE.Mesh;
 
   /** Other creatures can use the same walk by bringing their own shape. */
-  constructor(readonly max: number, shadows = true, shape?: THREE.BufferGeometry) {
+  constructor(readonly max: number, shadows = true, shape?: THREE.BufferGeometry, private readonly upright = false) {
     this.t = new Float32Array(max * 4);
     this.s = new Float32Array(max * 4);
     this.at = new THREE.InstancedBufferAttribute(this.t, 4).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
     this.as = new THREE.InstancedBufferAttribute(this.s, 4).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
     const antMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-    animate(antMat, 'ant', this.look);
-    this.near = this.add(shape ?? antGeometry(1), antMat);
-    this.far = shape ? this.near : this.add(antGeometry(0), antMat);
+    animate(antMat, upright ? 'suit' : 'ant', this.look, upright);
+    const body = upright ? suitGeometry : antGeometry;
+    this.near = this.add(shape ?? body(1), antMat);
+    this.far = shape ? this.near : this.add(body(0), antMat);
     const crumbMat = new THREE.MeshLambertMaterial({ flatShading: true });
-    animate(crumbMat, 'crumb', this.look);
+    animate(crumbMat, 'crumb', this.look, upright);
     if (!shape) {
       this.add(new THREE.IcosahedronGeometry(0.24, 0), crumbMat);
       const caseMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-      animate(caseMat, 'case', this.look);
+      animate(caseMat, 'case', this.look, upright);
       this.cases = this.add(caseGeometry(), caseMat);
     }
     if (!shadows) return;
@@ -234,7 +299,7 @@ export class AntBatch {
     if (this.crowd) this.crowd.visible = on;
     if (!on || this.crowd) return;
     const mat = new THREE.MeshLambertMaterial({ flatShading: true });
-    animate(mat, 'person', this.look);
+    animate(mat, 'person', this.look, this.upright);
     this.crowd = this.add(
       mergeGeometries([new THREE.BoxGeometry(0.17, 0.14, 0.36).translate(0, 0.05, 0), new THREE.OctahedronGeometry(0.13, 0).translate(0, 0.07, 0.31), ...[-1, 1].map((s) => new THREE.BoxGeometry(0.07, 0.07, 0.36).rotateX(-0.35).translate(s * 0.05, -0.02, -0.34)), new THREE.BoxGeometry(0.05, 0.28, 0.05).rotateZ(0.7).translate(0.17, 0.17, 0.14)].map((k) => (k.index ? k.toNonIndexed() : k)))!,
       mat,
@@ -263,10 +328,24 @@ export function dress(look: Look, c: Colony): void {
 }
 
 /** How big to draw everybody. On a map of the whole Earth, staff are small and the sea is wide. */
-export const bodySize = (w: World): number => w.traits.size * (w.earth ? 0.46 : 1);
+export const bodySize = (w: World): number => w.traits.size * (w.earth ? 0.46 : w.campus ? 0.8 : 1);
 
 export class Ants {
-  readonly batch = new AntBatch(CFG.maxAnts);
+  readonly group = new THREE.Group();
+  private readonly crawling = new AntBatch(CFG.maxAnts);
+  /** Not made until somebody stands up. */
+  private suits?: AntBatch;
+  batch = this.crawling;
+  constructor() {
+    this.group.add(this.crawling.group);
+  }
+  /** Everybody up, or everybody back down. */
+  stand(up: boolean): void {
+    if (up && !this.suits) this.group.add((this.suits = new AntBatch(CFG.maxAnts, true, undefined, true)).group);
+    this.batch = up ? this.suits! : this.crawling;
+    this.crawling.group.visible = !up;
+    if (this.suits) this.suits.group.visible = up;
+  }
   private readonly phase = new Float32Array(CFG.maxAnts);
 
   /** alpha blends between the last two simulation steps, so motion is smooth at any frame rate. */
@@ -292,7 +371,7 @@ export class Ants {
       s[o + 1] = st === State.Inside ? 0 : ((st === State.Patrol ? 1.55 : 1) + ((i * 37) % 17) * 0.012) * size;
       const role = st === State.Patrol ? ROLE.soldier : st === State.Survey ? ROLE.survey : w.isDigger(i) ? ROLE.digger : ROLE.office;
       s[o + 2] = role * 10 + (st === State.CarryHome ? w.cargo[i] + 1 : st === State.Dump && w.load[i] > 0 ? SOIL : 0);
-      s[o + 3] = Math.atan2(groundHeight(ax, az) - y, 0.5);
+      s[o + 3] = w.campus ? 0 : Math.atan2(groundHeight(ax, az) - y, 0.5);
     }
     this.batch.commit(w.count, cameraDistance < 45);
   }
@@ -326,7 +405,7 @@ export class Chunks {
     chunks.forEach((g, n) => {
       const x = g.px + (g.x - g.px) * alpha;
       const z = g.py + (g.y - g.py) * alpha;
-      d.position.set(x, groundHeight(x, z) + (g.moving ? 1.15 : 0.8) * bodySize(w), z);
+      d.position.set(x, groundHeight(x, z) + (g.moving ? (w.campus ? 1.9 : 1.15) : 0.8) * bodySize(w), z);
       d.scale.setScalar(bodySize(w));
       d.rotation.set(0.4, -g.h, 0.2);
       d.updateMatrix();

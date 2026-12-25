@@ -15,7 +15,7 @@ interface Chamber {
 }
 
 const W = 96;
-const H = 66;
+const H = 124;
 const CELL = 0.6;
 const DEPTH = 5;
 const QUEEN = 0;
@@ -273,8 +273,8 @@ export class NestView {
 
     // Everyone else mills about at home. A room looks full when the nest is.
     const homes = this.rooms - FIRST_HOME;
-    const fill = Math.min(1, total / c.capacity);
-    const each = Math.min(34, Math.ceil((total * 0.8) / homes), Math.ceil(fill * 34));
+    const fill = Math.min(1, total / c.places);
+    const each = Math.min(34, Math.floor((CROWD - 120) / homes), Math.ceil((total * 0.8) / homes), Math.ceil(fill * 34));
     const mill = (r: Chamber, count: number, seed: number) => {
       for (let k = 0; k < count; k++) {
         const id = seed * 101 + k;
