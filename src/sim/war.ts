@@ -31,7 +31,7 @@ export const WAR = {
   garrison: 120,
   reserve: 380,
   raidGap: 25,
-  distance: 84,
+  distance: 104,
 } as const;
 
 const GRID = 4; // units per cell

@@ -1,5 +1,7 @@
 import * as THREE from 'three';
+import { CFG } from '../sim/config';
 import type { World } from '../sim/world';
+import { misty } from './mist';
 
 /** The mound of dug-out soil. It grows with the nest. */
 const mound = { radius: 4, height: 1.5, width: 4 };
@@ -11,7 +13,10 @@ export const rival = { x: 0, z: 0, height: 0 };
 export function groundHeight(x: number, z: number): number {
   const r2 = x * x + z * z;
   const r = Math.sqrt(r2);
-  const calm = Math.min(1, r / 30);
+  // The patio is dead flat.
+  const p = CFG.patio;
+  const off = Math.max(Math.abs(x) - p.x, p.from - 30 - z, z - p.to, 0);
+  const calm = Math.min(1, r / 30) * Math.min(1, off / 14);
   const roll = (Math.sin(x * 0.071 + 1.3) * Math.cos(z * 0.063) + Math.sin((x + z) * 0.037) * 0.8) * 0.9 * calm;
   const ring = r - mound.radius;
   let other = 0;
@@ -32,6 +37,7 @@ export class Terrain {
   private readonly data: Uint8Array;
   private readonly texture: THREE.DataTexture;
   private readonly glow = { value: 1 };
+  private readonly drawn = new Uint8Array(100 * 100);
   /** Weather on the ground: colour, and how much. */
   readonly tint = { value: new THREE.Color('#ffffff') };
   readonly tinted = { value: 0 };
@@ -43,7 +49,7 @@ export class Terrain {
     this.texture.magFilter = this.texture.minFilter = THREE.LinearFilter;
     this.texture.needsUpdate = true;
 
-    const seg = 160;
+    const seg = 300;
     const geo = new THREE.BufferGeometry();
     const pos: number[] = [];
     const uv: number[] = [];
@@ -60,8 +66,10 @@ export class Terrain {
         const x = (u - 0.5) * size;
         const z = (v - 0.5) * size;
         const edge = Math.hypot(x, z) + Math.sin(Math.atan2(z, x) * 7) * 4 + hash(i, j) * 5;
-        const green = THREE.MathUtils.smoothstep(edge, 104, 120);
-        pos.push(x, groundHeight(x, z) * (1 - green), z);
+        // Beyond the clearing it is lawn with bald patches.
+        const bald = THREE.MathUtils.smoothstep(Math.sin(x * 0.043 + 1) * Math.sin(z * 0.037 + 2) + Math.sin((x - z) * 0.021) * 0.5, 0.45, 0.8);
+        const green = THREE.MathUtils.smoothstep(edge, 104, 120) * (1 - bald * 0.85);
+        pos.push(x, groundHeight(x, z), z);
         uv.push(u, v);
         c.copy(dirt[Math.floor(hash(i, j) * 3)]);
         c.lerp(dug, 0.75 * Math.exp(-Math.pow(Math.max(0, Math.hypot(x, z) - 4) / 5, 2)));
@@ -87,13 +95,23 @@ export class Terrain {
       s.uniforms.uTint = this.tint;
       s.uniforms.uTinted = this.tinted;
       s.vertexShader = s.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec2 vGround;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGround = uv;');
+        .replace('#include <common>', '#include <common>\nvarying vec2 vGround, vPlace;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGround = uv;\nvPlace = position.xz;');
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec2 vGround;\nuniform sampler2D uTrail;\nuniform float uGlow, uTinted;\nuniform vec3 uTint;')
+        .replace('#include <common>', '#include <common>\nvarying vec2 vGround, vPlace;\nuniform sampler2D uTrail;\nuniform float uGlow, uTinted;\nuniform vec3 uTint;')
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
+          // Paving, with gaps.
+          vec2 edge = vec2(${CFG.patio.x.toFixed(1)} - abs(vPlace.x), min(vPlace.y - ${(CFG.patio.from - 40).toFixed(1)}, ${CFG.patio.to.toFixed(1)} - vPlace.y));
+          if (min(edge.x, edge.y) > 0.0) {
+            vec2 slab = vec2(vPlace.x + 14.0 * mod(floor((vPlace.y + 400.0) / 28.0), 2.0), vPlace.y + 400.0) / 28.0;
+            vec2 id = floor(slab);
+            vec2 gap = min(fract(slab), 1.0 - fract(slab)) * 28.0;
+            float tone = fract(sin(dot(id, vec2(12.99, 78.23))) * 43758.5);
+            vec3 stone = mix(vec3(0.42, 0.40, 0.37), vec3(0.52, 0.48, 0.42), tone);
+            diffuseColor.rgb = mix(vec3(0.10, 0.11, 0.05), stone, smoothstep(0.7, 1.1, min(gap.x, gap.y)));
+          }
           vec2 trail = texture2D(uTrail, vGround).rg;
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.74, 0.53, 0.30), trail.g * 0.6);
           diffuseColor.rgb = mix(diffuseColor.rgb, uTint, uTinted * (1.0 - trail.g * 0.6));`,
@@ -104,7 +122,7 @@ export class Terrain {
           totalEmissiveRadiance += vec3(1.0, 0.66, 0.02) * trail.r * 0.13 * uGlow;`,
         );
     };
-    this.mesh = new THREE.Mesh(geo, mat);
+    this.mesh = new THREE.Mesh(geo, misty(mat, 'terrain'));
     this.mesh.receiveShadow = true;
   }
 
@@ -126,13 +144,23 @@ export class Terrain {
     this.glow.value = on ? 1 : 0;
   }
 
-  /** Copies scent and worn paths to the graphics card. */
+  /** Copies scent and worn paths to the graphics card. Only squares with something on them are looked at. */
   update(world: World): void {
-    const { scent, wear } = world;
-    for (let i = 0; i < scent.length; i++) {
-      this.data[i * 2] = Math.sqrt(scent[i]) * 255;
-      this.data[i * 2 + 1] = wear[i] * 255;
+    const { scent, wear, awake, scentSize: n } = world;
+    const across = Math.ceil(n / 16);
+    let any = false;
+    for (let t = 0; t < awake.length; t++) {
+      if (!awake[t] && !this.drawn[t]) continue;
+      this.drawn[t] = awake[t];
+      any = true;
+      const x0 = (t % across) * 16;
+      const y0 = Math.floor(t / across) * 16;
+      for (let y = y0; y < y0 + 16; y++)
+        for (let i = y * n + x0, end = i + 16; i < end; i++) {
+          this.data[i * 2] = Math.sqrt(scent[i]) * 255;
+          this.data[i * 2 + 1] = wear[i] * 255;
+        }
     }
-    this.texture.needsUpdate = true;
+    if (any) this.texture.needsUpdate = true;
   }
 }

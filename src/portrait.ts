@@ -2,6 +2,8 @@ import type { Person } from './sim/story';
 
 const HATS: Record<Person['hat'], string> = {
   none: '',
+  visor: '<path d="M27 34c4-14 38-14 42 0z" fill="#2f8f6b"/><path d="M22 33h52l-4 6H26z" fill="#1f6b4f" opacity=".85"/>',
+  top: '<path d="M33 30V6h30v24z" fill="#1a1613"/><path d="M33 22h30v5H33z" fill="#d8324a"/><path d="M22 29h52v5H22z" fill="#1a1613"/>',
   tie: '<path d="M31 33c0-20 34-20 34 0-9-8-22-9-34 0z" fill="#2a2320"/><path d="M43 80h10l4 16H39z" fill="#fff"/><path d="m46 82 4 0 3 14h-10z" fill="#1f4e8c"/>',
   medic: '<path d="M27 33c2-24 40-24 42 0z" fill="#fff"/><path d="M45 14h6v5h5v6h-5v5h-6v-5h-5v-6h5z" fill="#d8324a"/>',
   fuse: '<path d="M48 27c0-10 10-6 9-16" fill="none" stroke="#6a5a4a" stroke-width="4" stroke-linecap="round"/><path d="m57 1 3 6 7-1-4 6 4 6-7-1-3 5-3-5-7 1 4-6-4-6 7 1z" fill="#e2551d"/>',
@@ -19,7 +21,7 @@ const HATS: Record<Person['hat'], string> = {
 
 /** A head-on portrait. Every value comes from our own story data. */
 export function portrait(p: Person): string {
-  return `<svg viewBox="0 0 96 96" aria-hidden="true"><rect width="96" height="96" fill="#ffe08a"/>
+  return `<svg viewBox="0 0 96 96" aria-hidden="true"><rect width="96" height="96" fill="#c9d8f2"/>
 <g fill="none" stroke="${p.color}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M38 32 25 24 14 31M58 32l13-8 11 7"/></g>
 <path d="M20 96c0-15 56-15 56 0z" fill="${p.color}"/><path d="M20 96c0-15 56-15 56 0z" fill="#000" opacity=".25"/>
 <path d="M36 70c-6 8 0 14 9 13-4-3-5-7-3-11zM60 70c6 8 0 14-9 13 4-3 5-7 3-11z" fill="#1d1712"/>

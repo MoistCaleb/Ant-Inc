@@ -44,8 +44,8 @@ it('charges for things once, and refuses what it cannot afford', () => {
 });
 
 it('survives a save and load, including after abilities are bought', () => {
-  const c = new Colony(4, 60);
-  c.chapter = BEATS.length;
+  // Start from a loaded game at the end of the story, so everything the story opens is open.
+  const c = Colony.load({ ...new Colony(4, 60).save(0), chapter: BEATS.length })!;
   c.food = 1e5;
   c.soil = 200;
   c.digChamber();

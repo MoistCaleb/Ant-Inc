@@ -5,6 +5,8 @@ import { CFG } from './sim/config';
 import { State } from './sim/world';
 import { BEATS, introducedBy, type Beat } from './sim/story';
 import { WAR } from './sim/war';
+import { BUGS } from './sim/bugs';
+import { headline, sharePrice } from './news';
 import { View } from './render/view';
 import { portrait } from './portrait';
 
@@ -70,20 +72,6 @@ function recall(): string {
   }
 }
 
-interface Card {
-  el: HTMLButtonElement;
-  name: HTMLElement;
-  effect: HTMLElement;
-  cost: HTMLElement;
-}
-function card(species: string, buy: () => void): Card {
-  const el = document.createElement('button');
-  el.className = 'buy';
-  const [name, cost, effect, from] = ['b', 'em', 'span', 'i'].map((t) => el.appendChild(document.createElement(t)));
-  from.textContent = species;
-  el.addEventListener('click', buy);
-  return { el, name, effect, cost };
-}
 function price(el: HTMLElement, have: number, cost: number): void {
   const can = have >= cost;
   el.classList.toggle('can', can);
@@ -100,11 +88,59 @@ function boot(): void {
     colony = c;
     c.onMemo = openMemo;
     closeMemo();
+    openDept('');
     view.load(c);
     follow(false);
     $<HTMLInputElement>('diggers').value = String(Math.round(c.diggers * 100));
     paint();
   };
+  // ------------------------------------------------------- departments
+  type Dept = 'nest' | 'team' | 'yard' | 'guard';
+  const TITLES: Record<Dept, string> = { nest: 'Nest', team: 'Department heads', yard: 'The yard', guard: 'Security' };
+  let dept: Dept | '' = '';
+  const deptButtons = [...document.querySelectorAll<HTMLButtonElement>('#dock [data-dept]')];
+  const openDept = (d: Dept | '') => {
+    dept = d;
+    $('sheet').hidden = !d;
+    document.body.classList.toggle('open', !!d);
+    if (d) $('sheetTitle').textContent = TITLES[d];
+    for (const s of document.querySelectorAll<HTMLElement>('#sheet > section')) s.hidden = s.dataset.dept !== d;
+    for (const b of deptButtons) b.setAttribute('aria-expanded', String(b.dataset.dept === d));
+    $('sheet').scrollTop = 0;
+  };
+  for (const b of deptButtons)
+    b.addEventListener('click', () => {
+      openDept(dept === b.dataset.dept ? '' : (b.dataset.dept as Dept));
+      if (dept && innerWidth <= 760) closeMemo();
+      paint();
+    });
+  $('sheetClose').addEventListener('click', () => openDept(''));
+
+  const wanted = Object.values(BUGS).map((t) => {
+    const el = document.createElement('details');
+    const top = document.createElement('summary');
+    top.append(Object.assign(document.createElement('b'), { textContent: t.name }), Object.assign(document.createElement('small'), { textContent: t.species }));
+    el.append(top, Object.assign(document.createElement('p'), { textContent: t.how }), Object.assign(document.createElement('p'), { textContent: `True story: ${t.fact}` }));
+    return { t, el };
+  });
+  const paintYard = () => {
+    const w = colony.world;
+    $('charted').textContent = `${Math.floor(w.explored * 100)}%`;
+    $('surveyNews').textContent = w.survey ? 'A survey party is out in the mist.' : 'Tap any misty ground to send a survey party. Food never grows back, and the big piles are far out.';
+    const { bugs, strike } = w;
+    $('strikeNews').textContent = strike
+      ? `Strike team is after ${strike.type.id === 'landlord' ? strike.type.name : `the ${strike.type.name}`}: ${Math.max(0, Math.ceil((strike.hp / strike.max) * 100))}% left.`
+      : bugs ? `Tap a bug to send a strike team. ${fmt(bugs.kills)} brought down, ${fmt(bugs.eaten)} staff eaten.` : '';
+    $('callOff').hidden = !strike;
+    const met = wanted.filter((k) => bugs?.met.has(k.t.id) || bugs?.evicted && k.t.id === 'landlord' || bugs?.list.some((b) => b.type === k.t));
+    $('wantedTitle').hidden = !met.length;
+    fill($('wanted'), met.map((k) => k.el));
+  };
+  $('callOff').addEventListener('click', () => {
+    colony.world.callOffStrike();
+    paint();
+  });
+
   // ------------------------------------------------------------- story
   /** What a beat puts on the table: its label, price and how to take it. */
   const deal = (b: Beat) => {
@@ -132,14 +168,12 @@ function boot(): void {
     $('memoJob').textContent = b.who.job;
     $('memoTitle').textContent = b.title;
     $('memoText').textContent = b.memo;
-    $('memoFact').textContent = d ? `True story: ${d.fact}` : b.offer === 'digging' ? 'Diggers haul soil out to the mound. Spend soil on new chambers in the Nest section.' : b.id === 'start' ? 'Click the ground to drop a crumb for your ant to find.' : '';
+    $('memoFact').textContent = d ? `True story: ${d.fact}` : b.offer === 'digging' ? 'Diggers haul soil out to the mound. Spend it on new floors in the Nest department.' : b.id === 'start' ? 'Tap the ground to drop a crumb for your ant to find.' : '';
     $('memoClose').textContent = d ? 'Later' : 'On it';
     $('memo').hidden = false;
     $('memo').scrollTop = 0;
     note.classList.add('off');
-    $('panel').classList.remove('open');
-    press($('open'), false);
-    $('open').setAttribute('aria-expanded', 'false');
+    if (innerWidth <= 760) openDept('');
     save();
     paint();
   };
@@ -155,7 +189,8 @@ function boot(): void {
   $('memoBuy').addEventListener('click', () => accept(reading));
   $('nowBuy').addEventListener('click', () => accept(colony.beat));
   $('nowMore').addEventListener('click', () => {
-    if (colony.visitor) {
+    if (colony.beat?.offer === 'digging' && !colony.visitor) openDept('nest');
+    else if (colony.visitor) {
       if (view.inside) look(false);
       follow(false);
       view.watchGuest();
@@ -166,9 +201,9 @@ function boot(): void {
     el.hidden = !d;
     if (!d) return;
     const [name, cost, effect] = el.children;
-    name.textContent = `Learn ${d.name}`;
+    name.textContent = d.name;
     cost.textContent = `${fmt(d.cost)} food`;
-    effect.textContent = d.effect;
+    if (effect) effect.textContent = d.effect;
     price(el, colony.food, d.cost);
   };
   const paintStory = () => {
@@ -183,13 +218,16 @@ function boot(): void {
       $('nowFace').dataset.who = face?.name ?? '';
       $('nowFace').innerHTML = face ? portrait(face) : '';
     }
-    $('act').textContent = b ? b.act : 'End of act four';
-    $('trouble').textContent = c.weather !== 'clear' ? (b?.trouble ?? '') : '';
+    $('act').textContent = b ? b.act : 'End of act five';
+    $('trouble').textContent = c.weather !== 'clear' && b?.trouble ? b.trouble
+      : c.world.foodInSight > 1 ? ''
+      : c.unlocked('counting') ? `Food nearby is running out. Chart new ground${c.world.bugs ? ' or hunt a bug' : ''}.`
+      : 'Food nearby is running out. Scouts are looking farther out.';
     paintDeal($('nowBuy'), open);
     $('nowMore').hidden = !(open || v);
     let share = -1;
     if (!b) {
-      $('nowTitle').textContent = 'The patio is next';
+      $('nowTitle').textContent = 'The kitchen is next';
       $('nowText').textContent = 'That is the story so far. Keep growing: you will need everyone.';
     } else if (v) {
       $('nowTitle').textContent = 'Someone is coming';
@@ -198,9 +236,10 @@ function boot(): void {
     } else if (open) {
       $('nowTitle').textContent = open.title;
       $('nowText').textContent = `${open.who.name}, ${open.who.job}`;
-      $('nowMore').textContent = 'Read the memo';
+      $('nowMore').textContent = 'Memo';
       if (open.offer === 'digging') {
-        $('nowText').textContent = 'Collect soil and dig your first chamber.';
+        $('nowText').textContent = 'Collect soil and open your first floor.';
+        $('nowMore').textContent = 'Open the nest plan';
         share = c.soil / c.housingCost;
       }
     } else {
@@ -212,7 +251,6 @@ function boot(): void {
     $('bar').hidden = share < 0;
     ($('bar').firstElementChild as HTMLElement).style.width = `${Math.min(100, Math.max(0, share * 100))}%`;
     const { war } = c;
-    $('warBox').hidden = !war;
     if (war) {
       const coming = war.raiders + war.toSend;
       $('warNews').textContent = war.taken
@@ -224,12 +262,32 @@ function boot(): void {
       $('march').hidden = !c.canMarch;
       press($('march'), war.march);
       $('march').textContent = war.march ? 'Call them back' : 'March on their nest';
+      $('march').classList.toggle('can', !war.march);
       $('visit').textContent = war.taken ? 'See the branch' : war.alarm >= 0 ? 'See the raid' : 'See their nest';
       if (war.underway && !raiding && !reading) say('Raid! Consolidated is coming for the food.');
       raiding = war.underway;
     }
-    $('nestBox').hidden = !c.unlocked('digging');
-    $('staffBox').hidden = !RANKS.some((r) => c.ranks[r.id]) && !c.traits.size;
+    paintYard();
+    const alerts: Record<Dept, string> = {
+      nest: !c.housingMaxed && c.soil >= c.housingCost ? '1' : '',
+      team: String(RANKS.filter((r) => c.ranks[r.id] > 0 && c.food >= c.rankCost(r.id)).length || ''),
+      yard: c.world.strike ? '!' : '',
+      guard: war?.underway || war?.march ? '!' : '',
+    };
+    const ready: Record<Dept, boolean> = {
+      nest: c.unlocked('digging'),
+      team: RANKS.some((r) => c.ranks[r.id]) || c.traits.size > 0,
+      yard: c.unlocked('counting'),
+      guard: !!war,
+    };
+    for (const b of deptButtons) {
+      const d = b.dataset.dept as Dept;
+      b.hidden = !ready[d];
+      const dot = b.querySelector<HTMLElement>('.dot')!;
+      dot.hidden = !alerts[d];
+      dot.textContent = alerts[d];
+    }
+    if (dept && !ready[dept]) openDept('');
   };
 
   const welcomeBack = (seconds: number) => {
@@ -240,28 +298,41 @@ function boot(): void {
   const save = () => store(encode(colony));
 
   // ------------------------------------------------------------- panel
-  /** Puts whoever taught an ability next to its card. */
-  const staffed = (id: RankId | TraitId, el: HTMLElement) => {
+  /** A staff badge for whoever taught an ability. */
+  const badge = (id: RankId | TraitId, title: string) => {
     const { who } = BEATS[introducedBy(id)];
     const row = document.createElement('div');
-    row.className = 'staff';
+    row.className = 'badge';
     const face = document.createElement('div');
     face.innerHTML = portrait(who);
-    face.title = who.name;
-    row.append(face, el);
-    return row;
+    const text = document.createElement('div');
+    const [name, job, effect] = ['b', 'small', 'span'].map((t) => text.appendChild(document.createElement(t)));
+    name.textContent = title;
+    job.textContent = who.name;
+    row.append(face, text);
+    return { row, name, job, effect };
   };
   const rankCards = RANKS.map((r) => {
-    const c = card(r.species, () => {
+    const c = badge(r.id, r.name);
+    const pips = document.createElement('div');
+    pips.className = 'pips';
+    for (let k = 0; k < r.max; k++) pips.append(document.createElement('i'));
+    c.effect.after(pips);
+    const el = document.createElement('button');
+    el.className = 'buy';
+    const [word, cost] = ['b', 'em'].map((t) => el.appendChild(document.createElement(t)));
+    word.textContent = 'Promote';
+    el.setAttribute('aria-label', `Promote ${c.job.textContent}, ${r.name}`);
+    el.addEventListener('click', () => {
       if (colony.buyRank(r.id)) paint();
     });
-    return { r, row: staffed(r.id, c.el), ...c };
+    c.row.append(el);
+    return { r, el, cost, word, pips, ...c };
   });
   const traitCards = TRAITS.map((t) => {
-    const el = document.createElement('div');
-    el.className = 'owned';
-    el.append(Object.assign(document.createElement('b'), { textContent: t.name }), t.effect);
-    return { t, row: staffed(t.id, el) };
+    const c = badge(t.id, t.name);
+    c.effect.textContent = t.effect;
+    return { t, ...c };
   });
   /** Swaps children only when the list really changes, so focus and hover survive. */
   const fill = (box: HTMLElement, items: HTMLElement[]) => {
@@ -286,7 +357,7 @@ function boot(): void {
     $<HTMLInputElement>('diggers').value = String(Math.round(c.diggers * 100));
     $('diggersOut').textContent = `${Math.round(c.diggers * 100)}%`;
     press($('laying'), c.laying);
-    $('laying').textContent = c.laying ? 'Queen is laying' : 'Queen is resting';
+    $('layingText').textContent = c.laying ? 'Queen is hiring' : 'Hiring freeze';
 
     const seen = rankCards.filter((k) => c.ranks[k.r.id] > 0);
     fill($('ranks'), seen.map((k) => k.row));
@@ -294,14 +365,18 @@ function boot(): void {
       const rank = c.ranks[k.r.id];
       const maxed = rank >= k.r.max;
       const cost = c.rankCost(k.r.id);
-      k.name.textContent = rank ? `${k.r.name} ${rank}` : k.r.name;
       k.effect.textContent = maxed ? k.r.effect(rank) : `${k.r.effect(rank).split(',')[0].replace(/ .*/, '')} → ${k.r.effect(rank + 1)}`;
-      k.cost.textContent = maxed ? 'Fully evolved' : fmt(cost);
+      [...k.pips.children].forEach((p, n) => p.classList.toggle('on', n < rank));
+      k.word.textContent = maxed ? 'Top of' : 'Promote';
+      k.cost.textContent = maxed ? 'the ladder' : fmt(cost);
       price(k.el, maxed ? 0 : c.food, maxed ? 1 : cost);
     }
     fill($('owned'), traitCards.filter((k) => c.traits.has(k.t.id)).map((k) => k.row));
+    $('ownedTitle').hidden = !c.traits.size;
 
-    $('crumbs').textContent = view.inside ? 'Drag to look around' : c.crumbs ? `${c.crumbs} crumb${c.crumbs === 1 ? '' : 's'}: click the ground` : 'More crumbs soon';
+    $('crumbText').textContent = c.crumbs ? 'Tap the ground to drop a crumb' : 'More crumbs soon';
+    $('crumbs').hidden = view.inside;
+    [...$('crumbs').querySelectorAll('i')].forEach((p, n) => p.classList.toggle('on', n < c.crumbs));
     canvas.style.cursor = view.inside ? 'grab' : 'crosshair';
   };
 
@@ -365,11 +440,6 @@ function boot(): void {
   $('home').addEventListener('click', () => {
     follow(false);
     view.resetCamera();
-  });
-  $('open').addEventListener('click', () => {
-    const on = $('panel').classList.toggle('open');
-    $('open').setAttribute('aria-expanded', String(on));
-    press($('open'), on);
   });
 
   // -------------------------------------------------------------- menu
@@ -458,8 +528,26 @@ function boot(): void {
     const still = Math.hypot(e.clientX - down.x, e.clientY - down.y) < 6;
     down = undefined;
     if (!still || view.inside) return;
+    const bug = view.tags.map((t) => ({ t, d: Math.hypot(t.x - e.clientX, t.y - e.clientY) })).sort((a, b) => a.d - b.d)[0];
     const p = view.pick(e.clientX, e.clientY);
+    const w = colony.world;
+    const hit = bug && bug.d < 34 ? bug.t.bug : p && w.bugs?.list.find((b) => b.seen && w.isKnown(b.x, b.y) && Math.hypot(b.x - p.x, b.y - p.y) < b.type.radius + 2);
+    if (hit) {
+      const n = w.sendStrike(hit);
+      const name = hit.type.id === 'landlord' ? hit.type.name : `the ${hit.type.name}`;
+      say(`${n} staff${colony.soldiers ? ' and every guard' : ''} sent after ${name}.`);
+      paint();
+      return;
+    }
     if (!p) return;
+    if (!w.isKnown(p.x, p.y)) {
+      if (!colony.unlocked('counting')) say('Nobody has charted that yet. One thing at a time.');
+      else if (w.survey) say('The survey party is still out. One expense claim at a time.');
+      else if (w.sendSurvey(p.x, p.y)) say('Survey party sent into the mist.');
+      else say('Nobody is free to go. Try again in a moment.');
+      paint();
+      return;
+    }
     const result = colony.dropCrumbs(p.x, p.y);
     if (result === 'empty') say('Out of crumbs. More in a few seconds.');
     if (result === 'blocked') say('No room for a crumb there.');
@@ -476,6 +564,26 @@ function boot(): void {
     if (document.hidden) save();
   });
 
+  // Camera shortcuts for screenshots while developing.
+  if (import.meta.env.MODE === 'shots')
+    Object.assign(window, {
+      __look: (x: number, y: number, back: number, up: number) => {
+        view.controls.target.set(x, 0, y);
+        view.camera.position.set(x, up, y + back);
+      },
+      __zoo: () => {
+        const list = colony.world.bugs!.list;
+        list.length = 0;
+        Object.values(BUGS).forEach((type, k) => {
+          const x = type.id === 'landlord' ? -4 : (k % 5) * 9 - 26;
+          const y = type.id === 'landlord' ? 8 : 34 + Math.floor(k / 5) * 9;
+          list.push({ id: 900 + k, type, x, y, px: x, py: y, hx: x, hy: y, h: 0.5, hp: 1e9, max: 1e9, clock: 0, goal: 0, calm: 0, seen: true, meals: 3, lift: type.id === 'downsizer' ? 1.5 : 0 });
+        });
+        speed = 0;
+        view.controls.target.set(-6, 0, 30);
+        view.camera.position.set(-2, 24, 66);
+      },
+    });
   let last = performance.now();
   let pending = 0;
   let frames = 0;
@@ -483,6 +591,20 @@ function boot(): void {
   let steps = 0;
   let statsAt = last;
   let paintAt = 0;
+  let newsAt = 0;
+  let before = 0;
+  const wire = (now: number) => {
+    if (now - newsAt < 9000 && newsAt) return;
+    newsAt = now;
+    $('news').textContent = headline(colony);
+    const p = sharePrice(colony);
+    const up = before ? (p / before - 1) * 100 : 0;
+    before = p;
+    $('quote').textContent = `QNCO ${p.toFixed(2)} ${up < -0.05 ? '▼' : '▲'} ${Math.abs(up).toFixed(1)}%`;
+    const { war } = colony;
+    $('rivalQuote').hidden = !war || war.taken;
+    if (war) $('rivalQuote').textContent = `CNSD ${((war.health / WAR.nestHealth) * 88 - war.kills * 0.004 + 4).toFixed(2)} ▼`;
+  };
   const frame = (now: number) => {
     const gap = (now - last) / 1000;
     last = now;
@@ -499,7 +621,7 @@ function boot(): void {
       if (performance.now() - t0 > 40) pending = Math.min(pending, CFG.dt * 0.99);
     }
     simMs += performance.now() - t0;
-    view.inset = innerWidth > 860 ? 346 : 0;
+    view.inset = innerWidth > 760 && dept ? -340 : 0;
     view.render(colony, pending / CFG.dt, real, speed > 0);
     const tag = $('tag');
     tag.hidden = !view.guestAt || view.inside;
@@ -507,10 +629,28 @@ function boot(): void {
       tag.textContent = colony.visitor.beat.who.name;
       tag.style.transform = `translate(${view.guestAt.x}px, ${view.guestAt.y}px) translate(-50%, -100%)`;
     }
+    const pool = $('tags');
+    while (pool.children.length < view.tags.length) pool.append(Object.assign(document.createElement('div'), { innerHTML: '<b></b><i></i>' }));
+    [...pool.children].forEach((el, k) => {
+      const t = view.tags[k];
+      const h = el as HTMLElement;
+      h.hidden = !t || view.inside;
+      if (!t) return;
+      const [name, bar] = el.children as unknown as HTMLElement[];
+      if (name.textContent !== t.bug.type.name) name.textContent = t.bug.type.name;
+      bar.style.setProperty('--p', String(Math.max(0, t.bug.hp / t.bug.max)));
+      h.classList.toggle('target', colony.world.strike === t.bug);
+      h.style.transform = `translate(${t.x}px, ${t.y}px) translate(-50%, -100%)`;
+    });
+    if (colony.fee) {
+      say(`A Consultant reached the nest and billed you ${fmt(colony.fee)} food.`);
+      colony.fee = 0;
+    }
     frames++;
     if (now - paintAt > 200) {
       paintAt = now;
       paint();
+      wire(now);
     }
     if (now - statsAt > 1000) {
       $('perf').textContent = `${Math.round((frames * 1000) / (now - statsAt))} fps, ${(steps ? simMs / steps : 0).toFixed(1)} ms/step`;

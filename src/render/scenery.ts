@@ -1,12 +1,14 @@
 import * as THREE from 'three';
+import { CFG } from '../sim/config';
 import { Rng } from '../sim/rng';
 import type { World } from '../sim/world';
 import { FOOD_COLORS } from './ants';
+import { misty } from './mist';
 import { groundHeight } from './terrain';
 
 const lambert = (color: string) => new THREE.MeshLambertMaterial({ color, flatShading: true });
 const PIECES = 46;
-const MAX_SOURCES = 32;
+const MAX_SOURCES = 110;
 
 /** Rocks, grass and the House. Built once per map. */
 export function buildScenery(world: World): THREE.Group {
@@ -17,7 +19,7 @@ export function buildScenery(world: World): THREE.Group {
   hole.position.y = 0.3;
   g.add(hole);
 
-  const rockMats = [lambert('#8f8b86'), lambert('#a39c92'), lambert('#7c7a7a')];
+  const rockMats = [lambert('#8f8b86'), lambert('#a39c92'), lambert('#7c7a7a')].map((m) => misty(m));
   for (const k of world.rocks) {
     const geo = new THREE.IcosahedronGeometry(1, 1);
     const p = geo.getAttribute('position');
@@ -34,13 +36,13 @@ export function buildScenery(world: World): THREE.Group {
     g.add(m);
   }
 
-  const pebbles = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.35, 0), lambert('#a8835c'), 500);
+  const pebbles = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.35, 0), misty(lambert('#a8835c')), 1500);
   const dummy = new THREE.Object3D();
-  for (let i = 0; i < 500; i++) {
+  for (let i = 0; i < 1500; i++) {
     const a = rng.range(0, 6.283);
-    const d = rng.range(12, 112);
+    const d = i < 500 ? rng.range(12, 112) : rng.range(112, 300);
     const x = Math.cos(a) * d;
-    const z = Math.sin(a) * d;
+    const z = Math.max(CFG.wallY + 6, Math.sin(a) * d);
     dummy.position.set(x, groundHeight(x, z), z);
     dummy.rotation.set(a, d, 0);
     dummy.scale.setScalar(rng.range(0.3, 0.9));
@@ -49,7 +51,7 @@ export function buildScenery(world: World): THREE.Group {
   }
   g.add(pebbles);
 
-  // Curved blades. The grass frames the clearing like a jungle.
+  // Curved blades. The clearing is framed by grass like a jungle, with clumps out on the lawn.
   const blade = new THREE.ConeGeometry(0.55, 1, 3, 5).translate(0, 0.5, 0);
   const bp = blade.getAttribute('position');
   for (let i = 0; i < bp.count; i++) {
@@ -57,15 +59,35 @@ export function buildScenery(world: World): THREE.Group {
     bp.setXYZ(i, bp.getX(i) + y * y * 0.32 * 14, y * 14, bp.getZ(i) * 0.5);
   }
   blade.computeVertexNormals();
-  const count = 2600;
-  const grass = new THREE.InstancedMesh(blade, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, flatShading: true }), count);
+  const count = 9000;
+  const half = world.half;
+  const room = (x: number, z: number) =>
+    Math.sin(x * 0.043 + 1) * Math.sin(z * 0.037 + 2) + Math.sin((x - z) * 0.021) * 0.5 < 0.35 && !world.onPatio(x, z, 3) && !world.rocks.some((k) => Math.hypot(k.x - x, k.y - z) < k.r);
+  const grass = new THREE.InstancedMesh(blade, misty(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, flatShading: true })), count);
   const c = new THREE.Color();
   for (let i = 0; i < count; i++) {
-    const a = rng.range(0, 6.283);
-    const d = 116 + Math.pow(rng.next(), 1.6) * 190;
-    dummy.position.set(Math.cos(a) * d, -0.5, Math.sin(a) * d);
+    let x = 0;
+    let z = 0;
+    // The first part grows on the map, the rest is the tall edge of the lawn.
+    const inner = i < 5200;
+    for (let t = 0; t < 30; t++) {
+      if (inner) {
+        // Clumps of a dozen or so, with room to walk between.
+        const clump = new Rng(Math.floor(i / 13) * 97 + 5 + t * 7919);
+        x = clump.range(-half + 6, half - 6) + rng.range(-5, 5);
+        z = clump.range(CFG.wallY + 12, half - 6) + rng.range(-5, 5);
+        if (Math.hypot(x, z) > 118 && room(x, z)) break;
+      } else {
+        x = rng.range(-half - 110, half + 110);
+        z = rng.range(CFG.wallY, half + 110);
+        if (Math.abs(x) > half - 1 || z > half - 1) break;
+      }
+      x = 0;
+      z = 5000;
+    }
+    dummy.position.set(x, inner ? groundHeight(x, z) - 0.3 : -0.8, z);
     dummy.rotation.set(0, rng.range(0, 6.283), 0);
-    const h = rng.range(0.5, 1.25);
+    const h = inner ? rng.range(0.25, 0.75) : rng.range(0.6, 1.4);
     dummy.scale.set(1, h, 1);
     dummy.updateMatrix();
     grass.setMatrixAt(i, dummy.matrix);
@@ -73,8 +95,8 @@ export function buildScenery(world: World): THREE.Group {
   }
   g.add(grass);
 
-  const lawn = new THREE.Mesh(new THREE.RingGeometry(114, 1400, 48).rotateX(-Math.PI / 2), lambert('#6f9a3e'));
-  lawn.position.y = -0.25;
+  const lawn = new THREE.Mesh(new THREE.RingGeometry((half - 2) * Math.SQRT2, 2400, 4, 1, Math.PI / 4).rotateX(-Math.PI / 2), misty(lambert('#6f9a3e')));
+  lawn.position.y = -1.5;
   g.add(lawn, house());
   return g;
 }
@@ -103,7 +125,11 @@ function house(): THREE.Group {
   }
   box(46, 84, 5, 0, 42, 60, trim);
   box(36, 76, 8, 0, 38, 60, lambert('#2f7f86'));
-  g.position.set(40, -2, -520);
+  // The gap under the door, and the step.
+  box(36, 2.2, 1, 0, 1.6, 64.6, new THREE.MeshBasicMaterial({ color: '#ffe9a8' }));
+  box(56, 1.6, 10, 0, 0.2, 66, lambert('#a9a196'));
+  g.scale.setScalar(2.1);
+  g.position.set(0, -1, CFG.wallY - 6 - 71 * 2.1);
   return g;
 }
 
@@ -115,7 +141,7 @@ export class FoodPiles {
 
   constructor() {
     const chunk = new THREE.DodecahedronGeometry(1, 0);
-    this.mesh = new THREE.InstancedMesh(chunk, new THREE.MeshLambertMaterial({ flatShading: true }), PIECES * MAX_SOURCES);
+    this.mesh = new THREE.InstancedMesh(chunk, misty(new THREE.MeshLambertMaterial({ flatShading: true })), PIECES * MAX_SOURCES);
     this.mesh.frustumCulled = false;
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.mesh.count = 0;

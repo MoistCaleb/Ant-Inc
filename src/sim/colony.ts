@@ -1,8 +1,9 @@
 import {
   CARRY, DIG, LAY, POWER, RANKS, SMELL, SPEED, TRAITS, VALUE, type RankId, type TraitId,
 } from './abilities';
+import type { Bugs } from './bugs';
 import { CFG } from './config';
-import { BEATS, BISCUIT_CHUNKS, beatIndex, introducedBy, type Beat, type Weather } from './story';
+import { ADDED_IN_3, BEATS, BISCUIT_CHUNKS, beatIndex, introducedBy, type Beat, type Weather } from './story';
 import { WAR, type War } from './war';
 import { World, type Source } from './world';
 
@@ -12,7 +13,7 @@ export const OFFLINE_CAP = 8 * 3600;
 export const OFFLINE_SHARE = 0.5;
 const CRUMB_CHARGES = 3;
 const CRUMB_REFILL = 15;
-const SAVE_VERSION = 2;
+const SAVE_VERSION = 3;
 /** Quiet time between story beats. */
 const BREATHER = 12;
 const VISITOR_START = 100;
@@ -39,7 +40,29 @@ export interface Save {
   offered: boolean;
   biscuit: number;
   soldiers: number;
+  known: string;
+  /** What is left of the food on the map. */
+  larder: { piles: number[]; bodies: number[][] };
+  bugs: { kills: number; eaten: number; evicted: boolean; depot: number; surveys: number };
   war: { health: number; kills: number; raids: number; lost: number; branch: number };
+}
+
+/** The explored map as text, six squares to a letter. */
+const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+function packBits(bits: Uint8Array): string {
+  let s = '';
+  for (let i = 0; i < bits.length; i += 6) {
+    let v = 0;
+    for (let k = 0; k < 6; k++) v |= (bits[i + k] ? 1 : 0) << k;
+    s += LETTERS[v];
+  }
+  return s;
+}
+function unpackBits(s: string, set: (k: number) => void): void {
+  for (let i = 0; i < s.length; i++) {
+    const v = LETTERS.indexOf(s[i]);
+    for (let k = 0; k < 6; k++) if (v >= 0 && (v >> k) & 1) set(i * 6 + k);
+  }
 }
 
 /** Someone walking up to the nest. */
@@ -174,8 +197,21 @@ export class Colony {
     if (b.offer === 'digging' && this.diggers === 0) this.diggers = 0.2;
     if (b.id === 'lou') this.dropBiscuit(1);
     if (b.id === 'rivals') this.openWar();
+    if (b.id === 'headhunters') this.openYard();
+    if (b.id === 'landlord') this.openYard().landlord();
     this.applyTraits();
     this.onMemo?.(b);
+  }
+
+  /** Food lost to the last consultant, for the interface to report. */
+  fee = 0;
+  private openYard(): Bugs {
+    const bugs = this.world.startBugs();
+    bugs.onFee = () => {
+      this.fee = Math.min(this.food * 0.08, this.foodRate * 45);
+      this.food -= this.fee;
+    };
+    return bugs;
   }
 
   private openWar(): War {
@@ -251,7 +287,7 @@ export class Colony {
   dropCrumbs(x: number, y: number): 'ok' | 'empty' | 'blocked' {
     if (this.crumbs < 1) return 'empty';
     // Worth a few seconds of income, so it helps without replacing foragers.
-    if (!this.world.addFood(x, y, Math.round(10 + this.foodRate * 6))) return 'blocked';
+    if (!this.world.addFood(x, y, Math.ceil((10 + this.foodRate * 6) / (this.world.traits.carry * this.world.traits.value)))) return 'blocked';
     this.crumbs--;
     return 'ok';
   }
@@ -272,7 +308,10 @@ export class Colony {
     t.medics = this.traits.has('medics');
     t.snap = this.traits.has('snap');
     t.bomb = this.traits.has('bomb');
+    t.mob = this.traits.has('mob') ? 2.5 : 1;
+    t.counting = this.traits.has('counting');
     if (this.traits.has('super')) this.world.openBranch();
+    if (this.traits.has('depot')) this.world.openDepot();
     t.moundRadius = 5 + this.housing * 0.35;
   }
 
@@ -338,6 +377,12 @@ export class Colony {
       chapter: this.chapter, offered: this.offered,
       biscuit: this.biscuitGone ? 0 : this.biscuit ? this.biscuit.amount / this.biscuitFull : 1,
       soldiers: this.soldiers,
+      known: packBits(this.world.known),
+      larder: this.world.larder,
+      bugs: {
+        kills: this.world.bugs?.kills ?? 0, eaten: this.world.bugs?.eaten ?? 0, evicted: this.world.bugs?.evicted ?? false,
+        depot: this.world.depotDelivered, surveys: this.world.surveys,
+      },
       war: {
         health: this.war?.health ?? WAR.nestHealth, kills: this.war?.kills ?? 0, raids: this.war?.raids ?? 0,
         lost: this.world.lost, branch: this.world.branchDelivered,
@@ -348,7 +393,7 @@ export class Colony {
   /** Rebuilds a colony. Bad or missing values fall back to safe ones; returns undefined if it is not a save at all. */
   static load(data: unknown): Colony | undefined {
     const d = data as Partial<Save> | null;
-    if (!d || typeof d !== 'object' || (d.v !== 1 && d.v !== SAVE_VERSION)) return undefined;
+    if (!d || typeof d !== 'object' || ![1, 2, SAVE_VERSION].includes(d.v as number)) return undefined;
     const num = (v: unknown, lo: number, hi: number, or: number) =>
       typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : or;
     const c = new Colony(Math.floor(num(d.seed, 1, 2 ** 31, 7)), Math.floor(num(d.ants, 1, CFG.maxAnts, 1)));
@@ -370,6 +415,8 @@ export class Colony {
       while (c.beat && c.beat.id !== 'house' && c.taken(c.beat)) c.chapter++;
     } else {
       c.chapter = Math.floor(num(d.chapter, 0, BEATS.length, 0));
+      // Version 2 did not have these beats yet, so later ones have moved along.
+      if (d.v === 2) for (const id of ADDED_IN_3) if (c.chapter >= beatIndex(id)) c.chapter++;
       c.offered = d.offered === true && c.chapter < BEATS.length;
     }
     const rivals = beatIndex('rivals');
@@ -379,10 +426,24 @@ export class Colony {
       war.taken = war.health <= 0;
       war.kills = Math.floor(num(d.war?.kills, 0, 1e9, 0));
       war.raids = Math.floor(num(d.war?.raids, 0, 1e6, 0));
-      c.world.lost = Math.floor(num(d.war?.lost, 0, 1e9, 0));
       c.world.branchDelivered = num(d.war?.branch, 0, 1e15, 0);
     }
     c.soldiers = num(d.soldiers, 0, 0.8, 0);
+    if (typeof d.known === 'string') unpackBits(d.known, (k) => k < c.world.known.length && c.world.setKnown(k));
+    // Saves from before the big map start with the ground they had.
+    else if (c.chapter > 3) c.world.reveal(0, 0, 112);
+    if (Array.isArray(d.larder?.piles)) c.world.restoreLarder(d.larder.piles, Array.isArray(d.larder.bodies) ? d.larder.bodies.slice(0, 40) : []);
+    c.world.surveys = Math.floor(num(d.bugs?.surveys, 0, 1e9, 0));
+    c.world.lost = Math.floor(num(d.war?.lost, 0, 1e9, 0));
+    const past = (id: string) => c.chapter > beatIndex(id) || (c.chapter === beatIndex(id) && c.offered);
+    if (past('headhunters')) {
+      const bugs = c.openYard();
+      bugs.kills = Math.floor(num(d.bugs?.kills, 0, 1e9, 0));
+      bugs.eaten = Math.floor(num(d.bugs?.eaten, 0, 1e9, 0));
+      bugs.evicted = d.bugs?.evicted === true;
+      if (past('landlord')) bugs.landlord();
+    }
+    c.world.depotDelivered = num(d.bugs?.depot, 0, 1e15, 0);
     c.applyTraits();
     const lou = beatIndex('lou');
     const share = num(d.biscuit, 0, 1, 1);

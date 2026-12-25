@@ -103,17 +103,17 @@ class Site {
     this.group.rotation.y = Math.atan2(-war.at.x, -war.at.y);
     const text = war.taken ? (ours ? 'QUEEN & CO.|Branch no. 2' : 'UNDER NEW|MANAGEMENT') : 'CONSOLIDATED|COLONIES';
     // Drawn again once the lettering has loaded.
-    const key = text + document.fonts.check('800 20px Archivo');
+    const key = text + document.fonts.check("900 20px 'Big Shoulders Display'");
     if (key === this.shown) return;
     this.shown = key;
     const g = this.canvas.getContext('2d')!;
-    g.fillStyle = war.taken ? '#ffc81f' : RIVAL_COLOR;
+    g.fillStyle = war.taken ? '#1d3c7c' : RIVAL_COLOR;
     g.fillRect(0, 0, 640, 256);
-    g.fillStyle = war.taken ? '#1d1712' : '#ffffff';
+    g.fillStyle = '#ffffff';
     g.textAlign = 'center';
     text.split('|').forEach((line, i) => {
-      let size = 92;
-      do g.font = `800 ${size}px Archivo, Arial, sans-serif`;
+      let size = 118;
+      do g.font = `900 ${size}px 'Big Shoulders Display', Impact, sans-serif`;
       while (g.measureText(line).width > 580 && --size > 30);
       g.fillText(line, 320, 112 + i * 100);
     });
@@ -151,7 +151,7 @@ export class Battle {
       const y = groundHeight(x, z);
       this.phase[j] = (this.phase[j] + Math.min(1, Math.hypot(x - t[o], z - t[o + 2])) * 5.5) % (Math.PI * 2);
       t.set([x, y, z, h], o);
-      s.set([this.phase[j], 1.1, war.loot[j] > 0 ? 2 : 0, Math.atan2(groundHeight(x + Math.cos(h) * 0.5, z + Math.sin(h) * 0.5) - y, 0.5)], o);
+      s.set([this.phase[j], 1.1, 40 + (war.loot[j] > 0 ? 2 : 0), Math.atan2(groundHeight(x + Math.cos(h) * 0.5, z + Math.sin(h) * 0.5) - y, 0.5)], o);
     }
     this.foes.commit(n, near);
   }

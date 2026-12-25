@@ -1,8 +1,32 @@
 import { RANKS, TRAITS } from '../src/sim/abilities';
 import { EGG_COST, type Colony } from '../src/sim/colony';
 
+/** Surveys the nearest edge of the map, leaning north, and hunts whatever the colony can handle. */
+function explore(c: Colony): void {
+  const w = c.world;
+  if (!w.survey && c.unlocked('counting') && w.count > 10) {
+    let best = Infinity;
+    let at = { x: 0, y: 0 };
+    for (let k = 0; k < w.known.length; k++) {
+      if (w.known[k]) continue;
+      const x = ((k % w.mapSize) + 0.5) * 8 - w.half;
+      const y = (Math.floor(k / w.mapSize) + 0.5) * 8 - w.half;
+      if (y < -278) continue;
+      const d = Math.hypot(x, y) + y * 0.3;
+      if (d < best) [best, at] = [d, { x, y }];
+    }
+    if (best < Infinity) w.sendSurvey(at.x * 1.08, at.y * 1.08);
+  }
+  if (!w.strike && w.bugs && !c.war?.underway && !c.marching) {
+    const army = Math.min(90, w.count * 0.3) * 0.6 * w.traits.mob + w.count * w.traits.soldiers * w.traits.power;
+    const prey = w.bugs.list.filter((b) => w.isKnown(b.x, b.y) && b.seen && b.hp < army * 80).sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))[0];
+    if (prey) w.sendStrike(prey);
+  }
+}
+
 /** A simple player: digs when it can, takes up the current offer first, then buys whatever is cheapest. */
 export function autoplay(c: Colony): boolean {
+  explore(c);
   if (c.canMarch) c.marching = true;
   if (c.digChamber()) return true;
   const offer = c.offered && c.beat?.offer;

@@ -5,10 +5,13 @@ import { HATCH_SECONDS, type Colony } from '../sim/colony';
 import { State, type World } from '../sim/world';
 import { groundHeight } from './terrain';
 
-export const FOOD_COLORS = ['#fff6e0', '#e9a23b', '#d8324a'].map((c) => new THREE.Color(c));
+export const FOOD_COLORS = ['#fff6e0', '#e9a23b', '#d8324a', '#8fae5a'].map((c) => new THREE.Color(c));
 
-/** Cargo number for soil. 1 to 3 are the food kinds. */
-export const SOIL = 4;
+/** Cargo number for soil. 1 to 4 are the food kinds. */
+export const SOIL = 5;
+/** What an ant is dressed as. Added to its cargo number, times ten. */
+export const ROLE = { office: 0, digger: 1, soldier: 2, survey: 3, bare: 4 } as const;
+const HAT = 8;
 /** Marks belly corners in the leg attribute, so the shader can swell them. */
 const BELLY = 9;
 
@@ -26,7 +29,7 @@ const BODY = new THREE.Color('#4a2016');
 const DARK = new THREE.Color('#2c120d');
 
 /** Adds the colour and leg attributes every ant part needs. leg = [phase, how far it swings]. */
-function part(g: THREE.BufferGeometry, color: THREE.Color, leg?: (x: number, y: number, z: number) => [number, number]) {
+export function part(g: THREE.BufferGeometry, color: THREE.Color, leg?: (x: number, y: number, z: number) => [number, number]) {
   const geo = g.index ? g.toNonIndexed() : g;
   const p = geo.getAttribute('position');
   const col = new Float32Array(p.count * 3);
@@ -41,7 +44,7 @@ function part(g: THREE.BufferGeometry, color: THREE.Color, leg?: (x: number, y: 
   return geo;
 }
 
-function stick(a: THREE.Vector3, b: THREE.Vector3, r: number): THREE.BufferGeometry {
+export function stick(a: THREE.Vector3, b: THREE.Vector3, r: number): THREE.BufferGeometry {
   const len = a.distanceTo(b);
   const g = new THREE.CylinderGeometry(r * 0.7, r, len, 3, 1, true);
   const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
@@ -49,7 +52,7 @@ function stick(a: THREE.Vector3, b: THREE.Vector3, r: number): THREE.BufferGeome
 }
 
 /** An ant about 1.2 units long, facing +x, standing on y = 0. */
-function antGeometry(detail: number): THREE.BufferGeometry {
+export function antGeometry(detail: number): THREE.BufferGeometry {
   const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   const blob = (r: number, sx: number, sy: number, sz: number, x: number, y: number, c: THREE.Color, belly = false) =>
     part(new THREE.IcosahedronGeometry(r, detail).scale(sx, sy, sz).translate(x, y, 0), c, belly ? () => [BELLY, 0] : undefined);
@@ -75,32 +78,54 @@ function antGeometry(detail: number): THREE.BufferGeometry {
       parts.push(part(stick(v(0.66, 0.52, side * 0.17), v(0.84, 0.4, side * 0.22), 0.016), DARK));
       parts.push(part(stick(v(0.5, 0.27, side * 0.08), v(0.66, 0.25, side * 0.02), 0.03), DARK));
     }
+  // A white collar and a hat. The shader decides who wears what.
+  parts.push(part(new THREE.CylinderGeometry(0.115, 0.15, 0.07, 8, 1, true).rotateZ(-1.35).translate(0.2, 0.31, 0), DARK, () => [HAT - 1, 0]));
+  parts.push(part(new THREE.SphereGeometry(0.175, 8, 3, 0, Math.PI * 2, 0, Math.PI / 2).translate(0.37, 0.41, 0), DARK, () => [HAT, 0]));
+  parts.push(part(new THREE.CylinderGeometry(0.235, 0.235, 0.03, 9).translate(0.4, 0.415, 0), DARK, () => [HAT, 0]));
   return mergeGeometries(parts);
 }
 
+/** A briefcase, held in the jaws on the way to work. */
+function caseGeometry(): THREE.BufferGeometry {
+  const c = (hex: string) => new THREE.Color(hex);
+  return mergeGeometries([
+    part(new THREE.BoxGeometry(0.3, 0.24, 0.1).translate(0.78, 0.17, 0), c('#6b4426')),
+    part(new THREE.BoxGeometry(0.12, 0.04, 0.04).translate(0.78, 0.31, 0), c('#24160d')),
+    part(new THREE.BoxGeometry(0.05, 0.05, 0.12).translate(0.78, 0.23, 0), c('#ffc81f')),
+  ])!;
+}
+
 /** Moves geometry per ant on the graphics card. aT = x, y, z, heading. aS = walk phase, size, cargo, pitch. */
-function animate(mat: THREE.Material, kind: 'ant' | 'crumb' | 'shadow', look: Look): void {
+function animate(mat: THREE.Material, kind: 'ant' | 'crumb' | 'shadow' | 'case', look: Look): void {
   mat.customProgramCacheKey = () => `ants-${kind}`;
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uCrop: look.crop, uSilver: look.silver, uLoad: look.load, uSwell: look.swell, uCoat: look.coat, uCoated: look.coated });
     const body = {
       ant: `// Silver hairs grow on the back only.
             vColor.rgb = mix(vColor.rgb, vec3(0.72, 0.75, 0.80), uSilver * smoothstep(0.32, 0.46, position.y) * step(aLeg.y, 0.01));
-            // Soldiers are the only ants drawn between these sizes. They get the big heads.
-            if (aS.y > 1.5 && aS.y < 2.0 && aLeg.y < 0.01 && position.x > 0.2) {
+            // Hats, collars, and big heads for soldiers.
+            if (aLeg.x > 6.5 && aLeg.x < 8.5) {
+              if (aLeg.x < 7.5) { vColor.rgb = vec3(0.95); if (role > 3.5) transformed *= 0.0; }
+              else {
+                vColor.rgb = role < 1.5 ? vec3(1.0, 0.72, 0.02) : role < 2.5 ? vec3(0.03, 0.05, 0.12) : vec3(0.05, 0.42, 0.62);
+                if (role < 0.5 || role > 3.5) transformed *= 0.0;
+              }
+            }
+            if (role > 1.5 && role < 2.5 && aLeg.y < 0.01 && position.x > 0.2) {
               transformed = vec3(0.25, 0.3, 0.0) + (transformed - vec3(0.25, 0.3, 0.0)) * vec3(1.5, 1.6, 1.8);
             }
             if (aLeg.x > 8.5) {
-              float full = aS.z > 0.5 && aS.z < 3.5 ? uCrop : 0.0;
+              float full = cargo > 0.5 && cargo < 4.5 ? uCrop : 0.0;
               vec3 waist = vec3(-0.2, 0.3, 0.0);
               transformed = waist + (transformed - waist) * (1.0 + full * 0.4 + uSwell);
               vColor.rgb = mix(vColor.rgb, vec3(1.0, 0.45, 0.02), full * 0.85);
             }
-            vColor.rgb = mix(vColor.rgb, uCoat, uCoated * step(aLeg.y, 0.01));
+            if (aLeg.x < 6.5 || aLeg.x > 8.5) vColor.rgb = mix(vColor.rgb, uCoat, uCoated * step(aLeg.y, 0.01));
             transformed.x += sin(aS.x + aLeg.x) * aLeg.y * 0.17;
             transformed.y += max(0.0, cos(aS.x + aLeg.x)) * aLeg.y * 0.13;
             transformed *= aS.y;`,
-      crumb: `transformed = (transformed * uLoad + vec3(0.6 + 0.12 * uLoad, 0.42, 0.0)) * (aS.z > 0.5 ? aS.y : 0.0);`,
+      crumb: `transformed = (transformed * uLoad + vec3(0.6 + 0.12 * uLoad, 0.42, 0.0)) * (cargo > 0.5 ? aS.y : 0.0);`,
+      case: `transformed *= cargo < 0.5 && role < 0.5 ? aS.y : 0.0;`,
       shadow: `transformed *= aS.y;`,
     }[kind];
     s.vertexShader = s.vertexShader
@@ -117,8 +142,10 @@ function animate(mat: THREE.Material, kind: 'ant' | 'crumb' | 'shadow', look: Lo
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
+        float role = floor(aS.z / 10.0 + 0.01);
+        float cargo = aS.z - role * 10.0;
         ${body}
-        ${kind === 'crumb' ? 'vKind = aS.z;' : ''}
+        ${kind === 'crumb' ? 'vKind = cargo;' : ''}
         float cp = cos(aS.w), sp = sin(aS.w);
         transformed.xy = vec2(transformed.x * cp - transformed.y * sp, transformed.x * sp + transformed.y * cp);
         float ch = cos(aT.w), sh = sin(aT.w);
@@ -126,12 +153,12 @@ function animate(mat: THREE.Material, kind: 'ant' | 'crumb' | 'shadow', look: Lo
         transformed += aT.xyz;`,
       );
     if (kind === 'crumb') {
-      const [a, b, c] = FOOD_COLORS.map((k) => `vec3(${k.r.toFixed(3)}, ${k.g.toFixed(3)}, ${k.b.toFixed(3)})`);
+      const [a, b, c, d] = FOOD_COLORS.map((k) => `vec3(${k.r.toFixed(3)}, ${k.g.toFixed(3)}, ${k.b.toFixed(3)})`);
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying float vKind;')
         .replace(
           '#include <color_fragment>',
-          `#include <color_fragment>\ndiffuseColor.rgb = vKind < 1.5 ? ${a} : (vKind < 2.5 ? ${b} : (vKind < 3.5 ? ${c} : vec3(0.20, 0.09, 0.035)));`,
+          `#include <color_fragment>\ndiffuseColor.rgb = vKind < 1.5 ? ${a} : (vKind < 2.5 ? ${b} : (vKind < 3.5 ? ${c} : (vKind < 4.5 ? ${d} : vec3(0.20, 0.09, 0.035))));`,
         );
     }
   };
@@ -148,19 +175,26 @@ export class AntBatch {
   private readonly geometries: THREE.InstancedBufferGeometry[] = [];
   private readonly near: THREE.Mesh;
   private readonly far: THREE.Mesh;
+  private readonly cases?: THREE.Mesh;
 
-  constructor(readonly max: number, shadows = true) {
+  /** Other creatures can use the same walk by bringing their own shape. */
+  constructor(readonly max: number, shadows = true, shape?: THREE.BufferGeometry) {
     this.t = new Float32Array(max * 4);
     this.s = new Float32Array(max * 4);
     this.at = new THREE.InstancedBufferAttribute(this.t, 4).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
     this.as = new THREE.InstancedBufferAttribute(this.s, 4).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
     const antMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     animate(antMat, 'ant', this.look);
-    this.near = this.add(antGeometry(1), antMat);
-    this.far = this.add(antGeometry(0), antMat);
+    this.near = this.add(shape ?? antGeometry(1), antMat);
+    this.far = shape ? this.near : this.add(antGeometry(0), antMat);
     const crumbMat = new THREE.MeshLambertMaterial({ flatShading: true });
     animate(crumbMat, 'crumb', this.look);
-    this.add(new THREE.IcosahedronGeometry(0.24, 0), crumbMat);
+    if (!shape) {
+      this.add(new THREE.IcosahedronGeometry(0.24, 0), crumbMat);
+      const caseMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+      animate(caseMat, 'case', this.look);
+      this.cases = this.add(caseGeometry(), caseMat);
+    }
     if (!shadows) return;
     const shadowMat = new THREE.MeshBasicMaterial({ color: '#2a1408', transparent: true, opacity: 0.3, depthWrite: false });
     animate(shadowMat, 'shadow', this.look);
@@ -187,8 +221,10 @@ export class AntBatch {
       a.needsUpdate = true;
     }
     for (const g of this.geometries) g.instanceCount = count;
+    if (this.near === this.far) return;
     this.near.visible = detailed;
     this.far.visible = !detailed;
+    if (this.cases) this.cases.visible = detailed;
   }
 }
 
@@ -222,7 +258,8 @@ export class Ants {
       t[o + 3] = h;
       s[o] = this.phase[i];
       s[o + 1] = st === State.Inside ? 0 : (st === State.Patrol ? 1.55 : 1) + ((i * 37) % 17) * 0.012;
-      s[o + 2] = st === State.CarryHome ? w.cargo[i] + 1 : st === State.Dump && w.load[i] > 0 ? SOIL : 0;
+      const role = st === State.Patrol ? ROLE.soldier : st === State.Survey ? ROLE.survey : w.isDigger(i) ? ROLE.digger : ROLE.office;
+      s[o + 2] = role * 10 + (st === State.CarryHome ? w.cargo[i] + 1 : st === State.Dump && w.load[i] > 0 ? SOIL : 0);
       s[o + 3] = Math.atan2(groundHeight(ax, az) - y, 0.5);
     }
     this.batch.commit(w.count, cameraDistance < 45);

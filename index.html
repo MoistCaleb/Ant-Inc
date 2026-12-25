@@ -3,68 +3,84 @@
 <head>
 <meta charset="utf-8">
 <title>Queen & Co.</title>
-<meta name="claude:search" content="A playable 3D incremental ant colony game with a corporate theme. Grow from one ant: the queen lays eggs, diggers carve out chambers, foragers form winding trails, and specialists of real ant species arrive one by one with a story, a problem and an ability to teach, building to a biscuit falling from the House and a war with a rival colony. Switch between the surface and a cutaway of the nest. An idle, clicker-style ant farm.">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,500..800&display=swap">
+<meta name="claude:search" content="A playable 3D incremental ant colony game and parody of corporate America. Grow a company from one ant: a queen hires, foragers with briefcases form winding trails, survey parties chart a large misty yard, strike teams bring down predatory bugs, and real ant species arrive one by one with a story and an ability. Fight a rival colony and work toward the House. Idle, clicker-style ant farm with a red, white and blue interface.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Public+Sans:ital,wght@0,500;0,600;0,700;0,800;1,500&display=swap">
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-food" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15 7 7l6-3 6 4 1 7-6 5H8z"/><path d="m7 7 5 4 7-3M12 11l1 9"/></symbol><symbol id="i-soil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 19h20L15 8l-3 3-3-3z"/><path d="M9 15h.01M14 16h.01"/></symbol><symbol id="i-ants" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="13" r="3.5"/><circle cx="12" cy="12" r="2"/><circle cx="17.5" cy="11" r="2.8"/><path d="m11 10-2-5M13 10l2-5M11 14l-2 5M13 14l2 5M19.500 9l2-3"/></symbol><symbol id="i-nest" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v6M12 9c-5 0-8 1-8 4s3 3 8 3 8 0 8-3-3-4-8-4zM12 16v5M7 21h10"/></symbol><symbol id="i-team" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="6" width="14" height="15" rx="2"/><path d="M12 2v6M9 17c0-3 6-3 6 0"/><circle cx="12" cy="12" r="1.800"/></symbol><symbol id="i-yard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/></symbol><symbol id="i-guard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.500 7.500 8 9 4.500-1.500 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></symbol><symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h16"/></symbol><symbol id="i-inside" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 4l9 7M6 10v10h12V10M10 20v-5h4v5"/></symbol><symbol id="i-follow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></symbol><symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><circle cx="12" cy="12" r="1.500"/></symbol><symbol id="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 6 12 12M18 6 6 18"/></symbol></svg>
 <canvas id="view" aria-label="3D view of the ant colony"></canvas>
-<header>
+<div id="tag" hidden></div>
+<div id="tags" aria-hidden="true"></div>
+<header id="wire">
   <h1>Queen &amp; Co.</h1>
-  <dl>
-    <div><dt>Food</dt><dd id="food">0</dd><small id="foodRate"></small></div>
-    <div><dt>Soil</dt><dd id="soil">0</dd><small id="soilRate"></small></div>
-    <div><dt>Ants</dt><dd id="ants">1</dd><small id="eggs"></small></div>
-  </dl>
+  <p id="quote"></p>
+  <p id="rivalQuote" hidden></p>
+  <p id="news"></p>
 </header>
-<aside id="panel" aria-label="Colony">
-  <section id="now" aria-live="polite">
-    <h2 id="act"></h2>
-    <div id="nowCard"><div id="nowFace"></div><div><b id="nowTitle"></b><p id="nowText"></p></div></div>
-    <div id="bar"><i></i></div>
-    <p id="trouble"></p>
-    <button class="buy" id="nowBuy"><b></b><em></em><span></span></button>
-    <button id="nowMore"></button>
-  </section>
-  <section id="nestBox">
-    <h2>Nest</h2>
-    <button class="buy" id="dig"><b>Dig a chamber</b><span id="digEffect"></span><em id="digCost"></em></button>
-    <label for="diggers"><span>Diggers <output id="diggersOut" for="diggers"></output></span>
+<dl id="stats">
+  <div><svg class="ic" aria-hidden="true"><use href="#i-food"/></svg><dt>Food</dt><dd id="food">0</dd><small id="foodRate"></small></div>
+  <div><svg class="ic" aria-hidden="true"><use href="#i-soil"/></svg><dt>Soil</dt><dd id="soil">0</dd><small id="soilRate"></small></div>
+  <div><svg class="ic" aria-hidden="true"><use href="#i-ants"/></svg><dt>Staff</dt><dd id="ants">1</dd><small id="eggs"></small></div>
+</dl>
+<section id="now" aria-live="polite">
+  <p id="act"></p>
+  <div id="nowCard"><div id="nowFace"></div><div><h2 id="nowTitle"></h2><p id="nowText"></p></div></div>
+  <div id="bar"><i></i></div>
+  <p id="trouble"></p>
+  <div class="row"><button class="buy" id="nowBuy"><b></b><em></em></button><button id="nowMore"></button></div>
+</section>
+<aside id="sheet" hidden aria-labelledby="sheetTitle">
+  <div id="sheetTop"><h2 id="sheetTitle"></h2><button id="sheetClose" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+  <section data-dept="nest">
+    <button class="buy" id="dig"><b>Open a new floor</b><em id="digCost"></em><span id="digEffect"></span></button>
+    <label for="diggers"><span>Staff on digging <output id="diggersOut" for="diggers"></output></span>
       <input id="diggers" type="range" min="0" max="80" step="5"></label>
-    <button id="laying" aria-pressed="true">Queen is laying</button>
+    <button id="laying" class="switch" aria-pressed="true"><span id="layingText"></span></button>
   </section>
-  <section id="warBox" hidden>
-    <h2>Security</h2>
-    <p id="warNews"></p>
-    <label for="soldiers" id="soldierRow"><span>Soldiers <output id="soldiersOut" for="soldiers"></output></span>
-      <input id="soldiers" type="range" min="0" max="80" step="5"></label>
-    <button id="march" aria-pressed="false">March on their nest</button>
-    <button id="visit">See their nest</button>
-  </section>
-  <section id="staffBox">
-    <h2>Staff</h2>
+  <section data-dept="team">
     <div id="ranks"></div>
+    <h3 id="ownedTitle">Signed for life</h3>
     <div id="owned"></div>
+  </section>
+  <section data-dept="yard">
+    <div class="figure"><strong id="charted"></strong><span>of the yard charted</span></div>
+    <p id="surveyNews"></p>
+    <p id="strikeNews"></p>
+    <button id="callOff" hidden>Call off the strike team</button>
+    <h3 id="wantedTitle">Known competitors</h3>
+    <div id="wanted"></div>
+  </section>
+  <section data-dept="guard">
+    <p id="warNews"></p>
+    <label for="soldiers" id="soldierRow"><span>Staff on guard <output id="soldiersOut" for="soldiers"></output></span>
+      <input id="soldiers" type="range" min="0" max="80" step="5"></label>
+    <button id="march" class="buy can" aria-pressed="false">March on their nest</button>
+    <button id="visit">See their nest</button>
   </section>
 </aside>
 <article id="memo" hidden aria-labelledby="memoTitle">
   <div id="memoFace"></div>
-  <div><b id="memoWho"></b><small id="memoJob"></small></div>
+  <div id="memoHead"><small>Memo from</small><b id="memoWho"></b><small id="memoJob"></small></div>
   <h2 id="memoTitle"></h2>
   <p id="memoText"></p>
   <p id="memoFact"></p>
   <div class="row"><button class="buy" id="memoBuy"><b></b><em></em><span></span></button><button id="memoClose"></button></div>
 </article>
-<div id="tag" hidden></div>
 <p id="note" class="off" role="status"></p>
-<footer>
-  <button id="open" aria-expanded="false" aria-controls="panel">Colony</button>
-  <button id="inside" aria-pressed="false">Look inside</button>
-  <button id="shadow" aria-pressed="false">Follow</button>
-  <button id="home">Recentre</button>
-  <button id="menuOpen">Menu</button>
-  <span id="crumbs"></span>
-</footer>
+<p id="crumbs"><span id="crumbText"></span><i></i><i></i><i></i></p>
+<nav id="dock" aria-label="Departments">
+  <button data-dept="nest" aria-expanded="false" aria-controls="sheet" hidden><svg class="ic" aria-hidden="true"><use href="#i-nest"/></svg><span>Nest</span><i class="dot" hidden></i></button>
+  <button data-dept="team" aria-expanded="false" aria-controls="sheet" hidden><svg class="ic" aria-hidden="true"><use href="#i-team"/></svg><span>Team</span><i class="dot" hidden></i></button>
+  <button data-dept="yard" aria-expanded="false" aria-controls="sheet" hidden><svg class="ic" aria-hidden="true"><use href="#i-yard"/></svg><span>Yard</span><i class="dot" hidden></i></button>
+  <button data-dept="guard" aria-expanded="false" aria-controls="sheet" hidden><svg class="ic" aria-hidden="true"><use href="#i-guard"/></svg><span>Security</span><i class="dot" hidden></i></button>
+  <button id="menuOpen"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg><span>Menu</span></button>
+</nav>
+<nav id="tools" aria-label="Camera">
+  <button id="inside" aria-pressed="false" aria-label="Look inside the nest" title="Look inside"><svg class="ic" aria-hidden="true"><use href="#i-inside"/></svg></button>
+  <button id="shadow" aria-pressed="false" aria-label="Follow an ant" title="Follow an ant"><svg class="ic" aria-hidden="true"><use href="#i-follow"/></svg></button>
+  <button id="home" aria-label="Recentre the view" title="Recentre"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg></button>
+</nav>
 <dialog id="menu" aria-label="Menu">
   <h2>Menu</h2>
   <div class="row"><button id="scent" aria-pressed="true">Show scent</button><button id="reset">Start over</button></div>

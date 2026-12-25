@@ -3,7 +3,12 @@ import { MapControls } from 'three/examples/jsm/controls/MapControls.js';
 import type { Colony } from '../sim/colony';
 import { BISCUIT_CHUNKS, type Weather } from '../sim/story';
 import { State } from '../sim/world';
+import { stage } from '../news';
+import type { Bug } from '../sim/bugs';
 import { Battle, placeRival } from './battle';
+import { Beasts } from './beasts';
+import { resetMist, updateMist } from './mist';
+import { Office } from './office';
 import { AntBatch, Ants, Chunks, dress, Eggs } from './ants';
 import { NestView } from './nest';
 import { Biscuit, buildScenery, FoodPiles, Rain } from './scenery';
@@ -40,6 +45,10 @@ export class View {
   private readonly biscuit = new Biscuit();
   private readonly rain = new Rain();
   private readonly battle = new Battle();
+  private readonly beasts = new Beasts();
+  private office!: Office;
+  /** Bugs on screen, with where their name tags go in pixels. */
+  readonly tags: { bug: Bug; x: number; y: number }[] = [];
   private readonly sun = new THREE.DirectionalLight('#fff0d0', 2.5);
   private readonly sky = new THREE.HemisphereLight('#eaf6ff', '#a87f52', 1.9);
   /** Whether the camera is walking in with a visitor. */
@@ -77,14 +86,14 @@ export class View {
     sc.left = sc.bottom = -125;
     sc.right = sc.top = 125;
     sc.far = 420;
-    this.scene.add(sun, this.sky, this.guest.group, this.biscuit.group, this.rain.lines, this.battle.group, this.ants.batch.group, this.chunks.mesh, this.brood.mesh);
+    this.scene.add(sun, this.sky, this.guest.group, this.biscuit.group, this.rain.lines, this.battle.group, this.beasts.group, this.sun.target, this.ants.batch.group, this.chunks.mesh, this.brood.mesh);
     this.nest = new NestView(canvas);
 
     this.controls = new MapControls(this.camera, canvas);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.12;
     this.controls.minDistance = 7;
-    this.controls.maxDistance = 190;
+    this.controls.maxDistance = 330;
     this.controls.maxPolarAngle = 1.36;
     this.controls.zoomToCursor = true;
     this.resetCamera();
@@ -126,7 +135,9 @@ export class View {
     this.terrain.showScent = this.scentOn;
     this.food = new FoodPiles();
     this.site = buildScenery(world);
-    this.site.add(this.terrain.mesh, this.food.mesh);
+    this.office = new Office();
+    this.site.add(this.terrain.mesh, this.food.mesh, this.office.group);
+    resetMist();
     this.scene.add(this.site);
     this.follow = -1;
   }
@@ -205,7 +216,15 @@ export class View {
     }
 
     this.setMood(colony.weather, frameSeconds);
+    updateMist(world, this.scene.background as THREE.Color, frameSeconds);
     const t = this.controls.target;
+    // Shadows follow the camera in big steps, so they are rarely redrawn.
+    if (Math.hypot(t.x - this.sun.target.position.x, t.z - this.sun.target.position.z) > 45) {
+      this.sun.target.position.set(t.x, 0, t.z);
+      this.sun.position.set(t.x - 90, 130, t.z + 60);
+      this.sun.target.updateMatrixWorld();
+      this.renderer.shadowMap.needsUpdate = true;
+    }
     const guest = colony.visitor;
     if (!guest) this.followGuest = false;
     if (guest && this.followGuest) this.chase(Math.cos(guest.angle) * guest.far, Math.sin(guest.angle) * guest.far, 0.8, frameSeconds);
@@ -218,11 +237,13 @@ export class View {
       this.chase(x, z, inside ? 0.6 : 0.4, frameSeconds);
     }
     this.controls.update();
-    // Keep the view over the clearing.
+    // Keep the view over ground that has been seen.
+    const reach = world.knownReach + 12;
     const r = Math.hypot(t.x, t.z);
-    if (r > 100) {
-      const dx = t.x * (100 / r - 1);
-      const dz = t.z * (100 / r - 1);
+    if (r > reach || t.z < -276) {
+      const f = Math.min(1, reach / r);
+      const dx = t.x * (f - 1);
+      const dz = Math.max(-276, t.z * f) - t.z;
       t.x += dx;
       t.z += dz;
       this.camera.position.x += dx;
@@ -257,6 +278,14 @@ export class View {
       this.guest.commit(1, true);
       const p = new THREE.Vector3(x, y + 2.6, z).project(this.camera);
       if (p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1) this.guestAt = { x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h };
+    }
+    this.office.update(colony, stage(colony), frameSeconds);
+    this.beasts.update(world, world.bugs, alpha, colony.played);
+    this.tags.length = 0;
+    for (const bug of world.bugs?.list ?? []) {
+      if (!bug.seen || !world.isKnown(bug.x, bug.y) || Math.hypot(bug.x - t.x, bug.y - t.z) > 110) continue;
+      const p = new THREE.Vector3(bug.x, groundHeight(bug.x, bug.y) + bug.lift + bug.type.radius * 1.6 + 1, bug.y).project(this.camera);
+      if (p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1) this.tags.push({ bug, x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h });
     }
     dress(this.ants.batch.look, colony);
     this.ants.update(world, alpha, this.camera.position.distanceTo(t));

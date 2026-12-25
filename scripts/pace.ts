@@ -8,18 +8,30 @@ import { autoplay } from './autoplay';
 const seed = Number(process.argv[2] ?? 1);
 const minutes = Number(process.argv[3] ?? 40);
 /** Optionally start from the end of act three, as the automatic player leaves it. */
-const c = process.argv[4] === 'war'
+const c = process.argv[4] === 'late'
   ? Colony.load({
-      v: 2, seed, ants: 960, food: 2e4, soil: 1e4, earned: 1e6, housing: 9, diggers: 0.2, foodRate: 700, chapter: beatIndex('rivals'), biscuit: 0,
-      ranks: { queen: 10, jaws: 9, dig: 8, stride: 5, antennae: 6 }, traits: ['tandem', 'sun', 'crop', 'trunk', 'bivouac', 'team'],
+      v: 3, seed, ants: 1539, food: 1e5, soil: 1e4, earned: 5e6, housing: 10, diggers: 0.2, soldiers: 0.15, foodRate: 1500, chapter: beatIndex('patio'), biscuit: 0, war: { health: 0 },
+      ranks: { queen: 10, jaws: 10, dig: 9, stride: 7, antennae: 7, soldier: 5 }, traits: ['tandem', 'sun', 'crop', 'trunk', 'bivouac', 'team', 'counting', 'mob', 'acid', 'medics', 'snap', 'bomb', 'super'],
+    })!
+  : process.argv[4] === 'war'
+  ? Colony.load({
+      v: 3, seed, ants: 960, food: 2e4, soil: 1e4, earned: 1e6, housing: 9, diggers: 0.2, foodRate: 700, chapter: beatIndex('rivals'), biscuit: 0,
+      ranks: { queen: 10, jaws: 9, dig: 8, stride: 5, antennae: 6 }, traits: ['tandem', 'sun', 'crop', 'trunk', 'bivouac', 'team', 'counting', 'mob'],
     })!
   : new Colony(seed);
+// Later starts have eaten everything close to home, and know the ground they ate it from.
+if (process.argv[4]) {
+  c.world.reveal(0, 0, 125);
+  const { piles } = c.world.larder;
+  for (const s of c.world.sources) if (!s.giant && Math.hypot(s.x, s.y) < 108) piles[s.id] = 0;
+  c.world.restoreLarder(piles, []);
+}
 const log: string[] = [`seed ${seed}   (min  ants/cap  food/s  soil/s)`];
 let last = 0;
 let gap = 0;
 let gapAt = 0;
 let at = '';
-const now = () => `${(c.played / 60).toFixed(1).padStart(5)}  ${c.world.count}/${c.capacity}  ${c.foodRate.toFixed(1)}  ${c.soilRate.toFixed(1)}${c.war ? `  raids ${c.war.raids} kills ${c.war.kills} lost ${c.world.lost} rival ${Math.round((c.war.health / WAR.nestHealth) * 100)}%` : ''}`;
+const now = () => `${(c.played / 60).toFixed(1).padStart(5)}  ${c.world.count}/${c.capacity}  ${c.foodRate.toFixed(1)}  ${c.soilRate.toFixed(1)}${c.world.bugs ? `  map ${Math.round(c.world.explored * 100)}% bugs ${c.world.bugs.kills} eaten ${c.world.bugs.eaten} lost ${c.world.lost}` : ''}${c.war ? `  raids ${c.war.raids} kills ${c.war.kills} rival ${Math.round((c.war.health / WAR.nestHealth) * 100)}%` : ''}`;
 for (let s = 1; s <= minutes * 60 && c.beat; s++) {
   for (let i = 0; i < 1 / CFG.dt; i++) c.step();
   if (autoplay(c)) {

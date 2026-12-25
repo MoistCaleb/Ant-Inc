@@ -1,0 +1,52 @@
+import type { Colony } from './sim/colony';
+
+/** What kind of company this is by now. */
+export function stage(c: Colony): string {
+  const n = c.world.count;
+  if (c.world.bugs?.evicted) return 'An Antmerican institution';
+  if (n < 14) return 'A startup in a hole';
+  if (n < 60) return 'A small business';
+  if (n < 165) return 'A growing business';
+  if (n < 600) return 'A corporation';
+  if (n < 1500) return 'An Antune 500 company';
+  return 'A multinational';
+}
+
+/** Share price in crumbs. It follows staff, income and history. */
+export const sharePrice = (c: Colony) => 1 + c.world.count * 0.06 + Math.sqrt(c.foodRate) * 2.2 + Math.sqrt(c.earned) * 0.05;
+
+const pick = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)];
+const NAMES = ['Kevin', 'Brenda', 'Gary', 'Todd', 'Denise', 'Carl', 'Linda from Payroll', 'Big Steve', 'Janet', 'Doug'];
+const FILLER = [
+  'Study finds ants can lift 50 times their own weight, still asked to stay late',
+  'Economists: the hole is only getting deeper, and that is good',
+  'Queen named Boss of the Year for the only year on record',
+  'Antmerican Dream now available in crumb size',
+  'Picnic season forecast raised to "strong buy"',
+  'Grasshopper files for bankruptcy again',
+  'Office plant discovered to be a plant',
+  'HR reminds staff that the scent trail is not for personal messages',
+  'Five-day week rejected, nobody knows what a day is',
+  'Casual Friday cancelled: nobody owns clothes',
+];
+
+/** A headline about what is really going on, most of the time. */
+export function headline(c: Colony): string {
+  const w = c.world;
+  const real: string[] = [];
+  const n = pick(NAMES);
+  if (w.bugs?.eaten) real.push(`${n} "let go" by local predator, desk already reassigned`, `${w.bugs.eaten.toLocaleString()} staff lost to competitors, morale described as "present"`);
+  if (w.bugs?.kills) real.push(`Hostile acquisition number ${w.bugs.kills.toLocaleString()} closes, described as "delicious"`);
+  if (w.survey) real.push('Market research team enters the mist, expenses pending');
+  if (w.surveys > 2) real.push(`${Math.round(w.explored * 100)}% of the yard now charted, 100% of it claimed`);
+  if (c.weather === 'cold') real.push('Cold snap hits hatchery, analysts blame weather');
+  if (c.weather === 'heat') real.push('Heatwave: staff reminded that shade is a benefit');
+  if (c.weather === 'rain') real.push('Rain washes out roads, commuters furious');
+  if (c.war && !c.war.taken) real.push('Consolidated denies raid while holding our sandwich', `${c.war.kills.toLocaleString()} rivals beaten in ongoing "negotiations"`);
+  if (c.war?.taken) real.push('Consolidated staff welcomed to the family, given lanyards');
+  if (c.full) real.push('Office space shortage: staff now stacked', 'Queen on housing crisis: "Dig"');
+  if (c.biscuit) real.push('Biscuit market crashes into yard');
+  if (!c.laying) real.push('Hiring freeze enters effect, eggs told to wait');
+  if (w.count > 100) real.push(`${n} is Employee of the Month, wins one crumb`, `Payroll reaches ${w.count.toLocaleString()} ants, wages remain zero`);
+  return Math.random() < 0.65 && real.length ? pick(real) : pick(FILLER);
+}

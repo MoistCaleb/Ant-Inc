@@ -28,7 +28,8 @@ it('never creates or loses food, with every ability on', () => {
   for (let i = 0; i < w.count; i++) if (w.state[i] === State.CarryHome) carried += w.load[i];
   for (const g of w.hauls) carried += g.load;
   expect(hauls).toBeGreaterThan(0);
-  expect(Math.abs(taken - w.delivered - carried)).toBeLessThan(0.01);
+  // Piles are counted in loads, and a load is 2.5 food here.
+  expect(Math.abs(taken * 2.5 - w.delivered - carried)).toBeLessThan(0.01);
 });
 
 it('changes headcount in both directions', () => {

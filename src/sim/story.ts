@@ -3,7 +3,7 @@ import type { Colony } from './colony';
 import { WAR } from './war';
 
 export type Weather = 'clear' | 'cold' | 'heat' | 'rain' | 'flood';
-export type Hat = 'crown' | 'letter' | 'hardhat' | 'shades' | 'chef' | 'helmet' | 'cap' | 'bandana' | 'scarf' | 'tie' | 'medic' | 'fuse' | 'big' | 'none';
+export type Hat = 'crown' | 'letter' | 'hardhat' | 'shades' | 'chef' | 'helmet' | 'cap' | 'bandana' | 'scarf' | 'tie' | 'medic' | 'fuse' | 'big' | 'visor' | 'top' | 'none';
 
 export interface Person {
   name: string;
@@ -35,6 +35,7 @@ const ONE = 'Act one: The startup';
 const TWO = 'Act two: Growing pains';
 const THREE = 'Act three: The biscuit';
 const FOUR = 'Act four: Hostile takeover';
+const FIVE = 'Act five: The doorstep';
 const linda: Person = { name: 'Linda', job: 'Argentine ant, Consolidated Colonies', color: '#c4210f', hat: 'tie' };
 
 /** The story, in order. One beat at a time. */
@@ -67,7 +68,12 @@ export const BEATS: Beat[] = [
   {
     id: 'sexton', act: ONE, who: { name: 'Sexton', job: 'Leafcutter ant, excavation', color: '#8a4a22', hat: 'hardhat' }, title: 'Three rooms is a hobby',
     memo: 'Cute nest. My last one had forty tonnes of soil on the roof. Your diggers are lifting with their feelings. I will teach them to lift with their heads.',
-    goal: 'Dig 3 chambers', progress: (c) => [c.housing, 3], offer: { rank: 'dig' }, walksIn: true,
+    goal: 'Open 3 floors', progress: (c) => [c.housing, 3], offer: { rank: 'dig' }, walksIn: true,
+  },
+  {
+    id: 'stella', act: ONE, who: { name: 'Stella', job: 'Desert ant, market research', color: '#b9803f', hat: 'visor' }, title: 'Where does your map end?',
+    memo: 'I asked your team what is past the fog. They said "more fog". That is not a growth strategy. Tap any misty ground and a survey party will go and look. I count my steps, so I always know the way back. I can teach that.',
+    goal: 'Bring home 150 food in total', progress: (c) => [c.earned, 150], offer: { trait: 'counting' }, walksIn: true,
   },
   {
     id: 'flora', act: TWO, who: { name: 'Flora', job: 'Florida carpenter ant, quality control', color: '#c2602b', hat: 'scarf' }, title: 'I could smell you from the fence',
@@ -79,6 +85,16 @@ export const BEATS: Beat[] = [
     memo: 'Frost on the ground, and your eggs are down there in the dark like potatoes. Bring them up. Lay them on the mound. We are going to lie in the sun, and we are going to call it work.',
     goal: 'Grow to 60 ants', progress: (c) => [c.world.count, 60], offer: { trait: 'sun' }, walksIn: true,
     weather: 'cold', trouble: 'Cold snap: eggs hatch at half speed',
+  },
+  {
+    id: 'headhunters', act: TWO, who: queen, title: 'Someone is poaching our staff',
+    memo: 'A spider took Gary from Accounts. It eats nothing but ants, so it calls itself a HEADHUNTER. There are more things like it out in the uncharted parts. Tap one to send a strike team. They are full of meat, and Antmerica was built on hostile acquisitions.',
+    goal: 'Chart 8% of the yard', progress: (c) => [Math.floor(c.world.explored * 1000) / 10, 8],
+  },
+  {
+    id: 'vic', act: TWO, who: { name: 'Vic', job: 'Weaver ant, acquisitions', color: '#c9752b', hat: 'tie' }, title: 'You call that a takedown?',
+    memo: 'Saw the acquisition. Messy. Everybody bit whatever was nearest and Gary got sat on. Listen: one ant, one leg. Everybody pulls. Then you close. It is just like a meeting, except something gets done.',
+    goal: 'Bring down a bug', progress: (c) => [c.world.bugs?.kills ?? 0, 1], offer: { trait: 'mob' }, walksIn: true,
   },
   {
     id: 'laz', act: TWO, who: { name: 'Laz', job: 'Black garden ant, catering', color: '#3b3230', hat: 'chef' }, title: 'You have two stomachs. Use them',
@@ -100,7 +116,7 @@ export const BEATS: Beat[] = [
   {
     id: 'burch', act: THREE, who: { name: 'Sergeant Burch', job: 'Army ant, accommodation', color: '#5b1f16', hat: 'helmet' }, title: 'The lower floors are gone',
     memo: 'Flooding below, I hear. Walls let you down. You know what never lets you down? Colleagues. Hook your claws into the ant above you and hold. Congratulations, you are now a bedroom.',
-    goal: 'Dig 7 chambers', progress: (c) => [c.housing, 7], offer: { trait: 'bivouac' }, walksIn: true,
+    goal: 'Open 7 floors', progress: (c) => [c.housing, 7], offer: { trait: 'bivouac' }, walksIn: true,
     weather: 'flood', trouble: 'Flooded rooms: 15% less space',
   },
   {
@@ -153,8 +169,28 @@ export const BEATS: Beat[] = [
     memo: 'I had myself carried to the new branch. From the top of the mound you can see the House properly. There is a patio in the way. Stone, hot as a pan, with gaps as deep as a nest. Nobody has ever crossed it. Good. Nobody is ahead of us in the queue.',
     goal: 'Bring 50,000 food to the branch office', progress: (c) => [c.world.branchDelivered, 50000],
   },
+  {
+    id: 'tess', act: FIVE, who: { name: 'Tess', job: 'Pavement ant, real estate', color: '#4d3a33', hat: 'none' }, title: 'Location, location, location',
+    memo: 'You found the patio! Prime stone, south-facing, warm all night. The gap between slabs nine and ten is vacant. Nobody will tell you why it is vacant. Sign here and I will have a depot open by lunch.',
+    goal: 'Chart a way north to the patio', progress: (c) => [Math.min(200, Math.round(c.world.knownNorth)), 200], offer: { trait: 'depot' }, walksIn: true,
+  },
+  {
+    id: 'landlord', act: FIVE, who: { name: 'The Landlord', job: 'Wolf spider, property', color: '#5a5148', hat: 'top' }, title: 'NOTICE TO TENANTS',
+    memo: 'It has come to my attention that there is a business under my patio. I do not recall a lease. Rent is due. I accept ants. I will be on the patio, collecting in person. Regards, the Landlord.',
+    goal: 'Bring 40,000 food to the patio depot', progress: (c) => [c.world.depotDelivered, 40000],
+  },
+  {
+    id: 'door', act: FIVE, who: queen, title: 'There is a gap under the door',
+    memo: 'I am writing this from the doorstep of the House. The Landlord is lunch. Under the door there is a gap, and through the gap there is a light, a smell of toast, and a floor with no end to it. They call it a kitchen. And I asked the wasps: past the House there is a street. With MORE houses. Clear my calendar.',
+    goal: 'Evict the Landlord', progress: (c) => {
+      const boss = c.world.bugs?.list.find((b) => b.type.id === 'landlord');
+      return [c.world.bugs?.evicted ? 100 : boss ? Math.floor((1 - boss.hp / boss.max) * 100) : 0, 100];
+    },
+  },
 ];
 
+/** Beats that older saves have never heard of, in order. */
+export const ADDED_IN_3 = ['stella', 'headhunters', 'vic'];
 export const BISCUIT_CHUNKS = 80;
 export const beatIndex = (id: string) => BEATS.findIndex((b) => b.id === id);
 /** The beat that introduces something, or -1. */

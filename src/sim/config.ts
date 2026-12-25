@@ -1,7 +1,16 @@
 /** Tunable simulation values. One unit is one worker ant's body length. */
 export const CFG = {
   maxAnts: 5000,
-  worldSize: 240,
+  worldSize: 640,
+  /** Size of one square of the explored map. */
+  mapCell: 8,
+  /** How much is known on day one, and how far an ordinary ant and a surveyor see. */
+  firstView: 64,
+  antView: 9,
+  surveyView: 17,
+  /** Ants cannot walk through the wall of the House. */
+  wallY: -282,
+  patio: { x: 150, from: -272, to: -188 },
   dt: 1 / 30,
 
   nestRadius: 2,
@@ -50,9 +59,20 @@ export const CFG = {
   teamSpeed: 0.65,
   teamWait: 10,
 
-  sources: 9,
-  sourceMinDistance: 32,
-  sourceMaxDistance: 102,
-  sourceRespawn: 4,
+  /**
+   * All the food there will ever be, apart from bugs: how many piles, how far out, and how many loads each holds.
+   * Nothing grows back, so a growing colony has to go farther or fight.
+   */
+  larder: [
+    { piles: 8, from: 28, to: 64, least: 130, most: 320 },
+    { piles: 13, from: 62, to: 108, least: 700, most: 1600 },
+    { piles: 18, from: 108, to: 180, least: 2500, most: 5500 },
+    { piles: 26, from: 180, to: 310, least: 6000, most: 14000 },
+  ],
+  /** What the House drops on its own doorstep. */
+  patioPiles: 5,
+  /** Chance that a forager with nothing in mind heads for a marked pile. */
+  leadChance: 0.4,
   rocks: 13,
+  farRocks: 55,
 } as const;

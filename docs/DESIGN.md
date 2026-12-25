@@ -253,10 +253,11 @@ ability. The full script lives in `src/sim/story.ts`.
 
 | Act | Beats | Ends with |
 |---|---|---|
-| One: The startup | The Queen, Aunt Dory's letter, first chamber, Zinnia, Tandy, Sexton | A working nest |
-| Two: Growing pains | Flora, Rufus (cold), Laz, Dash (heat), Miles (rain) | A real colony |
+| One: The startup | The Queen, Aunt Dory's letter, first chamber, Zinnia, Tandy, Sexton, Stella | A working nest |
+| Two: Growing pains | Flora, Rufus (cold), headhunters, Vic, Laz, Dash (heat), Miles (rain) | A real colony |
 | Three: The biscuit | Sergeant Burch (flood), Lou, the biscuit | The Queen wants the House |
 | Four: Hostile takeover | Linda, Heddie, Rufus again, Dr Mabel, Jax, Boomer, Linda again, the Queen | A branch office, and a patio in the way |
+| Five: The doorstep | Tess, the Landlord, the Queen | A gap under the kitchen door |
 
 Rules: one new thing at a time, a new arrival every few minutes, and the problem always comes before
 its answer. Every future ability needs a character, a reason to turn up and a true fact.
@@ -277,12 +278,46 @@ Consolidated Colonies are Argentine ants with a nest at the far edge of the map.
 | Acid spray | 80,000 | Red wood ant | Soldiers hit from a distance |
 | Battlefield medics | 120,000 | Matabele ant | Two in three of the fallen recover |
 | Trap jaws | 170,000 | Trap-jaw ant | A heavy hit that flings a rival |
-| Exploding workers | 230,000 | Exploding ant | Fallen workers hurt rivals nearby |
-| Supercolony | 300,000 | Argentine ant | The rival nest joins the company |
+| Exploding workers | 150,000 | Exploding ant | Fallen workers hurt rivals nearby |
+| Supercolony | 180,000 | Argentine ant | The rival nest joins the company |
 
 Sources: [supercolony](https://pmc.ncbi.nlm.nih.gov/articles/PMC122904/),
 [trap jaws](https://pmc.ncbi.nlm.nih.gov/articles/PMC1568925), [medics](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10756881/),
 [exploding ants](https://pmc.ncbi.nlm.nih.gov/articles/PMC5919914), [big heads](https://news.illinois.edu/study-big-headed-ants-grow-bigger-when-faced-with-fierce-competitors/).
+
+### The yard: map, mist and bugs (built)
+
+- The map is 640 ant-lengths across, seven times the first one, and hidden in mist. The House stands behind a stone patio at the north edge and can be seen from day one.
+- Foragers uncover ground as they work. **Tapping mist sends a survey party.** The big piles are far out, so exploring pays.
+- **Food is finite and never pops in.** Every pile is on the map from the start, small near home and huge far away. When one is eaten it is gone, and saves remember it.
+  The only new food is dead bugs. Piles count loads, so better jaws and stomachs make each one go further. Survey finds are marked, and foragers walk straight to them.
+- New bugs walk in from the edge of the map.
+- Indoors comes next: rooms of the House as new maps, then the street.
+- **Bugs** hold territories, eat ants and become food when beaten. Tapping one sends a strike team. New kinds move in as more are beaten, so the yard keeps changing.
+
+| Bug | Real animal | How it differs |
+|---|---|---|
+| Headhunter | Ant-eating spider | Bites and backs off |
+| Hidden Fee | Antlion | A pit that never moves |
+| Auditor | Ground beetle | Armour, until workers learn mob tactics |
+| Fast Track | Tiger beetle | Blind dashes with pauses |
+| Identity Thief | Assassin bug | Tougher with every ant it wears |
+| Consultant | Alcon blue caterpillar | Harmless until it reaches the nest and bills the colony |
+| Corporate Spy | Ant-mimicking spider | Unnoticed until it bites |
+| Downsizer | Ant-decapitating fly | Out of reach except when it lands |
+| Red Tape | Centipede | Long and relentless |
+| The Landlord | Wolf spider | Boss of the patio |
+
+Sources: [Zodarion](https://antwiki.org/wiki/Spiders), [antlions](https://www.science.org/content/article/how-voracious-antlions-engineer-deadly-sand-traps),
+[tiger beetles](https://pmc.ncbi.nlm.nih.gov/articles/PMC3924084), [assassin bugs](https://www.nationalgeographic.com/science/article/assassin-bugs-deceive-spiders-with-coat-of-many-corpses),
+[alcon blue](https://en.wikipedia.org/wiki/Phengaris_alcon), [ant-mimicking spider](https://publish.csiro.au/zo/ZO00088), [phorid flies](https://ask.ifas.ufl.edu/publication/IN1174).
+
+### Corporate Antmerica (built)
+
+The parody has to show in the world, not only in memos: briefcases and white collars on foragers, hard hats on diggers,
+a flag, billboard, desks and water cooler that arrive as the company grows, cubicles and posters in the nest, and a
+share price with live headlines along the top. The interface is flag blue, red and white. The colony fills the screen,
+and departments open one at a time from a dock.
 
 ## 7. Quarters and perks
 

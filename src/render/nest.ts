@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { MapControls } from 'three/examples/jsm/controls/MapControls.js';
 import type { Colony } from '../sim/colony';
 import { AntBatch, dress, Eggs, SOIL } from './ants';
+import { poster } from './office';
 
 interface Chamber {
   x: number;
@@ -49,6 +50,8 @@ export class NestView {
   private readonly queen = new AntBatch(1, false);
   private readonly eggs = new Eggs(260);
   private readonly soil: THREE.Mesh;
+  private readonly furniture = new THREE.Group();
+  private furnished = 0;
   private rooms = 0;
   /** How far the newest room has been dug, 0 to 1. */
   private dug = 1;
@@ -81,7 +84,7 @@ export class NestView {
     const heap = new THREE.Mesh(new THREE.ConeGeometry(9, 4, 9), new THREE.MeshLambertMaterial({ color: '#a8743f', flatShading: true }));
     heap.scale.z = 0.2;
     heap.position.set(0, 1.8, -8);
-    this.scene.add(this.soil, turf, heap, this.crowd.group, this.queen.group, this.eggs.mesh);
+    this.scene.add(this.furniture, this.soil, turf, heap, this.crowd.group, this.queen.group, this.eggs.mesh);
     this.queen.look.swell.value = 0.95;
 
     this.controls = new MapControls(this.camera, canvas);
@@ -108,6 +111,7 @@ export class NestView {
 
   /** Forget the old nest, so a loaded colony does not animate being dug. */
   reset(c: Colony): void {
+    this.furnished = Math.max(this.furnished, 1e3);
     this.rooms = FIRST_HOME + 1 + c.housing;
     this.dug = 1;
     this.carve();
@@ -142,6 +146,49 @@ export class NestView {
     p.needsUpdate = col.needsUpdate = true;
   }
 
+  /** Cubicles and posters for every finished room. */
+  private furnish(): void {
+    const ready = this.dug < 1 ? this.rooms - 1 : this.rooms;
+    if (ready === this.furnished) return;
+    if (ready < this.furnished) {
+      this.furniture.traverse((o) => {
+        if (!(o instanceof THREE.Mesh)) return;
+        o.geometry.dispose();
+        for (const m of [o.material].flat()) {
+          if ('map' in m) (m.map as THREE.Texture | null)?.dispose();
+          m.dispose();
+        }
+      });
+      this.furniture.clear();
+      this.furnished = 0;
+    }
+    const mat = (color: string) => new THREE.MeshLambertMaterial({ color, flatShading: true });
+    const wood = mat('#c79a63');
+    const wall = mat('#8d97a3');
+    const dark = mat('#2a2d31');
+    for (let i = Math.max(FIRST_HOME, this.furnished); i < ready; i++) {
+      const r = chamber(i);
+      const add = (w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material) => {
+        const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+        o.position.set(x, y, z);
+        this.furniture.add(o);
+      };
+      for (const s of [-1, 1]) {
+        const x = r.x + s * 2.7;
+        const y = this.floor(r, x, -3.6);
+        add(2.4, 0.14, 1, x, y + 1, -3.7, wood);
+        for (const e of [-1.05, 1.05]) add(0.12, 1, 0.8, x + e, y + 0.5, -3.7, wood);
+        add(0.12, 2, 1.5, x - s * 1.5, y + 0.9, -3.8, wall);
+        add(1, 0.7, 0.1, x, y + 1.5, -4, dark);
+        add(0.86, 0.56, 0.04, x, y + 1.5, -3.93, new THREE.MeshBasicMaterial({ color: ['#8fd0a6', '#8fb9e0', '#f0c98a'][(i * 2 + (s > 0 ? 1 : 0)) % 3] }));
+      }
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 2.1), new THREE.MeshBasicMaterial({ map: poster(i) }));
+      p.position.set(r.x, r.y + 0.9, -4.5);
+      this.furniture.add(p);
+    }
+    this.furnished = ready;
+  }
+
   private floor(r: Chamber, x: number, z: number): number {
     const u = Math.min(0.98, Math.abs(x - r.x) / r.rx);
     return r.y - r.ry * Math.sqrt(1 - u * u) + 0.3 + (-z - 2) * 0.12;
@@ -165,11 +212,12 @@ export class NestView {
       this.carve();
     }
 
+    this.furnish();
     dress(this.crowd.look, c);
     this.populate(c);
     const q = chamber(QUEEN);
     this.queen.t.set([q.x + Math.sin(this.clock * 0.2) * 0.8, this.floor(q, q.x, -2.6), -2.6, 0.25]);
-    this.queen.s.set([this.clock * 1.2, 3.1, 0, 0]);
+    this.queen.s.set([this.clock * 1.2, 3.1, 40, 0]);
     this.queen.commit(1, true);
 
     const n = chamber(NURSERY);
@@ -218,7 +266,7 @@ export class NestView {
       const x = path[i][0] + (path[i + 1][0] - path[i][0]) * f;
       const y = path[i][1] + (path[i + 1][1] - path[i][1]) * f;
       const digger = k % 3 === 0;
-      const cargo = up ? (digger ? SOIL : 0) : digger ? 0 : (k % 3) + 1;
+      const cargo = up ? (digger ? 10 + SOIL : 0) : digger ? 10 : (k % 3) + 1;
       const left = dx < -0.01;
       put(x + (up ? 0.45 : -0.45), y - 0.3, -2.4, left ? Math.PI : 0, now * 14 + k, cargo, Math.atan2(dy, Math.abs(dx)));
     }
@@ -234,7 +282,7 @@ export class NestView {
         const z = -1.5 - ((id * 0.618) % 1) * 2.2;
         const home = r.x + (((id * 0.7548) % 1) * 2 - 1) * r.rx * 0.6;
         const x = home + Math.sin(a) * 1.5;
-        put(x, this.floor(r, x, z), z, Math.cos(a) > 0 ? 0.2 : Math.PI + 0.2, Math.sin(a) * 9, 0, 0);
+        put(x, this.floor(r, x, z), z, Math.cos(a) > 0 ? 0.2 : Math.PI + 0.2, Math.sin(a) * 9, id % 5 ? 0 : 10, 0);
       }
     };
     mill(chamber(QUEEN), Math.min(6, Math.floor(total / 3)), 1);

@@ -1,5 +1,6 @@
 import { CFG } from './config';
 import { Rng } from './rng';
+import { Bugs, type Bug } from './bugs';
 import { War, WAR } from './war';
 
 export const enum State {
@@ -13,6 +14,10 @@ export const enum State {
   Haul = 5,
   /** A soldier on duty. */
   Patrol = 6,
+  /** Mapping new ground. */
+  Survey = 7,
+  /** Out to bring down a bug. */
+  Strike = 8,
 }
 
 /** Something worth drawing that happened in a fight. */
@@ -46,6 +51,10 @@ export interface Traits {
   snap: boolean;
   medics: boolean;
   bomb: boolean;
+  /** How well workers fight bugs together. 1 is untrained. */
+  mob: number;
+  /** Surveyors walk faster and see further. */
+  counting: boolean;
   moundRadius: number;
 }
 
@@ -75,6 +84,8 @@ export interface Source {
   kind: number;
   /** Too big for one ant: only teams can take pieces. */
   giant?: boolean;
+  /** On the company map, so foragers can be sent straight to it. */
+  charted?: boolean;
 }
 
 export interface Rock {
@@ -84,6 +95,8 @@ export interface Rock {
 }
 
 const TAU = Math.PI * 2;
+/** Where the third nest opens, under the patio stones. */
+const DEPOT = { x: 0, y: -206 };
 const RATE_WINDOW = 10; // seconds
 const TILE = 16; // scent cells
 
@@ -130,7 +143,8 @@ export class World {
   scent: Float32Array;
   private scentBack: Float32Array;
   private readonly tiles = Math.ceil((CFG.worldSize * CFG.scentRes) / TILE);
-  private readonly awake = new Uint8Array(this.tiles * this.tiles);
+  /** Tiles with any scent or wear on them. */
+  readonly awake = new Uint8Array(this.tiles * this.tiles);
   private readonly lastInCell: Int32Array;
   private readonly rockNear: Uint8Array;
 
@@ -138,7 +152,7 @@ export class World {
   readonly rocks: Rock[] = [];
   readonly hauls: Haul[] = [];
   readonly traits: Traits = {
-    carry: 1, speed: 1, dig: 1, smell: 1, washout: 1, value: 1, tandem: false, trunk: false, team: false, diggers: 0, soldiers: 0, power: 1, acid: false, snap: false, medics: false, bomb: false,
+    carry: 1, speed: 1, dig: 1, smell: 1, washout: 1, value: 1, tandem: false, trunk: false, team: false, diggers: 0, soldiers: 0, power: 1, acid: false, snap: false, medics: false, bomb: false, mob: 1, counting: false,
     moundRadius: 5,
   };
   /** How worn the ground is, 0 to 1, on the scent grid. */
@@ -157,15 +171,28 @@ export class World {
   private readonly dead = new Set<number>();
   /** Fight effects since the view last looked. */
   readonly effects: Effect[] = [];
-  /** Food delivered to nests other than the first. */
+  bugs?: Bugs;
+  /** Explored squares of the map, 1 or 0. */
+  readonly mapSize = Math.ceil(CFG.worldSize / CFG.mapCell);
+  readonly known = new Uint8Array(this.mapSize * this.mapSize);
+  knownCount = 0;
+  /** Furthest explored point from home, and how far north. */
+  knownReach = 0;
+  knownNorth = 0;
+  /** Where the current survey party is going. */
+  survey?: { x: number; y: number; until: number };
+  surveys = 0;
+  strike?: Bug;
+  private strikeUntil = 0;
+  /** Food delivered to nests other than the first, and to the depot alone. */
   branchDelivered = 0;
+  depotDelivered = 0;
   private foodIn = 0;
   private soilIn = 0;
   /** The latest find that nestmates can be led to. */
   private tip = { x: 0, y: 0, until: 0, seats: 0 };
   /** Changes whenever a source appears or disappears. */
   sourceVersion = 0;
-  private respawns: number[] = [];
   private nextSourceId = 0;
 
   tick = 0;
@@ -188,6 +215,7 @@ export class World {
     this.lastInCell = new Int32Array(cells);
     this.rockNear = new Uint8Array(cells);
     this.placeRocks();
+    this.reveal(0, 0, CFG.firstView);
     // A few crumbs by the door, so even a single ant finds something soon.
     const a = this.rng.range(0, TAU);
     for (let k = 0; k < 3; k++) {
@@ -197,7 +225,7 @@ export class World {
       this.addSource(Math.cos(t) * d, Math.sin(t) * d, 30 + k * 20);
     }
     this.indexRocks();
-    while (this.sources.length < CFG.sources) this.spawnSource();
+    this.stock();
   }
 
   // ---------------------------------------------------------------- set-up
@@ -206,15 +234,194 @@ export class World {
     for (let tries = 0; tries < 2000 && this.rocks.length < CFG.rocks; tries++) {
       const r = this.rng.range(2.5, 8);
       const a = this.rng.range(0, TAU);
-      const d = this.rng.range(CFG.nestClearance + r, this.half - r - 6);
+      const d = this.rng.range(CFG.nestClearance + r, 114 - r);
       const x = Math.cos(a) * d;
       const y = Math.sin(a) * d;
       // A gap between rocks means ants can always slide around one.
       if (this.rocks.some((k) => Math.hypot(k.x - x, k.y - y) < k.r + r + 6)) continue;
       this.rocks.push({ x, y, r });
     }
+    // Beyond the first clearing. Their own dice, so they never disturb the rest of the map.
+    const far = new Rng(this.seed ^ 0xfa7);
+    for (let tries = 0; tries < 3000 && this.rocks.length < CFG.rocks + CFG.farRocks; tries++) {
+      const r = far.range(3, 12);
+      const x = far.range(-this.half + 16, this.half - 16);
+      const y = far.range(CFG.wallY + 16, this.half - 16);
+      if (Math.hypot(x, y) < 122 || this.onPatio(x, y, r + 4)) continue;
+      if (this.rocks.some((k) => Math.hypot(k.x - x, k.y - y) < k.r + r + 6)) continue;
+      this.rocks.push({ x, y, r });
+    }
   }
 
+  onPatio(x: number, y: number, margin = 0): boolean {
+    const p = CFG.patio;
+    return Math.abs(x) < p.x + margin && y > p.from - 20 - margin && y < p.to + margin;
+  }
+
+  // ------------------------------------------------------------ exploring
+
+  private mapIndex(x: number, y: number): number {
+    const n = this.mapSize;
+    const cx = Math.max(0, Math.min(n - 1, Math.floor((x + this.half) / CFG.mapCell)));
+    const cy = Math.max(0, Math.min(n - 1, Math.floor((y + this.half) / CFG.mapCell)));
+    return cy * n + cx;
+  }
+  isKnown(x: number, y: number): boolean {
+    return this.known[this.mapIndex(x, y)] === 1;
+  }
+  /** Marks everything within a distance as explored. */
+  reveal(x: number, y: number, radius: number): void {
+    const c = CFG.mapCell;
+    const n = this.mapSize;
+    for (let cy = Math.max(0, Math.floor((y - radius + this.half) / c)); cy < n && cy * c - this.half <= y + radius; cy++)
+      for (let cx = Math.max(0, Math.floor((x - radius + this.half) / c)); cx < n && cx * c - this.half <= x + radius; cx++) {
+        const k = cy * n + cx;
+        if (this.known[k]) continue;
+        const mx = (cx + 0.5) * c - this.half;
+        const my = (cy + 0.5) * c - this.half;
+        if (Math.hypot(mx - x, my - y) > radius) continue;
+        this.setKnown(k);
+      }
+  }
+  setKnown(k: number): void {
+    if (this.known[k]) return;
+    this.known[k] = 1;
+    this.knownCount++;
+    const mx = ((k % this.mapSize) + 0.5) * CFG.mapCell - this.half;
+    const my = (Math.floor(k / this.mapSize) + 0.5) * CFG.mapCell - this.half;
+    this.knownReach = Math.max(this.knownReach, Math.hypot(mx, my));
+    if (Math.abs(mx) < CFG.patio.x) this.knownNorth = Math.max(this.knownNorth, -my);
+  }
+  /** Share of the reachable map that has been explored, 0 to 1. */
+  get explored(): number {
+    return Math.min(1, this.knownCount / (this.mapSize * this.mapSize * 0.93));
+  }
+
+  /** Ground that is not a rock and not outside the map. */
+  clear(x: number, y: number, margin: number): boolean {
+    if (Math.max(Math.abs(x), Math.abs(y)) > this.half - margin - 2 || y < CFG.wallY + margin) return false;
+    return !this.rocks.some((k) => Math.hypot(k.x - x, k.y - y) < k.r + margin);
+  }
+
+  /** Picks workers near a nest for a job away from the trails. */
+  private enlist(state: State, want: number, x: number, y: number): number {
+    const near = this.nearestBase(x, y);
+    let n = 0;
+    for (const pass of [0, 1])
+      for (let i = 0; i < this.count && n < want; i++) {
+        if (this.isDigger(i) || this.isSoldier(i) || this.wounded[i]) continue;
+        const st = this.state[i];
+        // First whoever is resting at the closest nest, then anyone with empty jaws.
+        if (pass === 0 ? st !== State.Inside || this.base[i] !== near : st !== State.Search && st !== State.EmptyHome) continue;
+        if (st === State.Inside) {
+          const b = this.bases[this.base[i]];
+          const h = Math.atan2(y - b.y, x - b.x) + this.rng.range(-0.3, 0.3);
+          this.x[i] = this.px[i] = b.x + Math.cos(h) * CFG.nestRadius * 1.05;
+          this.y[i] = this.py[i] = b.y + Math.sin(h) * CFG.nestRadius * 1.05;
+          this.heading[i] = h;
+          this.wait[i] = n * 0.08;
+        }
+        this.state[i] = state;
+        this.remembers[i] = 0;
+        this.clock[i] = 0;
+        n++;
+      }
+    return n;
+  }
+
+  /** Sends a small party to map somewhere. Returns false if nobody can go. */
+  sendSurvey(x: number, y: number): boolean {
+    if (this.survey) return false;
+    x = Math.max(-this.half + 6, Math.min(this.half - 6, x));
+    y = Math.max(CFG.wallY + 4, Math.min(this.half - 6, y));
+    if (!this.enlist(State.Survey, Math.max(1, Math.min(8, Math.floor(this.count * 0.25))), x, y)) return false;
+    const b = this.bases[this.nearestBase(x, y)];
+    this.survey = { x, y, until: this.time + 25 + Math.hypot(x - b.x, y - b.y) / 4 };
+    return true;
+  }
+
+  /** Sends a mob, and every soldier, after a bug. */
+  sendStrike(b: Bug): number {
+    this.callOffStrike();
+    const n = this.enlist(State.Strike, Math.max(3, Math.min(90, Math.floor(this.count * 0.3))), b.x, b.y);
+    this.strike = b;
+    this.strikeUntil = this.time + 100;
+    return n;
+  }
+  callOffStrike(): void {
+    this.strike = undefined;
+  }
+  striking(i: number): boolean {
+    return this.state[i] === State.Strike;
+  }
+
+  private stepErrand(i: number, dt: number): void {
+    const survey = this.state[i] === State.Survey;
+    const x = this.x[i];
+    const y = this.y[i];
+    const to = survey ? this.survey : this.strike;
+    if (!to || this.health[i] < 0.3) {
+      this.state[i] = State.EmptyHome;
+      this.clock[i] = 0;
+      this.base[i] = this.nearestBase(x, y);
+      return;
+    }
+    this.wob[i] = this.wob[i] * 0.94 + (this.rng.next() - 0.5) * CFG.wobble;
+    const dx = to.x - x;
+    const dy = to.y - y;
+    const d = Math.hypot(dx, dy);
+    let want = Math.atan2(dy, dx) + this.wob[i] * 0.7;
+    let pace = CFG.speed * this.traits.speed * this.pace[i] * (survey && this.traits.counting ? 1.6 : 1.1);
+    if (survey) {
+      if ((this.tick + i) % 10 === 0) {
+        const range = CFG.surveyView * (this.traits.counting ? 1.5 : 1);
+        this.reveal(x, y, range);
+        this.chart(x, y, range);
+      }
+      // Fan out on the way, and look around on arrival.
+      if (d > 20) want += ((i % 5) - 2) * 0.13;
+      if (d < 5 && this.survey) this.survey.until = Math.min(this.survey.until, this.time + 2);
+    } else if (this.strike && d < this.strike.type.radius + 1) pace *= 0.15;
+    const m = this.walk(x, y, this.heading[i], want, pace * dt, CFG.turnRate * dt);
+    this.spread(i, m);
+  }
+
+  /** Moves an ant to where walk() put it, keeping a little space, so a squad does not pile into one ant. */
+  private spread(i: number, m: { x: number; y: number; h: number }): void {
+    const c = this.cell(m.x, m.y);
+    const j = this.lastInCell[c];
+    if (j >= 0) {
+      const dx = m.x - this.x[j];
+      const dy = m.y - this.y[j];
+      const q = Math.hypot(dx, dy);
+      if (q > 1e-3 && q < 1.3) {
+        m.x += (dx / q) * 0.15;
+        m.y += (dy / q) * 0.15;
+      }
+    }
+    this.lastInCell[c] = i;
+    this.x[i] = m.x;
+    this.y[i] = m.y;
+    this.heading[i] = m.h;
+  }
+
+  startBugs(): Bugs {
+    this.bugs ??= new Bugs(this);
+    return this.bugs;
+  }
+  /** What is left of a bug. */
+  addBody(x: number, y: number, amount: number): void {
+    this.addSource(x, y, amount, 3);
+    this.sources[this.sources.length - 1].charted = true;
+  }
+
+  /** A third nest, under the patio stones. */
+  openDepot(): void {
+    if (this.bases.length !== 2) return;
+    this.bases.push({ ...DEPOT });
+    this.reveal(DEPOT.x, DEPOT.y, 34);
+    this.chart(DEPOT.x, DEPOT.y, 60);
+  }
   private clearRocksAround(x: number, y: number, radius: number): void {
     for (let i = this.rocks.length - 1; i >= 0; i--) {
       const k = this.rocks[i];
@@ -231,40 +438,80 @@ export class World {
     });
   }
 
-  private spawnSource(): void {
-    // Nobody has picked over the land around a branch, so a good share of finds are there.
-    const branch = this.bases.length > 1 && this.rng.next() < 0.4 ? this.bases[1] : undefined;
-    for (let t = 0; t < 200; t++) {
-      const a = this.rng.range(0, TAU);
-      const d = branch ? this.rng.range(16, 36) : this.rng.range(CFG.sourceMinDistance, CFG.sourceMaxDistance);
-      const x = (branch?.x ?? 0) + Math.cos(a) * d;
-      const y = (branch?.y ?? 0) + Math.sin(a) * d;
-      if (branch && Math.hypot(x, y) > 106) continue;
-      if (!this.isFree(x, y, 6)) continue;
-      // Bigger colonies get bigger finds, or piles would vanish in seconds.
-      this.addSource(x, y, Math.round(this.rng.range(150, 400) + this.count * this.traits.carry * this.rng.range(2, 5)));
-      return;
+  /** Lays out every pile on the map. The dice depend only on the seed, so a loaded game finds the same ones. */
+  private stock(): void {
+    const dice = new Rng(this.seed ^ 0xf00d);
+    const rival = this.rivalSpot();
+    const place = (cx: number, cy: number, from: number, to: number, amount: number) => {
+      for (let t = 0; t < 150; t++) {
+        const a = dice.range(0, TAU);
+        const d = dice.range(from, to);
+        const x = cx + Math.cos(a) * d;
+        const y = cy + Math.sin(a) * d;
+        // Nothing worth eating grows on a rival's doorstep, or in the way of our own branches.
+        if (!this.isFree(x, y, 9) || Math.hypot(x - rival.x, y - rival.y) < 30 || Math.hypot(x - DEPOT.x, y - DEPOT.y) < 14) continue;
+        this.addSource(x, y, Math.round(amount), dice.int(3));
+        return;
+      }
+    };
+    for (const ring of CFG.larder) for (let k = 0; k < ring.piles; k++) place(0, 0, ring.from, ring.to, dice.range(ring.least, ring.most));
+    for (let k = 0; k < CFG.patioPiles; k++) place(DEPOT.x, DEPOT.y, 18, 60, dice.range(5000, 9000));
+    this.stocked = this.nextSourceId;
+  }
+  /** Piles laid out at the start have ids below this. */
+  private stocked = 0;
+
+  /** Loads left in every pile, and the bodies lying about, for saving. */
+  get larder(): { piles: number[]; bodies: number[][] } {
+    const piles = new Array<number>(this.stocked).fill(0);
+    const bodies: number[][] = [];
+    for (const s of this.sources) {
+      if (s.giant) continue;
+      if (s.id < this.stocked) piles[s.id] = (s.charted ? -1 : 1) * Math.ceil(s.amount);
+      else bodies.push([Math.round(s.x), Math.round(s.y), Math.ceil(s.amount), s.kind]);
     }
+    return { piles, bodies };
+  }
+  restoreLarder(piles: number[], bodies: number[][]): void {
+    this.sources = this.sources.filter((s) => {
+      const left = piles[s.id];
+      if (!Number.isFinite(left)) return true;
+      s.amount = Math.min(s.initial, Math.abs(left));
+      s.charted = left < 0;
+      return s.amount > 0;
+    });
+    for (const b of bodies) {
+      if (!Array.isArray(b) || b.length < 4 || !b.every(Number.isFinite) || b[2] <= 0) continue;
+      const lim = this.half - 6;
+      this.addSource(Math.max(-lim, Math.min(lim, b[0])), Math.max(CFG.wallY + 4, Math.min(lim, b[1])), Math.min(1e6, b[2]), Math.abs(Math.floor(b[3])) % 4);
+      this.sources[this.sources.length - 1].charted = true;
+    }
+    this.sourceVersion++;
+  }
+
+  /** Piles on ground we know. */
+  get foodInSight(): number {
+    return this.sources.filter((s) => !s.giant && this.isKnown(s.x, s.y)).length;
   }
 
   private isFree(x: number, y: number, margin: number): boolean {
-    if (Math.max(Math.abs(x), Math.abs(y)) > this.half - margin - 2) return false;
+    if (!this.clear(x, y, margin)) return false;
+    if (this.bases.some((b, i) => i > 0 && Math.hypot(b.x - x, b.y - y) < 10)) return false;
     if (Math.hypot(x, y) < CFG.nestClearance - 4) return false;
     // Nothing worth eating grows on a rival's doorstep.
     if (this.war && Math.hypot(x - this.war.at.x, y - this.war.at.y) < (this.war.taken ? 12 : 28)) return false;
-    if (this.rocks.some((k) => Math.hypot(k.x - x, k.y - y) < k.r + margin)) return false;
     return !this.sources.some((s) => Math.hypot(s.x - x, s.y - y) < s.radius + margin);
   }
 
-  private addSource(x: number, y: number, amount: number): void {
-    const radius = Math.min(6, 1.8 + Math.sqrt(amount) / 14);
-    this.sources.push({ id: this.nextSourceId++, x, y, amount, initial: amount, radius, kind: this.rng.int(3) });
+  private addSource(x: number, y: number, amount: number, kind = this.rng.int(3)): void {
+    const radius = Math.min(9, 1.8 + Math.sqrt(amount) / 11);
+    this.sources.push({ id: this.nextSourceId++, x, y, amount, initial: amount, radius, kind });
     this.sourceVersion++;
   }
 
   /** Player drops food. Returns false if there is no room there. */
   addFood(x: number, y: number, amount: number): boolean {
-    if (this.sources.length >= 24 || !this.isFree(x, y, 2)) return false;
+    if (this.sources.length >= 105 || !this.isFree(x, y, 2)) return false;
     this.addSource(x, y, amount);
     return true;
   }
@@ -324,6 +571,10 @@ export class World {
   exposed(i: number): boolean {
     return this.state[i] !== State.Inside && !this.wounded[i];
   }
+  anyoneNear(x: number, y: number, range: number): boolean {
+    for (let i = 0; i < this.count; i++) if (this.exposed(i) && Math.hypot(this.x[i] - x, this.y[i] - y) < range) return true;
+    return false;
+  }
   random(): number {
     return this.rng.next();
   }
@@ -331,25 +582,27 @@ export class World {
     if (this.effects.length < 150) this.effects.push({ kind, x, y, tx, ty });
   }
 
-  /** A rival nest appears. Its place depends only on the map, so a loaded game finds it again. */
-  startWar(): War {
-    if (this.war) return this.war;
+  /** Where the rivals live. It depends only on the map, so a loaded game finds them again. */
+  private rivalSpot(): { x: number; y: number } {
     let at: { x: number; y: number } = { x: WAR.distance, y: 0 };
     let room = -Infinity;
     for (let k = 0; k < 72; k++) {
       const a = (k / 72) * TAU + this.seed;
       const p = { x: Math.cos(a) * WAR.distance, y: Math.sin(a) * WAR.distance };
+      // The way north is for the House.
+      if (p.y < -WAR.distance * 0.35) continue;
       const gap = Math.min(20, ...this.rocks.map((r) => Math.hypot(r.x - p.x, r.y - p.y) - r.r));
       if (gap > room) [room, at] = [gap, p];
     }
-    for (let i = this.sources.length - 1; i >= 0; i--) {
-      const s = this.sources[i];
-      if (s.giant || Math.hypot(s.x - at.x, s.y - at.y) > 28) continue;
-      this.sources.splice(i, 1);
-      this.sourceVersion++;
-      this.respawns.push(this.time + CFG.sourceRespawn);
-    }
+    return at;
+  }
+
+  /** A rival nest appears. */
+  startWar(): War {
+    if (this.war) return this.war;
+    const at = this.rivalSpot();
     this.war = new War(this, at);
+    this.reveal(at.x, at.y, 26);
     return this.war;
   }
 
@@ -434,14 +687,14 @@ export class World {
     for (let i = 0; i < this.count; i++) this.stepAnt(i, dt);
     this.stepHauls(dt);
     this.war?.step(dt);
+    this.bugs?.step(dt);
     this.bury();
-    if (this.tick % CFG.scentEvery === 0) this.fadeScent(dt * CFG.scentEvery);
-
-    for (let i = this.respawns.length - 1; i >= 0; i--) {
-      if (this.time < this.respawns[i]) continue;
-      this.respawns.splice(i, 1);
-      if (this.sources.length < CFG.sources) this.spawnSource();
+    if (this.survey && this.time > this.survey.until) {
+      this.survey = undefined;
+      this.surveys++;
     }
+    if (this.strike && (this.strike.hp <= 0 || this.time > this.strikeUntil)) this.strike = undefined;
+    if (this.tick % CFG.scentEvery === 0) this.fadeScent(dt * CFG.scentEvery);
   }
 
   private stepAnt(i: number, dt: number): void {
@@ -453,6 +706,10 @@ export class World {
     if (this.state[i] === State.Inside) this.leaveNest(i);
     if (this.state[i] === State.Patrol) {
       this.stepSoldier(i, dt);
+      return;
+    }
+    if (this.state[i] === State.Survey || this.state[i] === State.Strike) {
+      this.stepErrand(i, dt);
       return;
     }
     if (this.state[i] === State.Dump) {
@@ -531,7 +788,12 @@ export class World {
 
     // Turn back before the edge of the map.
     const edge = this.half - 4;
-    if (x > edge || x < -edge || y > edge || y < -edge) want = Math.atan2(-y, -x) + this.wob[i];
+    if (x > edge || x < -edge || y > edge || y < CFG.wallY + 4) want = Math.atan2(-y, -x) + this.wob[i];
+    if ((this.tick + i) % 30 === 0) {
+      // Only scouts push into the unknown. Everyone else turns back at the edge of the map they have.
+      if (st === State.Search && !this.scout[i] && !this.remembers[i] && !this.isKnown(x, y)) this.state[i] = State.EmptyHome;
+      else this.reveal(x, y, CFG.antView);
+    }
 
     // Slide around rocks.
     const rockId = this.rockNear[this.cell(x, y)];
@@ -590,7 +852,7 @@ export class World {
     }
     const lim = this.half - 1;
     this.x[i] = Math.max(-lim, Math.min(lim, nx));
-    this.y[i] = Math.max(-lim, Math.min(lim, ny));
+    this.y[i] = Math.max(CFG.wallY, Math.min(lim, ny));
     this.heading[i] = nh;
   }
 
@@ -650,9 +912,11 @@ export class World {
   }
 
   private pickUp(i: number, src: Source): void {
-    const load = Math.min(src.amount, this.traits.carry);
-    src.amount -= load;
-    this.load[i] = load;
+    // Piles are counted in loads, so better jaws and stomachs make every pile go further.
+    const share = Math.min(src.amount, 1);
+    src.amount -= share;
+    this.load[i] = share * this.traits.carry;
+    if (src.x * src.x + src.y * src.y > CFG.firstView ** 2) src.charted = true;
     this.state[i] = State.CarryHome;
     this.cargo[i] = src.kind;
     this.base[i] = this.nearestBase(src.x, src.y);
@@ -668,7 +932,6 @@ export class World {
     if (src.amount > 1e-6) return;
     this.sources.splice(this.sources.indexOf(src), 1);
     this.sourceVersion++;
-    this.respawns.push(this.time + CFG.sourceRespawn);
   }
 
   private road(x: number, y: number): number {
@@ -729,7 +992,7 @@ export class World {
     const lim = this.half - 1;
     const m = this.step2;
     m.x = Math.max(-lim, Math.min(lim, x));
-    m.y = Math.max(-lim, Math.min(lim, y));
+    m.y = Math.max(CFG.wallY, Math.min(lim, y));
     m.h = h;
     return m;
   }
@@ -753,6 +1016,7 @@ export class World {
     const foe = war ? war.nearestFoe(x, y, WAR.sight) : -1;
     // On a march, soldiers stand in rings around the entrance and let the enemy come out to them.
     const atGate = !!war && war.march && Math.hypot(war.at.x - x, war.at.y - y) < 4 + (i % 12) * 0.7;
+    const bug = foe >= 0 ? undefined : this.bugs && ((war && war.alarm >= 0 ? undefined : this.strike) ?? this.bugs.near(x, y, WAR.sight));
     if (war && foe >= 0) {
       const dx = war.x[foe] - x;
       const dy = war.y[foe] - y;
@@ -773,9 +1037,23 @@ export class World {
           this.effect('snap', x, y, war.x[foe], war.y[foe]);
         }
       } else if (traits.acid && far < WAR.acidReach) {
-        pace *= 0.4;
-        war.hurt(foe, bite * 0.7 * dt);
+        pace *= 0.75;
+        war.hurt(foe, bite * dt);
         if (this.rng.next() < 0.06) this.effect('acid', x, y, war.x[foe], war.y[foe]);
+      }
+    } else if (bug) {
+      const dx = bug.x - x;
+      const dy = bug.y - y;
+      const far = Math.hypot(dx, dy) - bug.type.radius;
+      want = Math.atan2(dy, dx) + this.wob[i] * 0.4;
+      if (far < 1) pace *= 0.1;
+      else if (traits.acid && far < 4) {
+        pace *= 0.4;
+        if (this.rng.next() < 0.04) this.effect('acid', x, y, bug.x, bug.y);
+      }
+      if (traits.snap && far < 1.2 && this.clock[i] > WAR.snapEvery) {
+        this.clock[i] = 0;
+        this.effect('snap', x, y, bug.x, bug.y);
       }
     } else if (war && war.march && !war.taken) {
       const dx = war.at.x - x;
@@ -796,23 +1074,7 @@ export class World {
       const around = Math.atan2(y, x) + (i & 1 ? 1 : -1) * (Math.PI / 2);
       want = around + Math.max(-1.2, Math.min(1.2, (d - beat) * 0.15)) * (i & 1 ? 1 : -1) + this.wob[i] * 0.4;
     }
-    const m = this.walk(x, y, this.heading[i], want, pace * this.pace[i] * dt, CFG.turnRate * dt);
-    // Keep a little space, so a squad does not pile into one ant.
-    const c = this.cell(m.x, m.y);
-    const j = this.lastInCell[c];
-    if (j >= 0) {
-      const dx = m.x - this.x[j];
-      const dy = m.y - this.y[j];
-      const q = Math.hypot(dx, dy);
-      if (q > 1e-3 && q < 1.3) {
-        m.x += (dx / q) * 0.15;
-        m.y += (dy / q) * 0.15;
-      }
-    }
-    this.lastInCell[c] = i;
-    this.x[i] = m.x;
-    this.y[i] = m.y;
-    this.heading[i] = m.h;
+    this.spread(i, this.walk(x, y, this.heading[i], want, pace * this.pace[i] * dt, CFG.turnRate * dt));
   }
 
   hurtAnt(i: number, damage: number): void {
@@ -836,6 +1098,7 @@ export class World {
     if (this.traits.bomb && !soldier) {
       this.effect('goo', this.x[i], this.y[i]);
       this.war?.blast(this.x[i], this.y[i]);
+      this.bugs?.blast(this.x[i], this.y[i]);
     } else this.effect('dead', this.x[i], this.y[i]);
   }
 
@@ -865,10 +1128,12 @@ export class World {
     if (dx * dx + dy * dy > (src.radius + 2.5) ** 2) return false;
     let g = this.hauls.find((k) => !k.moving && k.members.length < CFG.teamSize && Math.hypot(k.x - src.x, k.y - src.y) < src.radius + 3);
     if (!g) {
-      let load = CFG.teamSize * CFG.teamBonus * this.traits.carry;
-      if (src.giant) load = Math.min(load, src.amount);
-      if (this.hauls.length >= 48 || (src.giant ? src.amount <= 0 : src.amount < load * 2 || this.rng.next() > 0.12)) return false;
-      src.amount -= load;
+      // Loads for a pile. A giant is counted in food.
+      let taken = CFG.teamSize * CFG.teamBonus * (src.giant ? this.traits.carry : 1);
+      if (src.giant) taken = Math.min(taken, src.amount);
+      if (this.hauls.length >= 48 || (src.giant ? src.amount <= 0 : src.amount < taken * 2 || this.rng.next() > 0.12)) return false;
+      src.amount -= taken;
+      const load = src.giant ? taken : taken * this.traits.carry;
       const to = this.bases[this.nearestBase(src.x, src.y)];
       const a = Math.atan2(to.y - src.y, to.x - src.x) + this.rng.range(-0.9, 0.9);
       const r = src.radius + 1.8;
@@ -955,6 +1220,7 @@ export class World {
 
   private arrive(amount: number, base: number): void {
     if (base) this.branchDelivered += amount;
+    if (base === 2) this.depotDelivered += amount;
     this.foodIn += amount * this.traits.value;
     this.delivered += amount;
     this.buckets[this.bucketSecond] += amount;
@@ -980,7 +1246,24 @@ export class World {
     const x = this.memX[i];
     const y = this.memY[i];
     const src = this.sources.find((s) => s.x === x && s.y === y);
-    if (src && src.amount > this.traits.carry * 12) this.tip = { x, y, until: this.time + 4, seats: 2 };
+    if (src && src.amount > (src.giant ? this.traits.carry : 1) * 12) this.tip = { x, y, until: this.time + 4, seats: 2 };
+  }
+
+  /** Marks piles near a point on the company map. */
+  private chart(x: number, y: number, range: number): void {
+    for (const s of this.sources) if (!s.charted && Math.hypot(s.x - x, s.y - y) < range + s.radius) s.charted = true;
+  }
+
+  /** A marked pile to walk to, usually one of the closer ones. */
+  private lead(from: { x: number; y: number }): Source | undefined {
+    let best: Source | undefined;
+    let bestD = Infinity;
+    for (const s of this.sources) {
+      if (!s.charted || s.giant) continue;
+      const d = Math.hypot(s.x - from.x, s.y - from.y) * (0.5 + this.rng.next());
+      if (d < bestD) [best, bestD] = [s, d];
+    }
+    return best;
   }
 
   private leaveNest(i: number): void {
@@ -1008,6 +1291,13 @@ export class World {
       this.remembers[i] = 1;
       this.memX[i] = this.tip.x;
       this.memY[i] = this.tip.y;
+    } else if (!this.remembers[i] && !this.scout[i] && this.rng.next() < CFG.leadChance) {
+      const s = this.lead(nest);
+      if (s) {
+        this.remembers[i] = 1;
+        this.memX[i] = s.x;
+        this.memY[i] = s.y;
+      }
     }
     if (this.state[i] !== State.Search) {
       // Any direction will do.

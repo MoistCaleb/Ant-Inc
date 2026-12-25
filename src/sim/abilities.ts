@@ -1,7 +1,7 @@
 /** Everything the colony can evolve. Each one is a real ant trait. Data only: effects live in Colony.applyTraits. */
 
 export type RankId = 'jaws' | 'stride' | 'queen' | 'dig' | 'antennae' | 'soldier';
-export type TraitId = 'tandem' | 'sun' | 'crop' | 'trunk' | 'bivouac' | 'team' | 'acid' | 'medics' | 'snap' | 'bomb' | 'super';
+export type TraitId = 'tandem' | 'sun' | 'crop' | 'trunk' | 'bivouac' | 'team' | 'acid' | 'medics' | 'snap' | 'bomb' | 'super' | 'counting' | 'mob' | 'depot';
 
 export interface Rank {
   id: RankId;
@@ -69,6 +69,16 @@ export const RANKS: Rank[] = [
 
 export const TRAITS: Trait[] = [
   {
+    id: 'counting', name: 'Step counting', species: 'Desert ant, Cataglyphis fortis',
+    fact: 'Desert ants measure distance by counting steps. Put them on stilts and they walk straight past home.',
+    cost: 150, effect: 'Survey parties walk faster and map half as far again on every side.',
+  },
+  {
+    id: 'mob', name: 'Mob tactics', species: 'Weaver ant, Oecophylla',
+    fact: 'Weaver ants grab big prey by every leg and pull, pinning it down while more arrive.',
+    cost: 400, effect: 'Strike teams hit two and a half times as hard, and a bug being mobbed can barely move.',
+  },
+  {
     id: 'tandem', name: 'Tandem running', species: 'Rock ant, Temnothorax albipennis',
     fact: 'A leader walks a nestmate to food, waiting whenever it falls behind. Led ants got to food in 201 seconds instead of 310.',
     cost: 60, effect: 'Foragers lead nestmates to their find. Ants that know the way walk there 50% faster.',
@@ -111,16 +121,21 @@ export const TRAITS: Trait[] = [
   {
     id: 'snap', name: 'Trap jaws', species: 'Trap-jaw ant, Odontomachus bauri',
     fact: 'Their jaws snap shut at up to 230 km/h. They also fire them at the ground to fling themselves out of trouble.',
-    cost: 170000, effect: 'Every few seconds a soldier snaps, hitting hard and flinging a rival through the air.',
+    cost: 130000, effect: 'Every few seconds a soldier snaps, hitting hard and flinging a rival through the air.',
   },
   {
     id: 'bomb', name: 'Exploding workers', species: 'Exploding ant, Colobopsis explodens',
     fact: 'Cornered workers burst their own bodies and cover the enemy in sticky, toxic yellow goo.',
-    cost: 230000, effect: 'Workers that fall in battle burst, badly hurting every rival nearby.',
+    cost: 150000, effect: 'Workers that fall in battle burst, badly hurting every rival nearby.',
   },
   {
     id: 'super', name: 'Supercolony', species: 'Argentine ant, Linepithema humile',
     fact: 'One Argentine ant supercolony runs for 6,000 km around the coast of Europe. Ants from different nests in it do not fight.',
-    cost: 300000, effect: 'The rival nest becomes your branch office. Ants deliver food to whichever nest is closer.',
+    cost: 180000, effect: 'The rival nest becomes your branch office. Ants deliver food to whichever nest is closer.',
+  },
+  {
+    id: 'depot', name: 'Pavement depot', species: 'Pavement ant, Tetramorium immigrans',
+    fact: 'Pavement ants nest under paving stones, which soak up heat by day and keep the nest warm at night.',
+    cost: 250000, effect: 'A third nest opens under the patio, right by the House. Ants deliver there too.',
   },
 ];
