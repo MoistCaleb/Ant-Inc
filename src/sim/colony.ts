@@ -5,6 +5,8 @@ import {
 import type { Bugs } from './bugs';
 import { MANAGERS, PERK, SUITED, UNSUITED, WANTS, type Craft } from './managers';
 import { CFG, type RegionId, REGIONS, MOON } from './config';
+import type { Address } from './city';
+import { LESSON, LESSONS, REWARD, TROUBLE_AGAIN, TROUBLE_COST, TROUBLE_FIRST, TROUBLE_FROM, TROUBLE_REST, TROUBLE_SUITED, TROUBLE_UNSUITED, TROUBLES } from './trouble';
 import { ADDED_IN_3, ADDED_IN_4, BEATS, BISCUIT_CHUNKS, beatIndex, introducedBy, type Beat, type Door, type Weather } from './story';
 import { WAR, type War } from './war';
 import { World, type Source, type Crew } from './world';
@@ -87,10 +89,21 @@ export interface Save {
   divisions?: Partial<Record<RegionId, Partial<Place>>>;
   /** Who runs each of them, by the beat that brought them in. */
   managers?: Partial<Record<RegionId, string>>;
+  /** What is going wrong, and how much of it is left; how many we have sorted out in person; seconds until the next. */
+  trouble?: Bother;
+  sorted?: number;
+  calm?: number;
   /** While visiting one of them: head office, and what it earns by itself. */
   front?: Partial<Place> & { region: RegionId; rate: number };
   bugs: { kills: number; eaten: number; evicted: boolean; depot: number; surveys: number };
   war: { health: number; kills: number; raids: number; lost: number; branch: number };
+}
+
+/** Trouble at one place: the share of it left, and how far its manager has got with it. */
+export interface Bother {
+  at: RegionId;
+  left: number;
+  work: number;
 }
 
 /** Every place there is, in the order the company got to them. */
@@ -162,6 +175,17 @@ export class Colony {
   readonly managers: Partial<Record<RegionId, string>> = {};
   /** Head office, standing by, while we visit somewhere else. */
   private front?: World;
+  /** What is going wrong, and where. */
+  trouble?: Bother;
+  /** How many the player has sorted out in person. */
+  sorted = 0;
+  /** Seconds until something else does. */
+  private calm = TROUBLE_FIRST;
+  private lastTrouble?: RegionId;
+  /** The addresses that have walked out, while we are there. */
+  private out: Address[] = [];
+  /** Called when trouble starts, and when it is over: whether that was the player's doing, and what it earned. */
+  onTrouble?: (at: RegionId, over?: { ours: boolean; food: number }) => void;
   /** Whether the last journey was back to head office. */
   returned = false;
   /** What head office earns by itself meanwhile. */
@@ -184,8 +208,85 @@ export class Colony {
   get paid(): number {
     let more = 0;
     for (const at of this.chart) if (this.managers[at]) more += MANAGERS[this.managers[at]!] === WANTS[at] ? SUITED : UNSUITED;
-    return this.dividend * (1 + more);
+    return this.dividend * (1 + more + Math.min(LESSONS, this.sorted) * LESSON) * (this.trouble ? 1 - TROUBLE_COST : 1);
   }
+  /** Changes something about what the divisions pay, without the smoothed income lagging behind. */
+  private shift(change: () => void): void {
+    const was = this.paid;
+    change();
+    this.foodRate = Math.max(0, this.foodRate + this.paid - was);
+  }
+  /** Seconds the manager on the spot needs for all of it. */
+  get handling(): number | undefined {
+    const at = this.trouble?.at;
+    const who = at && this.managers[at];
+    return who ? (MANAGERS[who] === WANTS[at] ? TROUBLE_SUITED : TROUBLE_UNSUITED) : undefined;
+  }
+  /** Something goes wrong at a place we have left. */
+  bother(at: RegionId): boolean {
+    if (this.trouble || !TROUBLES[at] || at === this.world.region || at === this.office || !this.chart.includes(at)) return false;
+    this.shift(() => (this.trouble = { at, left: 1, work: 0 }));
+    this.lastTrouble = at;
+    this.onTrouble?.(at);
+    return true;
+  }
+  private settleTrouble(ours: boolean): void {
+    const { at } = this.trouble!;
+    this.shift(() => {
+      this.trouble = undefined;
+      if (ours) this.sorted++;
+    });
+    this.out = [];
+    this.calm = ours ? TROUBLE_REST : TROUBLE_AGAIN;
+    const food = ours ? this.elsewhere * REWARD : 0;
+    this.food += food;
+    this.earned += food;
+    this.onTrouble?.(at, { ours, food });
+  }
+  private stepTrouble(dt: number): void {
+    const { trouble } = this;
+    if (!trouble) {
+      if (LADDER.indexOf(this.office) < LADDER.indexOf(TROUBLE_FROM)) return;
+      this.calm -= dt;
+      if (this.calm > 0) return;
+      const spots = this.chart.filter((k) => TROUBLES[k] && k !== this.office && k !== this.world.region && k !== this.lastTrouble);
+      this.calm = 30;
+      if (spots.length) this.bother(spots[Math.floor(this.world.random() * spots.length)]);
+      return;
+    }
+    if (trouble.at === this.world.region) {
+      const t = TROUBLES[trouble.at]!;
+      const { bugs, city } = this.world;
+      if (t.who) trouble.left = bugs!.bother(t.who, t.many);
+      else trouble.left = this.out.reduce((n, a) => n + (a.state === 'ours' ? 0 : a.state === 'open' ? 0.5 * city!.inside(a) : 0.5 + (0.5 * a.doorLeft) / a.door), 0) / t.many;
+      if (trouble.left <= 0) this.settleTrouble(true);
+      return;
+    }
+    const { handling } = this;
+    if (!handling) return;
+    trouble.work += dt / handling;
+    if (trouble.work >= 1) this.settleTrouble(false);
+  }
+  /** Sets it all up where we have just arrived. */
+  private plant(): void {
+    const { trouble, world } = this;
+    this.out = [];
+    if (!trouble || trouble.at !== world.region) return;
+    const t = TROUBLES[trouble.at]!;
+    if (t.who) (world.bugs ?? this.openYard()).harass(t.who, t.many, trouble.left);
+    else this.out = world.city!.walkOut(Math.max(1, Math.ceil(t.many * trouble.left - 1e-6)), 3000);
+  }
+  /** Addresses of ours that are still shut to us. */
+  get walkouts(): Address[] {
+    return this.out.filter((a) => a.state !== 'ours');
+  }
+  /** Where to look for it, for the camera. */
+  get scene(): { x: number; y: number } | undefined {
+    if (!this.trouble || this.trouble.at !== this.world.region) return undefined;
+    const { who } = TROUBLES[this.trouble.at]!;
+    return who ? this.world.bugs?.list.find((b) => b.type.id === who) : this.walkouts[0];
+  }
+
   /** Everybody who could run a place by now. */
   get candidates(): string[] {
     return Object.keys(MANAGERS).filter((id) => this.chapter > beatIndex(id));
@@ -379,6 +480,7 @@ export class Colony {
     Object.assign(this.world.traits, from.traits);
     if (this.world.count !== from.count) this.world.setPopulation(from.count);
     this.applyTraits();
+    this.plant();
     this.onMove?.();
     return true;
   }
@@ -396,9 +498,12 @@ export class Colony {
   }
   /** Writes a place down. Food grows back while we are away, so that is left out, and so is everybody's exact spot. */
   private pack(w: World): Partial<Place> {
+    // Whoever has walked out is written down with the trouble, not with the place.
+    const city = w.city?.pack();
+    if (city && w === this.world) for (const a of this.out) city[a.id] = Math.max(3, city[a.id]);
     return {
       walks: w.traffic?.stopped ?? w.human?.walks ?? 0,
-      city: w.city?.pack(), repelled: w.city?.repelled, approval: w.country?.approval, campaign: w.country && w.country.approach === 'campaign',
+      city, repelled: w.city?.repelled, approval: w.country?.approval, campaign: w.country && w.country.approach === 'campaign',
       rocket: w.campus?.rocket, duty: w.campus?.duty,
       rail: w.moon?.rail, received: w.moon?.received, manifest: w.moon?.manifest,
       uses: w.space?.uses.slice(), comets: w.space?.caught,
@@ -635,6 +740,7 @@ export class Colony {
     }
     this.grow(dt);
     this.stepStory(dt);
+    this.stepTrouble(dt);
 
     if (this.crumbs < CRUMB_CHARGES) {
       this.crumbClock += dt;
@@ -670,6 +776,7 @@ export class Colony {
       ...(this.pack(this.world) as Place & Pick<Save, 'walks'>),
       larder: this.world.larder, crowd: this.crowd, crew: this.world.packCrew(),
       divisions: this.divisions, managers: { ...this.managers },
+      trouble: this.trouble && { ...this.trouble }, sorted: this.sorted, calm: this.calm,
       front: this.front && { ...this.pack(this.front), larder: this.front.larder, crew: this.front.packCrew(), region: this.front.region, rate: this.frontRate },
     };
   }
@@ -796,6 +903,14 @@ export class Colony {
       c.front = office;
       c.frontRate = num(front.rate, 0, 1e18, 0);
     }
+    c.sorted = Math.floor(num(d.sorted, 0, 1e6, 0));
+    c.calm = num(d.calm, 0, TROUBLE_AGAIN, TROUBLE_FIRST);
+    const t = d.trouble;
+    if (t && typeof t === 'object' && TROUBLES[t.at] && c.chart.includes(t.at) && t.at !== c.office) {
+      c.trouble = { at: t.at, left: num(t.left, 0.01, 1, 1), work: num(t.work, 0, 1, 0) };
+      c.lastTrouble = t.at;
+      c.plant();
+    }
     return c;
   }
 
@@ -808,6 +923,8 @@ export class Colony {
     this.food += food;
     this.earned += food;
     this.soil += soil;
+    // Managers do not stop for the night.
+    if (this.trouble && this.handling && this.trouble.at !== this.world.region) this.trouble.work += s / this.handling;
     return { seconds: s, food, soil };
   }
 }

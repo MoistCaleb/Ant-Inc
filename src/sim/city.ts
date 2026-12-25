@@ -171,6 +171,20 @@ export class City {
     this.world.closeOffice(a.dx, a.dy);
     this.news = `City Hall has taken back ${a.name}.`;
   }
+  /** The first so many we hold, not too close to home, shut their doors on us. Returns which. */
+  walkOut(many: number, door: number): Address[] {
+    const out = this.list.filter((a) => a.state === 'ours').sort((p, q) => Math.hypot(p.x, p.y) - Math.hypot(q.x, q.y)).filter((_, k) => k % 2 === 1).slice(0, many);
+    for (const a of out) {
+      a.state = 'shut';
+      a.door = a.doorLeft = door * Math.max(0.1, this.push(a));
+      // Mostly out on the pavement with a banner.
+      a.staff = Math.min(a.staff, 900);
+      a.hold = 1;
+      a.threat = false;
+      this.world.closeOffice(a.dx, a.dy);
+    }
+    return out;
+  }
   /** Gives every address we hold a nest of its own. */
   branchOut(): void {
     for (const a of this.list) if (a.state === 'ours') this.world.openOffice(a.dx, a.dy);

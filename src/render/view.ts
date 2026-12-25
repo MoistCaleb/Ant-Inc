@@ -9,6 +9,7 @@ import { Battle, placeRival } from './battle';
 import { Beasts } from './beasts';
 import { resetMist, updateMist } from './mist';
 import { Depot } from './depot';
+import { Unrest } from './trouble';
 import { Office } from './office';
 import { AntBatch, Ants, bodySize, Chunks, dress, Eggs } from './ants';
 import { NestView } from './nest';
@@ -70,6 +71,7 @@ export class View {
   private readonly rain = new Rain();
   private readonly battle = new Battle();
   private readonly depot = new Depot();
+  private readonly unrest = new Unrest();
   private readonly beasts = new Beasts();
   private readonly shoes = new Shoes();
   private readonly paws = new Shoes(true);
@@ -98,6 +100,9 @@ export class View {
   private readonly sky = new THREE.HemisphereLight('#eaf6ff', '#a87f52', 1.9);
   /** Whether the camera is walking in with a visitor. */
   followGuest = false;
+  /** Trouble on the move, kept in the middle of the picture until the player drags it away. */
+  private mark?: { x: number; y: number };
+  private readonly marked = new THREE.Vector3();
   private guestWas?: THREE.Vector3;
   /** Where the visitor's name tag goes, in pixels, if they are on screen. */
   guestAt?: { name: string; x: number; y: number };
@@ -135,7 +140,7 @@ export class View {
     sc.left = sc.bottom = -125;
     sc.right = sc.top = 125;
     sc.far = 420;
-    this.scene.add(sun, this.sky, this.guest.group, this.biscuit.group, this.rain.lines, this.battle.group, this.depot.group, this.beasts.group, this.shoes.group, this.paws.group, this.cars.group, this.skyline.group, this.atlas.group, this.globe.group, this.floor.group, this.lunar.group, this.cosmos.group, this.suited.group, this.sun.target, this.ants.group, this.chunks.mesh, this.chunks.bosses, this.brood.mesh, this.nursery.group);
+    this.scene.add(sun, this.sky, this.guest.group, this.biscuit.group, this.rain.lines, this.battle.group, this.depot.group, this.unrest.group, this.beasts.group, this.shoes.group, this.paws.group, this.cars.group, this.skyline.group, this.atlas.group, this.globe.group, this.floor.group, this.lunar.group, this.cosmos.group, this.suited.group, this.sun.target, this.ants.group, this.chunks.mesh, this.chunks.bosses, this.brood.mesh, this.nursery.group);
     this.nest = new NestView(canvas);
 
     this.controls = new MapControls(this.camera, canvas);
@@ -162,6 +167,7 @@ export class View {
   resetCamera(): void {
     this.follow = -1;
     this.followGuest = false;
+    this.mark = undefined;
     if (this.inside) {
       this.nest.frame();
       return;
@@ -273,6 +279,7 @@ export class View {
   watchPad(): void {
     this.follow = -1;
     this.followGuest = false;
+    this.mark = undefined;
     this.controls.target.set(CITY.hall.x, 30, CITY.hall.y + 6);
     this.camera.position.set(CITY.hall.x + 34, 22, CITY.hall.y + 128);
     this.controls.update();
@@ -282,6 +289,7 @@ export class View {
   watchRail(): void {
     this.follow = -1;
     this.followGuest = false;
+    this.mark = undefined;
     this.controls.target.set(RAIL.x + 4, 15, RAIL.from + 78);
     this.camera.position.set(RAIL.x + 40, 19, RAIL.from - 24);
     this.controls.update();
@@ -296,6 +304,7 @@ export class View {
     if (!this.starry || this.look) return;
     this.follow = -1;
     this.followGuest = false;
+    this.mark = undefined;
     this.look = { t: 0, at: this.camera.position.clone(), to: this.controls.target.clone() };
     this.controls.enabled = false;
   }
@@ -345,10 +354,20 @@ export class View {
     this.sky.groundColor.set('#5b5a62').lerp(new THREE.Color('#a87f52'), day);
   }
 
+  /** Keeps an eye on somebody, from far enough back to see who is winning. */
+  watch(at: { x: number; y: number }): void {
+    this.visit(at);
+    this.mark = at;
+    this.controls.target.set(at.x, 4, at.y);
+    this.camera.position.set(at.x + 16, 38, at.y + 58);
+    this.controls.update();
+    this.marked.copy(this.controls.target);
+  }
   /** Looks at the rival nest, over the shoulder of anyone marching on it. */
   visit(at: { x: number; y: number }): void {
     this.follow = -1;
     this.followGuest = false;
+    this.mark = undefined;
     const k = 1 / Math.max(1, Math.hypot(at.x, at.y));
     this.controls.target.set(at.x, 1, at.y);
     this.camera.position.set(at.x * (1 - 40 * k), 21, at.y * (1 - 40 * k));
@@ -457,6 +476,12 @@ export class View {
       this.guestWas = at;
     } else this.guestWas = undefined;
     if (guest && this.followGuest) this.chase(Math.cos(guest.angle) * guest.far, Math.sin(guest.angle) * guest.far, 0.8, frameSeconds);
+    if (this.mark) {
+      const beaten = 'hp' in this.mark && (this.mark.hp as number) <= 0;
+      if (beaten || this.marked.distanceTo(this.controls.target) > 0.5) this.mark = undefined;
+      else this.chase(this.mark.x, this.mark.y, 4, frameSeconds);
+      this.marked.copy(this.controls.target);
+    }
     if (this.follow >= world.count) this.follow = -1;
     if (this.follow >= 0) {
       const i = this.follow;
@@ -533,7 +558,7 @@ export class View {
     for (const bug of this.look ? [] : world.bugs?.list ?? []) {
       // Humans get a tag once they have something to say.
       if (bug.type.person === 'runs' && !bug.scared && world.strike !== bug) continue;
-      if (bug.type.city === 'prey' && world.strike !== bug && !bug.scared) continue;
+      if (bug.type.city === 'prey' && !bug.type.trouble && world.strike !== bug && !bug.scared) continue;
       if (!bug.seen || !world.isKnown(bug.x, bug.y) || Math.hypot(bug.x - t.x, bug.y - t.z) > 110) continue;
       const p = new THREE.Vector3(bug.x, groundHeight(bug.x, bug.y) + bug.lift + (bug.type.person ? 10.5 : bug.type.city === 'boss' ? 24 : bug.type.radius * 1.6 + 1), bug.y).project(this.camera);
       if (p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1) this.tags.push({ bug, x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h });
@@ -542,6 +567,7 @@ export class View {
     this.ants.update(world, alpha, this.camera.position.distanceTo(t));
     this.chunks.update(world, alpha);
     this.depot.update(world);
+    this.unrest.update(colony);
     this.battle.update(world.war, colony.traits.has('super'), world.effects, alpha, this.camera.position.distanceTo(t) < 60, frameSeconds);
     // Sunbathing: half the brood is laid out in rows at the sunny foot of the mound.
     const sunny = colony.traits.has('sun') ? colony.eggs.slice(Math.ceil(colony.eggs.length / 2)).slice(0, Nursery.beds) : [];

@@ -5,6 +5,7 @@ import type { World } from '../sim/world';
 import { AntBatch, antGeometry, part, stick } from './ants';
 import { anteater, parcels, roadster, saucer, termites, whale, cow, mite, rover, satellite, tenants, tourists, chairs, drone, interns, lawyers, parachute, printer, trolley, bus, convoy, copter, crane, duster, engine, blimp, cruise, freighter, holiday, house, hovercraft, jets, rig, riot, rushHour, summit, tanks } from './fleet';
 import { human } from './people';
+import { founder, kraken, lobby, mower, replyall, subscription, van } from './trouble';
 import { groundHeight } from './terrain';
 
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -201,7 +202,7 @@ const SHAPES: Record<BugKind, { size: number; build: () => THREE.BufferGeometry[
     size: 1.7,
     build: () => [
       ball(0.36, 2.6, 0.8, 0.8, -0.2, 0.6, 0, '#8d7258'), ball(0.3, 1, 0.9, 1, 0.95, 0.68, 0, '#b69a7a'), ...eyes(1.1, 0.75, 0.2, 0.1),
-      ...[-1, 1].flatMap((s) => [[0.15, '#d8c7a6'], [-0.95, '#a04e2c']].map(([x, c]) => part(new THREE.CircleGeometry(0.85, 7).scale(0.95, 1.05, 1).rotateX(-Math.PI / 2).translate(x as number, 0.95, s * 0.85), col(c as string), (_x, _y, z) => [7, Math.abs(z) * 0.75]))),
+      ...[-1, 1].flatMap((s) => [[0.15, '#d8c7a6'], [-0.95, '#a04e2c']].map(([x, c]) => part(new THREE.CircleGeometry(0.85, 7).scale(0.95, 1.05, 1).rotateX(-Math.PI / 2).translate(x as number, 0.95, s * 0.85), col(c as string), (_x, _y, z) => [3.1, Math.abs(z) * 0.75]))),
       ...[-1, 1].map((s) => part(stick(v(1.1, 0.8, s * 0.1), v(2, 1.3, s * 0.7), 0.03), col('#6d563f'))), ...legs([0.4, 0.2, 0], 0.7, 0.35, 0.6, 0.03, '#6d563f', 0.35),
     ],
   },
@@ -262,6 +263,13 @@ const SHAPES: Record<BugKind, { size: number; build: () => THREE.BufferGeometry[
   chute: { size: 1, build: parachute },
   cow: { size: 0.85, build: cow },
   tourists: { size: 0.95, build: tourists },
+  mower: { size: 1, build: mower },
+  startup: { size: 1.6, build: founder },
+  subscription: { size: 5, build: subscription },
+  van: { size: 1, build: van },
+  lobby: { size: 1, build: lobby },
+  kraken: { size: 1, build: kraken },
+  replyall: { size: 1, build: replyall },
   tenants: { size: 0.95, build: tenants },
   rover: { size: 0.9, build: rover },
   satellite: { size: 1, build: satellite },
@@ -398,7 +406,7 @@ export class Beasts {
         // Curled up on the floor, breathing.
         const drop = b.asleep ? 9.5 + Math.sin(time * 1.6) * 0.35 : 0;
         batch.t.set([x, y - drop, z, id === 'freelunch' ? 0.4 : b.h], n * 4);
-        const phase = id === 'downsizer' || (id === 'moonlighter' && b.lift > 0.6) ? time * 70 : id === 'hiddenfee' ? 0 : (batch.s[n * 4] + (Math.hypot(b.x - b.px, b.y - b.py) * 2.6) / SHAPES[id].size) % (Math.PI * 200);
+        const phase = id === 'downsizer' || ((id === 'moonlighter' || id === 'subscription') && b.lift > 0.6) ? time * (id === 'subscription' ? 22 : 70) : id === 'hiddenfee' ? 0 : (batch.s[n * 4] + (Math.hypot(b.x - b.px, b.y - b.py) * 2.6) / SHAPES[id].size) % (Math.PI * 200);
         batch.s.set([phase, SHAPES[id].size * grown, 0, Math.atan2(ahead, 2)], n * 4);
         n++;
       }

@@ -52,7 +52,7 @@ button:active { translate: 0 1px; }
 .buy.can { background: var(--red); color: #fff; }
 .buy:not(.can) { cursor: default; }
 #now .buy { flex: 1 1 150px; grid-template-columns: 1fr; line-height: 1.25; }
-#now .row > #nowMore { flex: 1 0 auto; }
+#now .row > #nowMore, #now .row > #nowSee { flex: 1 0 auto; }
 
 /* Departments */
 #dock { position: fixed; left: var(--l); bottom: var(--b); display: flex; gap: 4px; padding: 5px; border-radius: 14px; background: var(--blue); }
@@ -195,6 +195,9 @@ body.looking > :not(canvas, script, .keep) {
 }
 
 #chartTitle { margin-bottom: 8px; }
+#troubleNews { margin: 0 0 10px; font-size: 14px; }
+#troubleNews.bad { padding: 8px 10px; border-radius: 8px; background: #fbe3e2; color: #8d171c; font-weight: 700; }
+#troubleGo { width: 100%; min-height: 44px; margin-bottom: 12px; background: #c8282d; color: #fff; }
 #chartPlaces { display: grid; gap: 6px; margin-bottom: 14px; }
 #chartPlaces > div { display: grid; grid-template-columns: 40px 1fr 1.25fr; gap: 6px; align-items: center; }
 #chartPlaces > div[hidden] { display: none; }
@@ -202,5 +205,6 @@ body.looking > :not(canvas, script, .keep) {
 #chartPlaces i svg { display: block; width: 100%; height: 100%; }
 #chartPlaces button { text-align: left; min-height: 44px; padding: 4px 10px; }
 #chartPlaces small { display: block; }
+#chartPlaces .bad button { background: #c8282d; color: #fff; }
 #chartPlaces button[aria-pressed='true'] { background: var(--blue); color: #fff; }
 #chartPlaces select { min-height: 44px; min-width: 0; width: 100%; padding: 4px 6px; border: 2px solid #c5cfea; border-radius: 8px; background: #fff; color: inherit; font: inherit; font-size: 14px; }

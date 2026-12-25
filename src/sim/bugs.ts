@@ -4,7 +4,7 @@ import { BERTHS, BUOYS, LANES } from './atlas';
 import { CAPITAL } from './country';
 import { WAR } from './war';
 
-export type BugKind = 'headhunter' | 'hiddenfee' | 'auditor' | 'fasttrack' | 'identity' | 'consultant' | 'spy' | 'downsizer' | 'redtape' | 'landlord' | 'roach' | 'corner' | 'upward' | 'freelunch' | 'multitasker' | 'automation' | 'papertrail' | 'moonlighter' | 'vested' | 'handcuffs' | 'ratrace' | 'chairman' | 'commuter' | 'jogger' | 'courier' | 'neighbour' | 'gardener' | 'inspector' | 'agency' | 'rush' | 'bus' | 'riot' | 'engine' | 'copter' | 'security' | 'mayor' | 'holiday' | 'rig' | 'convoy' | 'tanks' | 'duster' | 'president' | 'cruise' | 'freighter' | 'hovercraft' | 'jets' | 'blimp' | 'summit' | 'trolley' | 'interns' | 'chairs' | 'lawyers' | 'printer' | 'drone' | 'chute' | 'cow' | 'tourists' | 'tenants' | 'rover' | 'satellite' | 'cheese' | 'whale' | 'roadster' | 'termites' | 'saucer' | 'parcels' | 'anteater';
+export type BugKind = 'mower' | 'startup' | 'subscription' | 'van' | 'lobby' | 'kraken' | 'replyall' | 'headhunter' | 'hiddenfee' | 'auditor' | 'fasttrack' | 'identity' | 'consultant' | 'spy' | 'downsizer' | 'redtape' | 'landlord' | 'roach' | 'corner' | 'upward' | 'freelunch' | 'multitasker' | 'automation' | 'papertrail' | 'moonlighter' | 'vested' | 'handcuffs' | 'ratrace' | 'chairman' | 'commuter' | 'jogger' | 'courier' | 'neighbour' | 'gardener' | 'inspector' | 'agency' | 'rush' | 'bus' | 'riot' | 'engine' | 'copter' | 'security' | 'mayor' | 'holiday' | 'rig' | 'convoy' | 'tanks' | 'duster' | 'president' | 'cruise' | 'freighter' | 'hovercraft' | 'jets' | 'blimp' | 'summit' | 'trolley' | 'interns' | 'chairs' | 'lawyers' | 'printer' | 'drone' | 'chute' | 'cow' | 'tourists' | 'tenants' | 'rover' | 'satellite' | 'cheese' | 'whale' | 'roadster' | 'termites' | 'saucer' | 'parcels' | 'anteater';
 
 export interface BugType {
   id: BugKind;
@@ -36,12 +36,56 @@ export interface BugType {
   splash?: number;
   /** Runs the place. There is only ever one, and it never comes back. */
   boss?: { x: number; y: number };
+  /** Only turns up when something goes wrong at a place we have left. Its strength is measured against ours. */
+  trouble?: true;
   /** Bugs beaten before the first of these turns up, and how many there are. */
   after: number;
   many: number;
 }
 
 const list: BugType[] = [
+  {
+    id: 'mower', trouble: true, name: 'The Ride-On Mower', species: 'Sent by the Homeowners Association',
+    how: 'Mows whatever is in front of it, and does not look down. Come at it from the side or from behind.',
+    fact: 'Yellow meadow ants build mounds that can last for decades, as long as nobody mows them.',
+    hp: 1, bite: 1, every: 1, speed: 13, radius: 9, sight: 13, range: 999, food: 3000, from: 0, after: Infinity, many: 0,
+  },
+  {
+    id: 'startup', trouble: true, region: 'kitchen', name: 'Founder', species: 'Cockroach, in a gilet',
+    how: 'Eats the food and calls it growth. Runs from one pile to the next.',
+    fact: 'Cockroaches choose a home as a group. Once enough of them settle in one place, the rest follow.',
+    hp: 1, bite: 0, every: 1, speed: 13, radius: 5, sight: 9, range: 999, food: 300, from: 0, after: Infinity, many: 0,
+  },
+  {
+    id: 'subscription', trouble: true, region: 'pantry', name: 'The Subscription', species: 'Pantry moth, premium plan',
+    how: 'Out of reach on the wing. It has to come down to eat, and that is when to cancel it.',
+    fact: 'The caterpillars of pantry moths can chew their way into sealed plastic bags.',
+    hp: 1, bite: 0, every: 1, speed: 20, radius: 9, sight: 9, range: 999, food: 3000, from: 0, after: Infinity, many: 0,
+  },
+  {
+    id: 'van', trouble: true, region: 'street', name: 'The Ice Cream Van', species: 'Four wheels and a tune',
+    how: 'Comes to wherever the most staff are, and does not brake. Everything round the wheels goes flat.',
+    fact: 'In Britain an ice cream van may only play its chimes for twelve seconds at a time.',
+    hp: 1, bite: 8, every: 0.5, speed: 10, radius: 11, sight: 40, range: 130, food: 60000, from: 0, after: Infinity, many: 0, splash: 6,
+  },
+  {
+    id: 'lobby', trouble: true, region: 'country', city: 'prey', name: 'The Lobbyists', species: 'Humans, in a very long car',
+    how: 'Always on the way to lunch. Follow the roads and cut one off at a time.',
+    fact: 'A hotel in Washington says lobbyists are named after its lobby. The word is older than the story.',
+    hp: 1, bite: 0, every: 1, speed: 10, radius: 5, sight: 14, range: 999, food: 300, from: 0, after: Infinity, many: 0,
+  },
+  {
+    id: 'kraken', trouble: true, region: 'earth', city: 'boss', name: 'The Eight-Armed Merger', species: 'Giant octopus, chief negotiator',
+    how: 'Slaps the coast with whichever arm is free, then goes under. Hit it while it is up.',
+    fact: 'An octopus has about 500 million neurons, and most of them are in its arms.',
+    hp: 1, bite: 12, every: 1.6, speed: 7, radius: 12, sight: 40, range: 999, food: 8000, from: 0, after: Infinity, many: 0, splash: 10,
+  },
+  {
+    id: 'replyall', trouble: true, region: 'campus', city: 'prey', name: 'Re: Re: Re: Mug', species: 'Email, to everybody',
+    how: 'Goes round and round the corridors, getting longer. Harmless, apart from the morning it takes.',
+    fact: 'One reply-all storm at a software company in 1997 sent something like 15 million messages.',
+    hp: 1, bite: 0, every: 1, speed: 14, radius: 6, sight: 14, range: 999, food: 220, from: 0, after: Infinity, many: 0,
+  },
   {
     id: 'headhunter', name: 'Headhunter', species: 'Ant-eating spider, Zodarion',
     how: 'Bites, backs off, and comes in again.',
@@ -593,6 +637,43 @@ export class Bugs {
     b.hx = near ? CITY.avenues[3 + Math.floor(w.random() * 2)] : CITY.avenues[Math.floor(w.random() * CITY.avenues.length)];
     b.hy = near ? CITY.streets[2 + Math.floor(w.random() * 3)] : CITY.streets[Math.floor(w.random() * CITY.streets.length)];
   }
+  /** What a full crowd of ours takes off somebody in a second. */
+  private get might(): number {
+    const t = this.world.traits;
+    return t.size * t.sting * (40 * WAR.soldierBite * t.power * (t.snap ? 1.8 : 1) + 50 * t.mob * t.grip);
+  }
+  /** Trouble: so many of them, as strong as we have become, with only a share of the work left to do. */
+  harass(kind: BugKind, many: number, left: number): void {
+    const w = this.world;
+    const t = BUGS[kind];
+    const n = Math.max(1, Math.ceil(many * left - 1e-6));
+    const hp = this.might * (many > 1 ? 14 : 150);
+    for (let k = 0; k < n; k++) {
+      let [x, y] = [0, 0];
+      let node = CAPITAL;
+      if (w.country) {
+        node = 1 + Math.floor(w.random() * (w.country.nodes.length - 1));
+        [x, y] = [w.country.nodes[node].x, w.country.nodes[node].y + COUNTRY.ring];
+      } else if (w.earth) [x, y] = BERTHS[3];
+      else if (w.campus) [x, y] = [CITY.avenues[k % CITY.avenues.length], CITY.streets[(k * 2 + 1) % CITY.streets.length]];
+      else for (let tries = 0; tries < 80; tries++) {
+        const a = w.random() * Math.PI * 2;
+        const d = 60 + w.random() * 50;
+        [x, y] = [Math.cos(a) * d, Math.max(w.place.north + 20, Math.sin(a) * d)];
+        if (w.clear(x, y, t.radius + 1) && (w.banks?.near(x, y) ?? 99) > t.radius + 1) break;
+      }
+      const b = this.add(t, x, y, hp);
+      b.node = node;
+      if (w.campus) this.reroute(b);
+      if (many === 1) b.hp = Math.max(0.02, left) * b.max;
+    }
+  }
+  /** Share of the trouble still about. */
+  bother(kind: BugKind, many: number): number {
+    let sum = 0;
+    for (const b of this.list) if (b.type.id === kind && b.hp > 0) sum += b.hp / b.max;
+    return sum / many;
+  }
   /** City Hall sends somebody. */
   dispatch(kind: BugKind, x: number, y: number, node = CAPITAL): void {
     const t = BUGS[kind];
@@ -737,6 +818,7 @@ export class Bugs {
       } else if (this.drive(b, b.hx, b.hy, pace)) this.reroute(b);
       // Under the floor half the time, until somebody listens.
       if (t.id === 'cheese') b.lift += ((!w.traits.squeak && w.time % 16 < 8 ? -16 : 0) - b.lift) * Math.min(1, dt * 1.6);
+      if (t.id === 'kraken') b.lift += ((w.time % 19 < 6 ? -16 : 0) - b.lift) * Math.min(1, dt * 1.6);
       // Has a mouthful, steps back out into the dark to digest it, and comes back better. Unless it was all spikes.
       if (t.id === 'anteater') {
         const out = !w.traits.thorns && w.time % 40 > 26;
@@ -876,6 +958,11 @@ export class Bugs {
         this.list.splice(i, 1);
         this.kills++;
         if (!b.type.person) w.effect('dead', b.x, b.y);
+        if (b.type.trouble) {
+          if (w.city) w.scoop(b.x, b.y, b.type.food);
+          else w.addBody(b.x, b.y, Math.round(b.type.food * (2.5 + w.count / 120)));
+          continue;
+        }
         if (b.type.city) {
           w.scoop(b.x, b.y, b.type.food);
           if (b.type.city === 'team' && w.city) w.city.repelled++;
@@ -952,7 +1039,7 @@ export class Bugs {
       this.stepConsultant(b, dt);
       return;
     }
-    if (t.id === 'automation') {
+    if (t.id === 'automation' || t.id === 'mower') {
       this.stepVacuum(b, dt);
       return;
     }
@@ -962,10 +1049,10 @@ export class Bugs {
       b.clock2 = (b.clock2 + dt) % 26;
       if (b.asleep) return;
     }
-    if (t.id === 'roach' || t.id === 'papertrail' || t.id === 'moonlighter') {
+    if (t.id === 'roach' || t.id === 'papertrail' || t.id === 'moonlighter' || t.id === 'startup' || t.id === 'subscription') {
       const to = w.graze(b.x, b.y, 45 * dt);
       const pace = t.speed * (traitsSlow(w, b) ? 0.4 : 1) * (to?.eating ? 0 : 1);
-      if (t.id === 'moonlighter') b.lift += ((to?.eating ? 0.2 : 5) - b.lift) * Math.min(1, dt * 3);
+      if (t.id === 'moonlighter' || t.id === 'subscription') b.lift += ((to?.eating ? 0.2 : t.id === 'subscription' ? 9 : 5) - b.lift) * Math.min(1, dt * 3);
       this.move(b, to ? Math.atan2(to.y - b.y, to.x - b.x) + Math.sin(w.time * 3 + b.id) * 0.3 : b.h + 0.5, pace * dt, 6 * dt);
       return;
     }
@@ -1113,7 +1200,7 @@ export class Bugs {
       const x = b.x + Math.cos(h) * d;
       const y = b.y + Math.sin(h) * d;
       // It has learnt not to drive into the hole.
-      return w.clear(x, y, r - 3) && (Math.hypot(x, y) > 30 || Math.hypot(x, y) > Math.hypot(b.x, b.y));
+      return w.clear(x, y, r - 3) && (w.banks?.near(x, y) ?? 99) > r - 2 && (Math.hypot(x, y) > 30 || Math.hypot(x, y) > Math.hypot(b.x, b.y));
     };
     if (b.clock > 1) {
       b.clock = 0;

@@ -1,3 +1,4 @@
+import { LESSON, LESSONS, TROUBLE_COST, TROUBLES } from './sim/trouble';
 import './style.css';
 import { RANKS, TRAITS, type RankId, type TraitId } from './sim/abilities';
 import { Colony, EGG_COST, isDoor, MOVE_COST } from './sim/colony';
@@ -104,6 +105,8 @@ const BACK: Partial<Record<RegionId, string>> = {
   campus: 'Back in the office. The meeting you left is still going on.',
   moon: 'Back on the Moon. Somebody has been at the cheese. It was us.',
 };
+/** For the middle of a sentence. Names keep their capital. */
+const lower = (s: string) => (/^The Moon/.test(s) ? s.replace('The', 'the') : s[0].toLowerCase() + s.slice(1));
 const SHOUTS = ['AAAH!', 'NOPE', 'They have HATS', 'Not today', 'Take Gary!', 'I have a meeting!', 'HELP', 'Is that a briefcase?', 'My lunch!', 'Run, Denise!'];
 
 function boot(): void {
@@ -114,6 +117,13 @@ function boot(): void {
   const start = (c: Colony) => {
     colony = c;
     c.onMemo = openMemo;
+    c.onTrouble = (at, over) => {
+      const t = TROUBLES[at]!;
+      if (!over) say(`${t.call} Divisions pay ${Math.round(TROUBLE_COST * 100)}% less until it is sorted out.`, 9000);
+      else if (over.ours) say(`${t.done} A bonus of ${fmt(over.food)} food${c.sorted <= LESSONS ? `, and divisions pay ${Math.round(LESSON * 100)}% more for good` : ''}.`, 9000);
+      else say(`${BEATS[beatIndex(c.managers[at]!)].who.name} has dealt with it: ${lower(t.title)}. No bonus, but no trip either.`, 7000);
+      paint();
+    };
     c.onMove = () => {
       using = undefined;
       follow(false);
@@ -121,7 +131,9 @@ function boot(): void {
       openDept('');
       view.load(c);
       view.resetCamera();
-      say(c.visiting ? BACK[c.world.region] ?? 'Everybody here was sure you had forgotten.' : c.returned ? `Back at head office. ${WHERE[c.world.region][0]} did not notice you had gone.` : c.world.space ? 'Welcome to space. Legal has folded it. Tap a world to send everybody there.' : c.world.moon ? 'Welcome to the Moon. It is cheese. Tap a crater to send everybody there.' : c.world.campus ? 'Welcome to the office. Everybody is on two legs. Tap a meeting to break it up.' : c.world.earth ? 'Welcome to the Earth. One ant on screen is now 10 million of us.' : c.world.country ? 'Welcome to Antmerica. One ant on screen is now 100,000 of us.' : c.world.city ? 'Welcome to the City. One ant on screen is now a squad of 100.' : c.world.region === 'street' ? 'Welcome to the Street. Lunch has legs out here.' : c.world.region === 'pantry' ? 'Welcome to the pantry. Something smells of vanilla.' : 'Welcome to the kitchen. Mind the gap.', 7000);
+      const { scene } = c;
+      if (scene) view.watch(scene);
+      say(scene ? TROUBLES[c.world.region]!.text : c.visiting ? BACK[c.world.region] ?? 'Everybody here was sure you had forgotten.' : c.returned ? `Back at head office. ${WHERE[c.world.region][0]} did not notice you had gone.` : c.world.space ? 'Welcome to space. Legal has folded it. Tap a world to send everybody there.' : c.world.moon ? 'Welcome to the Moon. It is cheese. Tap a crater to send everybody there.' : c.world.campus ? 'Welcome to the office. Everybody is on two legs. Tap a meeting to break it up.' : c.world.earth ? 'Welcome to the Earth. One ant on screen is now 10 million of us.' : c.world.country ? 'Welcome to Antmerica. One ant on screen is now 100,000 of us.' : c.world.city ? 'Welcome to the City. One ant on screen is now a squad of 100.' : c.world.region === 'street' ? 'Welcome to the Street. Lunch has legs out here.' : c.world.region === 'pantry' ? 'Welcome to the pantry. Something smells of vanilla.' : 'Welcome to the kitchen. Mind the gap.', 7000);
     };
     closeMemo();
     openDept('');
@@ -345,6 +357,18 @@ function boot(): void {
     $('dividend').hidden = !colony.dividend;
     $('dividend').textContent = `${w.space ? 'The Moon, and the Earth under it, send' : w.moon ? 'The Earth, all of it, sends' : w.campus ? 'The rest of the Earth, and everything before it, sends' : w.earth ? 'Antmerica, the City, the Street, the House and the yard send' : w.country ? 'The City, the Street, the House and the yard send' : w.city ? 'The Street, the House and the yard send' : w.region === 'street' ? 'Everything indoors, and the yard, sends' : w.region === 'pantry' ? 'The yard and the kitchen send' : "Linda's yard division sends"} ${fmt(colony.paid)} food every second.`;
     $('chart').hidden = colony.chart.length < 2;
+    const { trouble, handling } = colony;
+    const bad = trouble && TROUBLES[trouble.at]!;
+    $('troubleNews').hidden = !bad;
+    if (bad) {
+      const boss = colony.managers[trouble.at];
+      $('troubleNews').textContent = `${bad.title}. ${trouble.at === w.region ? 'You are on it' : handling ? `${BEATS[beatIndex(boss!)].who.name} is on it, about ${Math.max(1, Math.ceil((handling * (1 - trouble.work)) / 60))} min to go` : 'Nobody is on it: go yourself, or put a manager there'}. Divisions pay ${Math.round(TROUBLE_COST * 100)}% less meanwhile.`;
+    } else if (colony.sorted) {
+      $('troubleNews').hidden = false;
+      $('troubleNews').textContent = `No trouble anywhere. ${colony.sorted} sorted out in person, so divisions pay ${Math.round(Math.min(LESSONS, colony.sorted) * LESSON * 100)}% more.`;
+    }
+    $('troubleGo').hidden = !trouble || trouble.at === w.region;
+    $('troubleNews').classList.toggle('bad', !!bad);
     const list = $('chartPlaces');
     while (list.children.length < colony.chart.length) {
       const row = document.createElement('div');
@@ -374,7 +398,8 @@ function boot(): void {
       row.dataset.region = id;
       const [face, go, pick] = row.children as unknown as [HTMLElement, HTMLButtonElement, HTMLSelectElement];
       go.children[0].textContent = WHERE[id][0];
-      go.children[1].textContent = id === colony.office ? 'Head office' : id === w.region ? 'You are here' : 'Go and see';
+      go.children[1].textContent = id === colony.office ? 'Head office' : id === w.region ? 'You are here' : trouble?.at === id ? 'Trouble! Go and sort it out' : 'Go and see';
+      row.classList.toggle('bad', trouble?.at === id);
       go.setAttribute('aria-pressed', String(id === w.region));
       const boss = id === colony.office ? 'start' : colony.managers[id] ?? '';
       if (face.dataset.who !== boss) {
@@ -598,9 +623,17 @@ function boot(): void {
     paint();
     save();
   };
+  $('troubleGo').addEventListener('click', () => {
+    if (colony.trouble && colony.visit(colony.trouble.at)) store(encode(colony));
+  });
   $('memoClose').addEventListener('click', closeMemo);
   $('memoBuy').addEventListener('click', () => accept(reading));
   $('nowBuy').addEventListener('click', () => accept(colony.beat));
+  $('nowSee').addEventListener('click', () => {
+    follow(false);
+    if (view.inside) look(false);
+    if (colony.scene) view.watch(colony.scene);
+  });
   $('nowMore').addEventListener('click', () => {
     if (colony.visiting) {
       if (colony.visit(colony.office)) store(encode(colony));
@@ -640,14 +673,22 @@ function boot(): void {
     if (steps && !footsteps && !reading) say(c.world.human?.paw ? 'The purring has stopped.' : 'Footsteps. The Human is on its way to the fridge.');
     footsteps = steps;
     $('trouble').textContent = steps ? c.world.human?.paw ? 'A paw is feeling about under the shelf. Watch for shadows.' : 'The Human is walking. Watch for shadows.' : c.weather !== 'clear' && b?.trouble ? b.trouble
-      : c.world.city ? (c.world.city.siege(0, 0) ? `${c.world.city.siege(0, 0)!.name} is being taken back. Guards are on the way.` : '')
-      : c.world.region === 'street' || c.world.foodInSight > 1 ? ''
+      : c.world.city?.siege(0, 0) ? `${c.world.city.siege(0, 0)!.name} is being taken back. Guards are on the way.`
+      : c.trouble && c.trouble.at !== c.world.region ? `Trouble ${WHERE[c.trouble.at][1]}: ${lower(TROUBLES[c.trouble.at]!.title)}.`
+      : c.world.city || c.world.region === 'street' || c.world.foodInSight > 1 ? ''
       : c.unlocked('counting') ? `Food nearby is running out. Chart new ground${c.world.bugs ? ' or hunt a bug' : ''}.`
       : 'Food nearby is running out. Scouts are looking farther out.';
     paintDeal($('nowBuy'), open);
     $('nowMore').hidden = !(open || v || c.visiting);
+    $('nowSee').hidden = !c.scene;
     let share = -1;
-    if (c.visiting) {
+    if (c.trouble?.at === c.world.region) {
+      const t = TROUBLES[c.trouble.at]!;
+      $('nowTitle').textContent = t.title;
+      $('nowText').textContent = t.text;
+      $('nowMore').textContent = 'Head office';
+      share = 1 - c.trouble.left;
+    } else if (c.visiting) {
       $('nowTitle').textContent = c.world.region === 'yard' ? 'Where it all started' : `Visiting: ${WHERE[c.world.region][0].toLowerCase().replace(/street|city|antmerica|earth|moon/, (n) => n[0].toUpperCase() + n.slice(1))}`;
       const boss = c.managers[c.world.region];
       $('nowText').textContent = `${boss ? `Run by ${BEATS[beatIndex(boss)].who.name}. ` : ''}Head office is ${WHERE[c.office][1]}, carrying on without you. The story waits until you are back.`;
@@ -697,7 +738,7 @@ function boot(): void {
     const alerts: Record<Dept, string> = {
       nest: !c.housingMaxed && c.soil >= c.housingCost ? '1' : '',
       team: String(RANKS.filter((r) => c.ranks[r.id] > 0 && c.food >= c.rankCost(r.id)).length || ''),
-      yard: c.world.strike ? '!' : '',
+      yard: c.world.strike || (c.trouble && c.trouble.at !== c.world.region) ? '!' : '',
       guard: war?.underway || war?.march ? '!' : '',
     };
     const ready: Record<Dept, boolean> = {
@@ -1120,7 +1161,7 @@ function boot(): void {
       h.hidden = !t || view.inside;
       if (!t) return;
       const [name, bar] = el.children as unknown as HTMLElement[];
-      const called = t.bug.scared ? SHOUTS[t.bug.id % SHOUTS.length] : t.bug.asleep ? `${t.bug.type.name} (asleep)` : t.bug.type.name;
+      const called = t.bug.scared && !t.bug.type.trouble ? SHOUTS[t.bug.id % SHOUTS.length] : t.bug.asleep ? `${t.bug.type.name} (asleep)` : t.bug.type.name;
       if (name.textContent !== called) name.textContent = called;
       bar.style.setProperty('--p', String(Math.max(0, t.bug.hp / t.bug.max)));
       h.classList.toggle('target', colony.world.strike === t.bug);
