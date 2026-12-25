@@ -18,6 +18,8 @@ export interface Traits {
   speed: number;
   dig: number;
   smell: number;
+  /** How fast scent fades. Rain speeds it up. */
+  washout: number;
   /** Food value per unit delivered. */
   value: number;
   tandem: boolean;
@@ -51,6 +53,8 @@ export interface Source {
   initial: number;
   radius: number;
   kind: number;
+  /** Too big for one ant: only teams can take pieces. */
+  giant?: boolean;
 }
 
 export interface Rock {
@@ -114,7 +118,7 @@ export class World {
   readonly rocks: Rock[] = [];
   readonly hauls: Haul[] = [];
   readonly traits: Traits = {
-    carry: 1, speed: 1, dig: 1, smell: 1, value: 1, tandem: false, trunk: false, team: false, diggers: 0, moundRadius: 5,
+    carry: 1, speed: 1, dig: 1, smell: 1, washout: 1, value: 1, tandem: false, trunk: false, team: false, diggers: 0, moundRadius: 5,
   };
   /** How worn the ground is, 0 to 1, on the scent grid. */
   readonly wear: Float32Array;
@@ -222,6 +226,37 @@ export class World {
     if (this.sources.length >= 24 || !this.isFree(x, y, 2)) return false;
     this.addSource(x, y, amount);
     return true;
+  }
+
+  /** A biscuit lands. Returns the source. */
+  addGiant(amount: number): Source {
+    let x = 45;
+    let y = 0;
+    for (let t = 0; t < 400; t++) {
+      const a = this.rng.range(0, TAU);
+      const d = this.rng.range(42, 72);
+      x = Math.cos(a) * d;
+      y = Math.sin(a) * d;
+      if (this.isFree(x, y, 11)) break;
+    }
+    this.addSource(x, y, amount);
+    const s = this.sources[this.sources.length - 1];
+    s.giant = true;
+    s.radius = 8;
+    s.kind = 1;
+    return s;
+  }
+
+  /** A direction with a clear walk from the edge of the map to the nest. */
+  clearApproach(): number {
+    const start = this.rng.range(0, TAU);
+    for (let k = 0; k < 64; k++) {
+      const a = start + (k / 64) * TAU;
+      const cos = Math.cos(a);
+      const sin = Math.sin(a);
+      if (!this.rocks.some((r) => r.x * cos + r.y * sin > 0 && Math.abs(r.y * cos - r.x * sin) < r.r + 2)) return a;
+    }
+    return start;
   }
 
   /** Food delivered since the last call. */
@@ -343,6 +378,14 @@ export class World {
         const dy = src.y - y;
         const reach = src.radius * Math.sqrt(src.amount / src.initial) + 0.6;
         if (dx * dx + dy * dy < reach * reach) {
+          // A giant's edge is for teams. Lone ants wait there for a place.
+          if (src.giant) {
+            this.wait[i] = 0.3;
+            this.remembers[i] = 1;
+            this.memX[i] = src.x;
+            this.memY[i] = src.y;
+            return;
+          }
           this.pickUp(i, src);
           return;
         }
@@ -494,6 +537,7 @@ export class World {
 
   private smellFood(x: number, y: number): Source | undefined {
     for (const s of this.sources) {
+      if (s.giant && !this.traits.team) continue;
       const dx = s.x - x;
       const dy = s.y - y;
       const range = s.radius + 4 * this.traits.smell;
@@ -564,8 +608,9 @@ export class World {
     if (dx * dx + dy * dy > (src.radius + 2.5) ** 2) return false;
     let g = this.hauls.find((k) => !k.moving && k.members.length < CFG.teamSize && Math.hypot(k.x - src.x, k.y - src.y) < src.radius + 3);
     if (!g) {
-      const load = CFG.teamSize * CFG.teamBonus * this.traits.carry;
-      if (this.hauls.length >= 48 || src.amount < load * 2 || this.rng.next() > 0.12) return false;
+      let load = CFG.teamSize * CFG.teamBonus * this.traits.carry;
+      if (src.giant) load = Math.min(load, src.amount);
+      if (this.hauls.length >= 48 || (src.giant ? src.amount <= 0 : src.amount < load * 2 || this.rng.next() > 0.12)) return false;
       src.amount -= load;
       const a = Math.atan2(-src.y, -src.x) + this.rng.range(-0.9, 0.9);
       const r = src.radius + 1.8;
@@ -573,6 +618,7 @@ export class World {
       const y = src.y + Math.sin(a) * r;
       g = { x, y, px: x, py: y, h: a, kind: src.kind, load, members: [], wait: CFG.teamWait, moving: false };
       this.hauls.push(g);
+      this.checkEmpty(src);
     }
     g.members.push(i);
     this.state[i] = State.Haul;
@@ -727,7 +773,7 @@ export class World {
   private fadeScent(dt: number): void {
     const n = this.scentSize;
     const T = this.tiles;
-    const keep = Math.pow(0.5, dt / CFG.scentHalfLife);
+    const keep = Math.pow(0.5, (dt * this.traits.washout) / CFG.scentHalfLife);
     const spread = CFG.scentSpread;
     const own = keep * (1 - spread);
     const share = (keep * spread) / 4;

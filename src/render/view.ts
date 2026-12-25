@@ -1,13 +1,30 @@
 import * as THREE from 'three';
 import { MapControls } from 'three/examples/jsm/controls/MapControls.js';
 import type { Colony } from '../sim/colony';
+import { BISCUIT_CHUNKS, type Weather } from '../sim/story';
 import { State } from '../sim/world';
-import { Ants, Chunks, dress, Eggs } from './ants';
+import { AntBatch, Ants, Chunks, dress, Eggs } from './ants';
 import { NestView } from './nest';
-import { buildScenery, FoodPiles } from './scenery';
+import { Biscuit, buildScenery, FoodPiles, Rain } from './scenery';
 import { groundHeight, Terrain } from './terrain';
 
 const SKY = '#bfe3ee';
+
+interface Mood {
+  sky: string;
+  sun: string;
+  sunPower: number;
+  fill: number;
+  ground: string;
+  cover: number;
+}
+const MOODS: Record<Weather, Mood> = {
+  clear: { sky: SKY, sun: '#fff0d0', sunPower: 2.5, fill: 1.9, ground: '#ffffff', cover: 0 },
+  cold: { sky: '#dfe9f2', sun: '#dbe8ff', sunPower: 1.9, fill: 2.2, ground: '#e4eef6', cover: 0.5 },
+  heat: { sky: '#ffdf9e', sun: '#ffd27a', sunPower: 3.6, fill: 1.8, ground: '#f0b45e', cover: 0.35 },
+  rain: { sky: '#8fa3ad', sun: '#c5d3da', sunPower: 1.0, fill: 1.8, ground: '#5d3d25', cover: 0.55 },
+  flood: { sky: '#9db0b8', sun: '#d3dde0', sunPower: 1.3, fill: 1.8, ground: '#5d3d25', cover: 0.45 },
+};
 
 export class View {
   readonly renderer: THREE.WebGLRenderer;
@@ -18,6 +35,15 @@ export class View {
   private readonly chunks = new Chunks();
   private readonly brood = new Eggs(80);
   private readonly nest: NestView;
+  private readonly guest = new AntBatch(1);
+  private readonly biscuit = new Biscuit();
+  private readonly rain = new Rain();
+  private readonly sun = new THREE.DirectionalLight('#fff0d0', 2.5);
+  private readonly sky = new THREE.HemisphereLight('#eaf6ff', '#a87f52', 1.9);
+  /** Whether the camera is walking in with a visitor. */
+  followGuest = false;
+  /** Where the visitor's name tag goes, in pixels, if they are on screen. */
+  guestAt?: { x: number; y: number };
   private moundLevel = -1;
   /** Pixels on the right hidden by the panel. The view centres on what is left. */
   inset = 0;
@@ -39,8 +65,7 @@ export class View {
     this.renderer.shadowMap.autoUpdate = false;
     this.scene.background = new THREE.Color(SKY);
     this.scene.fog = new THREE.Fog(SKY, 230, 1150);
-    this.scene.add(new THREE.HemisphereLight('#eaf6ff', '#a87f52', 1.9));
-    const sun = new THREE.DirectionalLight('#fff0d0', 2.5);
+    const { sun } = this;
     sun.position.set(-90, 130, 60);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
@@ -50,7 +75,7 @@ export class View {
     sc.left = sc.bottom = -125;
     sc.right = sc.top = 125;
     sc.far = 420;
-    this.scene.add(sun, this.ants.batch.group, this.chunks.mesh, this.brood.mesh);
+    this.scene.add(sun, this.sky, this.guest.group, this.biscuit.group, this.rain.lines, this.ants.batch.group, this.chunks.mesh, this.brood.mesh);
     this.nest = new NestView(canvas);
 
     this.controls = new MapControls(this.camera, canvas);
@@ -72,6 +97,7 @@ export class View {
 
   resetCamera(): void {
     this.follow = -1;
+    this.followGuest = false;
     if (this.inside) {
       this.nest.frame();
       return;
@@ -108,6 +134,35 @@ export class View {
     this.terrain.showScent = on;
   }
 
+  private chase(x: number, z: number, lift: number, seconds: number): void {
+    const t = this.controls.target;
+    const k = 1 - Math.exp(-seconds * 5);
+    const step = new THREE.Vector3(x - t.x, groundHeight(x, z) + lift - t.y, z - t.z).multiplyScalar(k);
+    t.add(step);
+    this.camera.position.add(step);
+  }
+
+  /** Eases light, sky and ground toward the current weather. */
+  private setMood(weather: Weather, seconds: number): void {
+    const m = MOODS[weather];
+    const k = 1 - Math.exp(-seconds * 1.2);
+    const c = new THREE.Color();
+    (this.scene.background as THREE.Color).lerp(c.set(m.sky), k);
+    this.scene.fog!.color.copy(this.scene.background as THREE.Color);
+    this.sun.color.lerp(c.set(m.sun), k);
+    this.sun.intensity += (m.sunPower - this.sun.intensity) * k;
+    this.sky.intensity += (m.fill - this.sky.intensity) * k;
+    if (m.cover) this.terrain.tint.value.lerp(c.set(m.ground), this.terrain.tinted.value < 0.05 ? 1 : k);
+    this.terrain.tinted.value += (m.cover - this.terrain.tinted.value) * k;
+  }
+
+  /** Brings the camera close to a visitor and keeps up with them. */
+  watchGuest(): void {
+    this.follow = -1;
+    this.followGuest = true;
+    this.camera.position.sub(this.controls.target).setLength(17).add(this.controls.target);
+  }
+
   /** Ground position under a point on the canvas. */
   pick(clientX: number, clientY: number): { x: number; y: number } | undefined {
     const r = this.renderer.domElement.getBoundingClientRect();
@@ -136,17 +191,18 @@ export class View {
       return;
     }
 
+    this.setMood(colony.weather, frameSeconds);
     const t = this.controls.target;
+    const guest = colony.visitor;
+    if (!guest) this.followGuest = false;
+    if (guest && this.followGuest) this.chase(Math.cos(guest.angle) * guest.far, Math.sin(guest.angle) * guest.far, 0.8, frameSeconds);
     if (this.follow >= world.count) this.follow = -1;
     if (this.follow >= 0) {
       const i = this.follow;
       const x = world.px[i] + (world.x[i] - world.px[i]) * alpha;
       const z = world.py[i] + (world.y[i] - world.py[i]) * alpha;
       const inside = world.state[i] === State.Inside;
-      const k = 1 - Math.exp(-frameSeconds * 5);
-      const step = new THREE.Vector3(x - t.x, (inside ? 1 : groundHeight(x, z) + 0.4) - t.y, z - t.z).multiplyScalar(k);
-      t.add(step);
-      this.camera.position.add(step);
+      this.chase(x, z, inside ? 0.6 : 0.4, frameSeconds);
     }
     this.controls.update();
     // Keep the view over the clearing.
@@ -173,6 +229,22 @@ export class View {
       this.renderer.shadowMap.needsUpdate = true;
     }
     if (this.food.update(world)) this.renderer.shadowMap.needsUpdate = true;
+    this.biscuit.update(colony.biscuit, colony.biscuitLeft, BISCUIT_CHUNKS, 8);
+    this.rain.update(colony.weather === 'rain', t.x, t.z, frameSeconds);
+    this.guest.group.visible = !!guest;
+    this.guestAt = undefined;
+    if (guest) {
+      const x = Math.cos(guest.angle) * guest.far;
+      const z = Math.sin(guest.angle) * guest.far;
+      const y = groundHeight(x, z);
+      this.guest.look.coat.value.set(guest.beat.who.color);
+      this.guest.look.coated.value = 0.85;
+      this.guest.t.set([x, y, z, guest.angle + Math.PI]);
+      this.guest.s.set([-guest.far * 2.6, 2.3, 0, 0]);
+      this.guest.commit(1, true);
+      const p = new THREE.Vector3(x, y + 2.6, z).project(this.camera);
+      if (p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1) this.guestAt = { x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h };
+    }
     dress(this.ants.batch.look, colony);
     this.ants.update(world, alpha, this.camera.position.distanceTo(t));
     this.chunks.update(world, alpha);

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Queen & Co.</title>
-<meta name="claude:search" content="A playable 3D incremental ant colony game with a corporate theme. Grow from one ant: the queen lays eggs, diggers carve out chambers, foragers form winding trails, and food buys abilities taken from real ant species, such as tandem running, social stomachs and living bivouacs. Switch between the surface and a cutaway of the nest. An idle, clicker-style ant farm.">
+<meta name="claude:search" content="A playable 3D incremental ant colony game with a corporate theme. Grow from one ant: the queen lays eggs, diggers carve out chambers, foragers form winding trails, and specialists of real ant species arrive one by one with a story, a problem and an ability to teach, building to a biscuit falling from the House. Switch between the surface and a cutaway of the nest. An idle, clicker-style ant farm.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,500..800&display=swap">
 </head>
@@ -18,24 +18,39 @@
   </dl>
 </header>
 <aside id="panel" aria-label="Colony">
-  <section>
+  <section id="now" aria-live="polite">
+    <h2 id="act"></h2>
+    <div id="nowCard"><div id="nowFace"></div><div><b id="nowTitle"></b><p id="nowText"></p></div></div>
+    <div id="bar"><i></i></div>
+    <p id="trouble"></p>
+    <button class="buy" id="nowBuy"><b></b><em></em><span></span></button>
+    <button id="nowMore"></button>
+  </section>
+  <section id="nestBox">
     <h2>Nest</h2>
     <button class="buy" id="dig"><b>Dig a chamber</b><span id="digEffect"></span><em id="digCost"></em></button>
     <label for="diggers"><span>Diggers <output id="diggersOut" for="diggers"></output></span>
       <input id="diggers" type="range" min="0" max="80" step="5"></label>
     <button id="laying" aria-pressed="true">Queen is laying</button>
   </section>
-  <section>
-    <h2>Abilities</h2>
-    <div id="traits"></div>
+  <section id="staffBox">
+    <h2>Staff</h2>
     <div id="ranks"></div>
-    <p id="next"></p>
     <div id="owned"></div>
   </section>
 </aside>
+<article id="memo" hidden aria-labelledby="memoTitle">
+  <div id="memoFace"></div>
+  <div><b id="memoWho"></b><small id="memoJob"></small></div>
+  <h2 id="memoTitle"></h2>
+  <p id="memoText"></p>
+  <p id="memoFact"></p>
+  <div class="row"><button class="buy" id="memoBuy"><b></b><em></em><span></span></button><button id="memoClose"></button></div>
+</article>
+<div id="tag" hidden></div>
 <p id="note" class="off" role="status"></p>
 <footer>
-  <button id="open" aria-expanded="false" aria-controls="panel">Abilities</button>
+  <button id="open" aria-expanded="false" aria-controls="panel">Colony</button>
   <button id="inside" aria-pressed="false">Look inside</button>
   <button id="shadow" aria-pressed="false">Follow</button>
   <button id="home">Recentre</button>
@@ -45,6 +60,8 @@
 <dialog id="menu" aria-label="Menu">
   <h2>Menu</h2>
   <div class="row"><button id="scent" aria-pressed="true">Show scent</button><button id="reset">Start over</button></div>
+  <h3>Company history</h3>
+  <div id="history"></div>
   <h3>Save code</h3>
   <p>The game saves itself in this browser. Copy the code to keep a backup or move to another device.</p>
   <textarea id="code" rows="3" spellcheck="false" aria-label="Save code"></textarea>

@@ -152,7 +152,7 @@ Upgrades are the main reward, so they come in five layers with different jobs.
 
 | Layer | Job | How many | Lost at prestige? |
 |---|---|---|---|
-| Ranks | Steady growth, always something to save for | 5 lines, 48 ranks; combat lines later | Yes |
+| Ranks | Steady growth, always something to save for | 5 lines, 46 ranks; combat lines later | Yes |
 | Breakthroughs | Change how the swarm behaves | 6 built, about 12 planned | Yes |
 | Executive decisions | Pick one of two; defines the run | 5 | Yes |
 | Quarterly perks | Random draft of one from three (section 7) | About 30 | Yes |
@@ -174,10 +174,10 @@ Rules for every upgrade:
 | Trait | Species | Each rank | First cost | What you see |
 |---|---|---|---|---|
 | Driver queen | Driver ant | +25% egg laying | 6 | More brood |
-| Zinc-edged jaws | Leafcutter ant | +25% food per load | 8 | Bigger crumbs |
-| Mega-nest diggers | Leafcutter ant | +25% soil per load | 10 | Mound grows faster |
-| Silver stride | Saharan silver ant | +10% speed | 12 | Silver hairs spread over their backs |
-| High-definition antennae | Florida carpenter ant | +35% smell range, +8% food quality | 20 | Finds food from further off |
+| Zinc-edged jaws | Leafcutter ant | +25% food per load | 12 | Bigger crumbs |
+| Mega-nest diggers | Leafcutter ant | +25% soil per load | 50 | Mound grows faster |
+| Silver stride | Saharan silver ant | +10% speed | 900 | Silver hairs spread over their backs |
+| High-definition antennae | Florida carpenter ant | +35% smell range, +8% food quality | 200 | Finds food from further off |
 
 ### Breakthroughs
 
@@ -186,11 +186,11 @@ Built:
 | Cost | Trait | Species | Effect |
 |---|---|---|---|
 | 60 | Tandem running | Rock ant | Foragers lead nestmates to food; ants that know the way walk there 50% faster |
-| 220 | Sunbathing | Red wood ant | Brood on the warm mound: hatches twice as fast, 50% more laying |
-| 600 | Social stomach | Most ants | 50% more food per trip, carried in swollen amber bellies |
-| 1,500 | Trunk trails | Leafcutter ant | Worn paths become roads, up to 40% faster |
-| 6,000 | Living bivouac | Army ant | Ants hang in curtains inside the nest: 40% more room |
-| 20,000 | Team haul | Longhorn crazy ant | Six ants carry a giant chunk worth three loads each |
+| 500 | Sunbathing | Red wood ant | Brood on the warm mound: hatches twice as fast, 50% more laying |
+| 1,200 | Social stomach | Most ants | 50% more food per trip, carried in swollen amber bellies |
+| 5,000 | Trunk trails | Leafcutter ant | Worn paths become roads, up to 40% faster |
+| 25,000 | Living bivouac | Army ant | Ants hang in curtains inside the nest: 40% more room |
+| 45,000 | Team haul | Longhorn crazy ant | Six ants carry a giant chunk worth three loads each |
 
 Planned. Facts still need checking before they go in the game:
 
@@ -238,6 +238,27 @@ giant; Just in time + Headquarters is a small, fierce local firm.
 Built with soil and visible in the cutaway: Queen's Office (hatch speed), Housing (population),
 Pantry (food storage and offline cap), Lab (memo charges), Barracks (soldier strength), and
 Fungus Farm (steady food with no travel, unlocked later).
+
+### How upgrades tell the story (built)
+
+Nothing is bought from an open shop. The colony meets one specialist at a time, and each brings one
+ability. The full script lives in `src/sim/story.ts`.
+
+1. **Goal:** the panel shows one thing to work toward, such as "Grow to 60 ants".
+2. **Trouble:** something changes in the world. A cold snap slows eggs, heat slows ants, rain washes
+   away scent, floods take rooms. Trouble is mild, visible, and ends when the lesson is learned.
+3. **Arrival:** a specialist of a real species walks in from the edge of the map.
+4. **Memo:** they explain the problem in their own voice, with one true fact, and make an offer.
+5. **Payoff:** the trouble clears, and they join the staff list, where their ability can be ranked up.
+
+| Act | Beats | Ends with |
+|---|---|---|
+| One: The startup | The Queen, Aunt Dory's letter, first chamber, Zinnia, Tandy, Sexton | A working nest |
+| Two: Growing pains | Flora, Rufus (cold), Laz, Dash (heat), Miles (rain) | A real colony |
+| Three: The biscuit | Sergeant Burch (flood), Lou, the biscuit | The Queen wants the House |
+
+Rules: one new thing at a time, a new arrival every few minutes, and the problem always comes before
+its answer. Every future ability needs a character, a reason to turn up and a true fact.
 
 ## 7. Quarters and perks
 

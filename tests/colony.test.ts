@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { RANKS, TRAITS } from '../src/sim/abilities';
 import { Colony, OFFLINE_CAP } from '../src/sim/colony';
+import { BEATS } from '../src/sim/story';
 import { CFG } from '../src/sim/config';
 
 const play = (c: Colony, seconds: number) => {
@@ -9,10 +10,14 @@ const play = (c: Colony, seconds: number) => {
 
 it('grows from one ant to a full nest, then stops at the housing cap', () => {
   const c = new Colony(7);
-  play(c, 400);
+  while (!c.unlocked('digging') && c.played < 300) {
+    play(c, 1);
+    c.buyRank('queen');
+  }
+  expect(c.unlocked('digging')).toBe(true);
+  play(c, 240);
   expect(c.world.count).toBe(10);
   expect(c.eggs.length).toBe(0);
-  expect(c.soil).toBeGreaterThan(c.housingCost);
   expect(c.digChamber()).toBe(true);
   play(c, 60);
   expect(c.world.count).toBeGreaterThan(10);
@@ -20,6 +25,7 @@ it('grows from one ant to a full nest, then stops at the housing cap', () => {
 
 it('charges for things once, and refuses what it cannot afford', () => {
   const c = new Colony(1);
+  c.chapter = BEATS.length;
   c.food = 7;
   expect(c.buyRank('jaws')).toBe(false);
   expect(c.buyRank('queen')).toBe(true);
@@ -39,6 +45,7 @@ it('charges for things once, and refuses what it cannot afford', () => {
 
 it('survives a save and load, including after abilities are bought', () => {
   const c = new Colony(4, 60);
+  c.chapter = BEATS.length;
   c.food = 1e5;
   c.soil = 200;
   c.digChamber();

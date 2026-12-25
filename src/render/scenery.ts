@@ -123,7 +123,7 @@ export class FoodPiles {
 
   /** Returns true if anything visibly changed. */
   update(world: World): boolean {
-    const left = world.sources.map((s) => Math.ceil((s.amount / s.initial) * Math.min(PIECES, Math.max(4, s.initial / 2))));
+    const left = world.sources.filter((s) => !s.giant).map((s) => Math.ceil((s.amount / s.initial) * Math.min(PIECES, Math.max(4, s.initial / 2))));
     const key = left.join();
     if (world.sourceVersion === this.version && key === this.shown) return false;
     this.version = world.sourceVersion;
@@ -131,7 +131,7 @@ export class FoodPiles {
     const d = new THREE.Object3D();
     const c = new THREE.Color();
     let n = 0;
-    world.sources.slice(0, MAX_SOURCES).forEach((s, si) => {
+    world.sources.filter((s) => !s.giant).slice(0, MAX_SOURCES).forEach((s, si) => {
       const rng = new Rng(s.id * 7919 + 1);
       for (let k = 0; k < PIECES; k++) {
         // Low, central pieces come first, so the pile shrinks from the top and edges.
@@ -157,5 +157,71 @@ export class FoodPiles {
     this.mesh.instanceMatrix.needsUpdate = true;
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
     return true;
+  }
+}
+
+/** The biscuit from the House. It is eaten like a pie, a wedge at a time. */
+export class Biscuit {
+  readonly group = new THREE.Group();
+  private shown = -1;
+
+  update(at: { x: number; y: number } | undefined, chunks: number, whole: number, radius: number): void {
+    this.group.visible = !!at && chunks > 0;
+    if (!at || chunks === this.shown) return;
+    this.shown = chunks;
+    for (const o of this.group.children) if (o instanceof THREE.Mesh) o.geometry.dispose();
+    this.group.clear();
+    const full = (chunks / whole) * Math.PI * 2;
+    const dough = lambert('#d99a4e');
+    dough.side = THREE.DoubleSide;
+    const slab = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.96, radius, 1.7, 22, 1, false, 0, full), dough);
+    slab.castShadow = slab.receiveShadow = true;
+    this.group.add(slab);
+    const chip = lambert('#3b1d10');
+    const rng = new Rng(11);
+    for (let k = 0; k < 26; k++) {
+      const a = rng.range(0, Math.PI * 2);
+      const r = Math.sqrt(rng.next()) * radius * 0.85;
+      const size = rng.range(0.4, 0.8);
+      if (a > full) continue;
+      const m = new THREE.Mesh(new THREE.DodecahedronGeometry(size, 0), chip);
+      m.position.set(Math.sin(a) * r, 0.9, Math.cos(a) * r);
+      m.castShadow = true;
+      this.group.add(m);
+    }
+    this.group.position.set(at.x, groundHeight(at.x, at.y) + 0.75, at.y);
+  }
+}
+
+/** Streaks of rain around whatever the camera is looking at. */
+export class Rain {
+  readonly lines: THREE.LineSegments;
+  private readonly drops = 700;
+  private readonly rng = new Rng(3);
+  constructor() {
+    const p = new Float32Array(this.drops * 6);
+    for (let i = 0; i < this.drops; i++) {
+      const x = this.rng.range(-70, 70);
+      const y = this.rng.range(0, 60);
+      const z = this.rng.range(-70, 70);
+      p.set([x, y, z, x + 0.3, y + 2.6, z], i * 6);
+    }
+    const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(p, 3));
+    this.lines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#dcebf2', transparent: true, opacity: 0.55 }));
+    this.lines.frustumCulled = false;
+    this.lines.visible = false;
+  }
+  update(on: boolean, x: number, z: number, seconds: number): void {
+    this.lines.visible = on;
+    if (!on) return;
+    this.lines.position.set(x, 0, z);
+    const p = this.lines.geometry.getAttribute('position');
+    for (let i = 0; i < p.count; i += 2) {
+      let y = p.getY(i) - seconds * 75;
+      if (y < 0) y += 60;
+      p.setY(i, y);
+      p.setY(i + 1, y + 2.6);
+    }
+    p.needsUpdate = true;
   }
 }

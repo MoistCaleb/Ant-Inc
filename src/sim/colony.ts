@@ -2,7 +2,8 @@ import {
   CARRY, DIG, LAY, RANKS, SMELL, SPEED, TRAITS, VALUE, type RankId, type TraitId,
 } from './abilities';
 import { CFG } from './config';
-import { World } from './world';
+import { BEATS, BISCUIT_CHUNKS, beatIndex, introducedBy, type Beat, type Weather } from './story';
+import { World, type Source } from './world';
 
 export const EGG_COST = 3;
 export const HATCH_SECONDS = 14;
@@ -10,7 +11,11 @@ export const OFFLINE_CAP = 8 * 3600;
 export const OFFLINE_SHARE = 0.5;
 const CRUMB_CHARGES = 3;
 const CRUMB_REFILL = 15;
-const SAVE_VERSION = 1;
+const SAVE_VERSION = 2;
+/** Quiet time between story beats. */
+const BREATHER = 12;
+const VISITOR_START = 100;
+const VISITOR_SPEED = 9;
 
 export interface Save {
   v: number;
@@ -29,6 +34,17 @@ export interface Save {
   foodRate: number;
   soilRate: number;
   played: number;
+  chapter: number;
+  offered: boolean;
+  biscuit: number;
+}
+
+/** Someone walking up to the nest. */
+export interface Visitor {
+  beat: Beat;
+  angle: number;
+  /** Distance left to walk. */
+  far: number;
 }
 
 /** The business: food, soil, eggs, housing and abilities, on top of the swarm. */
@@ -51,16 +67,27 @@ export class Colony {
   soilRate = 0;
   played = 0;
 
+  /** Index of the current story beat. */
+  chapter = 0;
+  /** True once the current beat's memo has arrived. Before that, its goal is still open. */
+  offered = false;
+  visitor?: Visitor;
+  /** Called when a memo arrives. */
+  onMemo?: (beat: Beat) => void;
+  private quiet = 0;
+  biscuit?: Source;
+  private biscuitFull = 1;
+  private biscuitGone = false;
+
   constructor(seed: number, ants = 1) {
     this.world = new World(seed);
-    this.world.traits.diggers = 0.2;
     this.world.setPopulation(ants);
   }
 
   // -------------------------------------------------------------- numbers
 
   get capacity(): number {
-    return Math.min(CFG.maxAnts, Math.floor(10 * Math.pow(1.6, this.housing) * (this.traits.has('bivouac') ? 1.4 : 1)));
+    return Math.min(CFG.maxAnts, Math.floor(10 * Math.pow(1.6, this.housing) * (this.traits.has('bivouac') ? 1.4 : 1) * (this.weather === 'flood' ? 0.85 : 1)));
   }
   get housingCost(): number {
     return Math.round(15 * Math.pow(2.4, this.housing));
@@ -72,7 +99,7 @@ export class Colony {
     return (0.12 + this.world.count * 0.004) * LAY(this.ranks.queen) * (this.traits.has('sun') ? 1.5 : 1);
   }
   get hatchSeconds(): number {
-    return HATCH_SECONDS / (this.traits.has('sun') ? 2 : 1);
+    return (HATCH_SECONDS / (this.traits.has('sun') ? 2 : 1)) * (this.weather === 'cold' ? 2 : 1);
   }
   get full(): boolean {
     return this.world.count + this.eggs.length >= this.capacity;
@@ -82,11 +109,77 @@ export class Colony {
     return this.ranks[id] >= r.max ? Infinity : Math.round(r.cost * Math.pow(r.growth, this.ranks[id]));
   }
 
+  // ---------------------------------------------------------------- story
+
+  get beat(): Beat | undefined {
+    return BEATS[this.chapter];
+  }
+  get weather(): Weather {
+    return ((this.offered || this.visitor) && this.beat?.weather) || 'clear';
+  }
+  /** Whole chunks of biscuit still on the ground. All of it, until it lands. */
+  get biscuitLeft(): number {
+    if (this.biscuitGone) return 0;
+    return this.biscuit ? Math.ceil((this.biscuit.amount / this.biscuitFull) * BISCUIT_CHUNKS) : BISCUIT_CHUNKS;
+  }
+  /** Things are on offer from the beat that introduces them. */
+  unlocked(id: RankId | TraitId | 'digging'): boolean {
+    const at = introducedBy(id);
+    return this.chapter > at || (this.chapter === at && this.offered);
+  }
+  private taken(b: Beat): boolean {
+    if (!b.offer) return true;
+    if (b.offer === 'digging') return this.housing > 0;
+    return 'rank' in b.offer ? this.ranks[b.offer.rank] > 0 : this.traits.has(b.offer.trait);
+  }
+
+  private stepStory(dt: number): void {
+    const b = this.beat;
+    if (!b) return;
+    if (this.offered) {
+      if (this.taken(b)) {
+        this.chapter++;
+        this.offered = false;
+        this.quiet = b.offer ? BREATHER : 0;
+        this.applyTraits();
+      }
+      return;
+    }
+    if (this.visitor) {
+      this.visitor.far -= VISITOR_SPEED * dt;
+      if (this.visitor.far <= this.world.traits.moundRadius + 2) {
+        this.visitor = undefined;
+        this.arrive(b);
+      }
+      return;
+    }
+    this.quiet -= dt;
+    const [have, need] = b.progress(this);
+    if (have < need || this.quiet > 0) return;
+    if (b.walksIn) {
+      this.visitor = { beat: b, angle: this.world.clearApproach(), far: VISITOR_START };
+      this.applyTraits();
+    } else this.arrive(b);
+  }
+
+  private arrive(b: Beat): void {
+    this.offered = true;
+    if (b.offer === 'digging' && this.diggers === 0) this.diggers = 0.2;
+    if (b.id === 'lou') this.dropBiscuit(1);
+    this.applyTraits();
+    this.onMemo?.(b);
+  }
+
+  private dropBiscuit(share: number): void {
+    this.biscuitFull = BISCUIT_CHUNKS * CFG.teamSize * CFG.teamBonus * this.world.traits.carry;
+    this.biscuit = this.world.addGiant(this.biscuitFull * share);
+  }
+
   // -------------------------------------------------------------- actions
 
   buyRank(id: RankId): boolean {
     const cost = this.rankCost(id);
-    if (this.food < cost) return false;
+    if (!this.unlocked(id) || this.food < cost) return false;
     this.food -= cost;
     this.ranks[id]++;
     this.applyTraits();
@@ -95,7 +188,7 @@ export class Colony {
 
   buyTrait(id: TraitId): boolean {
     const t = TRAITS.find((k) => k.id === id)!;
-    if (this.traits.has(id) || this.food < t.cost) return false;
+    if (!this.unlocked(id) || this.traits.has(id) || this.food < t.cost) return false;
     this.food -= t.cost;
     this.traits.add(id);
     this.applyTraits();
@@ -103,7 +196,7 @@ export class Colony {
   }
 
   digChamber(): boolean {
-    if (this.housingMaxed || this.soil < this.housingCost) return false;
+    if (!this.unlocked('digging') || this.housingMaxed || this.soil < this.housingCost) return false;
     this.soil -= this.housingCost;
     this.housing++;
     this.applyTraits();
@@ -128,7 +221,8 @@ export class Colony {
   private applyTraits(): void {
     const t = this.world.traits;
     t.carry = CARRY(this.ranks.jaws) * (this.traits.has('crop') ? 1.5 : 1);
-    t.speed = SPEED(this.ranks.stride);
+    t.speed = SPEED(this.ranks.stride) * (this.weather === 'heat' ? 0.8 : 1);
+    t.washout = this.weather === 'rain' ? 3 : 1;
     t.dig = DIG(this.ranks.dig);
     t.smell = SMELL(this.ranks.antennae);
     t.value = VALUE(this.ranks.antennae);
@@ -172,6 +266,12 @@ export class Colony {
       w.setPopulation(w.count + hatched);
     }
 
+    if (this.biscuit && this.biscuit.amount <= 1e-6) {
+      this.biscuit = undefined;
+      this.biscuitGone = true;
+    }
+    this.stepStory(dt);
+
     if (this.crumbs < CRUMB_CHARGES) {
       this.crumbClock += dt;
       if (this.crumbClock >= CRUMB_REFILL) {
@@ -189,13 +289,15 @@ export class Colony {
       food: this.food, soil: this.soil, earned: this.earned, housing: this.housing, diggers: this.diggers,
       laying: this.laying, ranks: { ...this.ranks }, traits: [...this.traits],
       foodRate: this.foodRate, soilRate: this.soilRate, played: this.played,
+      chapter: this.chapter, offered: this.offered,
+      biscuit: this.biscuitGone ? 0 : this.biscuit ? this.biscuit.amount / this.biscuitFull : 1,
     };
   }
 
   /** Rebuilds a colony. Bad or missing values fall back to safe ones; returns undefined if it is not a save at all. */
   static load(data: unknown): Colony | undefined {
     const d = data as Partial<Save> | null;
-    if (!d || typeof d !== 'object' || d.v !== SAVE_VERSION) return undefined;
+    if (!d || typeof d !== 'object' || (d.v !== 1 && d.v !== SAVE_VERSION)) return undefined;
     const num = (v: unknown, lo: number, hi: number, or: number) =>
       typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : or;
     const c = new Colony(Math.floor(num(d.seed, 1, 2 ** 31, 7)), Math.floor(num(d.ants, 1, CFG.maxAnts, 1)));
@@ -203,7 +305,7 @@ export class Colony {
     c.soil = num(d.soil, 0, 1e15, 0);
     c.earned = num(d.earned, 0, 1e15, 0);
     c.housing = Math.floor(num(d.housing, 0, 30, 0));
-    c.diggers = num(d.diggers, 0, 0.8, 0.2);
+    c.diggers = num(d.diggers, 0, 0.8, 0);
     c.laying = d.laying !== false;
     c.foodRate = num(d.foodRate, 0, 1e9, 0);
     c.soilRate = num(d.soilRate, 0, 1e9, 0);
@@ -212,7 +314,20 @@ export class Colony {
     for (const t of TRAITS) if (Array.isArray(d.traits) && d.traits.includes(t.id)) c.traits.add(t.id);
     const eggs = Math.floor(num(d.eggs, 0, CFG.maxAnts, 0));
     for (let i = 0; i < eggs; i++) c.eggs.push(((i + 1) / eggs) * HATCH_SECONDS);
+    if (d.v === 1) {
+      // From before there was a story: pick it up at the first thing this colony has not got.
+      while (c.beat && c.beat.id !== 'house' && c.taken(c.beat)) c.chapter++;
+    } else {
+      c.chapter = Math.floor(num(d.chapter, 0, BEATS.length, 0));
+      c.offered = d.offered === true && c.chapter < BEATS.length;
+    }
     c.applyTraits();
+    const lou = beatIndex('lou');
+    const share = num(d.biscuit, 0, 1, 1);
+    if (c.chapter > lou || (c.chapter === lou && c.offered)) {
+      if (share > 0) c.dropBiscuit(share);
+      else c.biscuitGone = true;
+    }
     return c;
   }
 

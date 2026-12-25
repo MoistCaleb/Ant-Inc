@@ -1,0 +1,26 @@
+import type { Person } from './sim/story';
+
+const HATS: Record<Person['hat'], string> = {
+  none: '',
+  crown: '<path d="M30 29 27 9l12 9 9-13 9 13 12-9-3 20z" fill="#ffc81f"/><circle cx="48" cy="22" r="3" fill="#d8324a"/>',
+  letter: '<g transform="rotate(-6 48 80)"><rect x="24" y="66" width="48" height="28" fill="#fff"/><path d="m24 66 24 17 24-17" fill="none" stroke="#b9a98f" stroke-width="2.5"/></g><path d="M31 31c0-17 34-17 34 0z" fill="#7d5a94"/><circle cx="63" cy="23" r="5" fill="#e6b8d8"/>',
+  hardhat: '<path d="M27 32a21 21 0 0 1 42 0z" fill="#ffc81f"/><path d="M22 30h52v5H22z" fill="#e0a800"/><path d="M45 11h6v20h-6z" fill="#e0a800"/>',
+  shades: '<path d="M26 42h44v5c0 12-18 12-20 1h-4c-2 11-20 11-20-1z" fill="#15110e"/><path d="m31 45 6 0-4 7z" fill="#6f7f92"/>',
+  chef: '<path d="M33 31V20c-11-3-5-18 6-14 5-8 15-6 18 0 11-3 16 11 6 14v11z" fill="#fff"/><path d="M33 26h30v5H33z" fill="#dcd4c8"/>',
+  helmet: '<path d="M26 34c-1-31 45-31 44 0z" fill="#59663a"/><path d="M23 31h50v5H23z" fill="#454f2c"/>',
+  cap: '<path d="M29 32c0-24 38-24 38 0z" fill="#1f7a8c"/><path d="M60 28h22v5H60z" fill="#155765"/>',
+  bandana: '<path d="M28 33c2-22 38-22 40 0z" fill="#d8324a"/><path d="m67 31 14-3-4 7 4 6-14-5z" fill="#b32238"/><circle cx="40" cy="25" r="2" fill="#fff"/><circle cx="50" cy="21" r="2" fill="#fff"/><circle cx="58" cy="27" r="2" fill="#fff"/>',
+  scarf: '<path d="M28 72h40l5 11H23z" fill="#2f8f6b"/><path d="m59 78 13 16-12 1-8-15z" fill="#23704f"/>',
+};
+
+/** A head-on portrait. Every value comes from our own story data. */
+export function portrait(p: Person): string {
+  return `<svg viewBox="0 0 96 96" aria-hidden="true"><rect width="96" height="96" fill="#ffe08a"/>
+<g fill="none" stroke="${p.color}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M38 32 25 24 14 31M58 32l13-8 11 7"/></g>
+<path d="M20 96c0-15 56-15 56 0z" fill="${p.color}"/><path d="M20 96c0-15 56-15 56 0z" fill="#000" opacity=".25"/>
+<path d="M36 70c-6 8 0 14 9 13-4-3-5-7-3-11zM60 70c6 8 0 14-9 13 4-3 5-7 3-11z" fill="#1d1712"/>
+<path d="M48 27c20 0 28 13 26 27-2 13-12 22-26 22s-24-9-26-22c-2-14 6-27 26-27z" fill="${p.color}"/>
+<path d="M48 27c20 0 28 13 26 27-2 13-12 22-26 22 14-12 16-34 0-49z" fill="#000" opacity=".14"/>
+<g fill="#15110e"><ellipse cx="32" cy="48" rx="6.5" ry="8.5"/><ellipse cx="64" cy="48" rx="6.5" ry="8.5"/></g>
+<g fill="#fff"><circle cx="30" cy="45" r="2.2"/><circle cx="62" cy="45" r="2.2"/></g>${HATS[p.hat]}</svg>`;
+}

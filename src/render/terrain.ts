@@ -24,6 +24,9 @@ export class Terrain {
   private readonly data: Uint8Array;
   private readonly texture: THREE.DataTexture;
   private readonly glow = { value: 1 };
+  /** Weather on the ground: colour, and how much. */
+  readonly tint = { value: new THREE.Color('#ffffff') };
+  readonly tinted = { value: 0 };
 
   constructor(size: number, scentSize: number) {
     const cells = scentSize * scentSize;
@@ -73,16 +76,19 @@ export class Terrain {
     mat.onBeforeCompile = (s) => {
       s.uniforms.uTrail = { value: this.texture };
       s.uniforms.uGlow = this.glow;
+      s.uniforms.uTint = this.tint;
+      s.uniforms.uTinted = this.tinted;
       s.vertexShader = s.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec2 vGround;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGround = uv;');
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec2 vGround;\nuniform sampler2D uTrail;\nuniform float uGlow;')
+        .replace('#include <common>', '#include <common>\nvarying vec2 vGround;\nuniform sampler2D uTrail;\nuniform float uGlow, uTinted;\nuniform vec3 uTint;')
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
           vec2 trail = texture2D(uTrail, vGround).rg;
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.74, 0.53, 0.30), trail.g * 0.6);`,
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.74, 0.53, 0.30), trail.g * 0.6);
+          diffuseColor.rgb = mix(diffuseColor.rgb, uTint, uTinted * (1.0 - trail.g * 0.6));`,
         )
         .replace(
           '#include <emissivemap_fragment>',

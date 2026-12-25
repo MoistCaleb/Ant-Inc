@@ -1,9 +1,11 @@
 import './style.css';
-import { RANKS, TRAITS } from './sim/abilities';
-import { Colony } from './sim/colony';
+import { RANKS, TRAITS, type RankId, type TraitId } from './sim/abilities';
+import { Colony, EGG_COST } from './sim/colony';
 import { CFG } from './sim/config';
 import { State } from './sim/world';
+import { BEATS, introducedBy, type Beat } from './sim/story';
 import { View } from './render/view';
+import { portrait } from './portrait';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const SAVE_KEY = 'queen-and-co';
@@ -95,11 +97,122 @@ function boot(): void {
 
   const start = (c: Colony) => {
     colony = c;
+    c.onMemo = openMemo;
+    closeMemo();
     view.load(c);
     follow(false);
     $<HTMLInputElement>('diggers').value = String(Math.round(c.diggers * 100));
     paint();
   };
+  // ------------------------------------------------------------- story
+  /** What a beat puts on the table: its label, price and how to take it. */
+  const deal = (b: Beat) => {
+    if (!b.offer || b.offer === 'digging') return undefined;
+    if ('rank' in b.offer) {
+      const { rank } = b.offer;
+      const r = RANKS.find((k) => k.id === rank)!;
+      return { name: r.name, fact: r.fact, effect: `${r.effect(1)}, and more with each rank`, cost: r.cost, buy: () => colony.buyRank(rank), owned: () => colony.ranks[rank] > 0 };
+    }
+    const { trait } = b.offer;
+    const t = TRAITS.find((k) => k.id === trait)!;
+    return { name: t.name, fact: t.fact, effect: t.effect, cost: t.cost, buy: () => colony.buyTrait(trait), owned: () => colony.traits.has(trait) };
+  };
+  let reading: Beat | undefined;
+  const closeMemo = () => {
+    reading = undefined;
+    $('memo').hidden = true;
+  };
+  const openMemo = (b: Beat) => {
+    reading = b;
+    const d = deal(b);
+    $('memoFace').innerHTML = portrait(b.who);
+    $('memoWho').textContent = b.who.name;
+    $('memoJob').textContent = b.who.job;
+    $('memoTitle').textContent = b.title;
+    $('memoText').textContent = b.memo;
+    $('memoFact').textContent = d ? `True story: ${d.fact}` : b.offer === 'digging' ? 'Diggers haul soil out to the mound. Spend soil on new chambers in the Nest section.' : b.id === 'start' ? 'Click the ground to drop a crumb for your ant to find.' : '';
+    $('memoClose').textContent = d ? 'Later' : 'On it';
+    $('memo').hidden = false;
+    $('memo').scrollTop = 0;
+    note.classList.add('off');
+    $('panel').classList.remove('open');
+    press($('open'), false);
+    $('open').setAttribute('aria-expanded', 'false');
+    save();
+    paint();
+  };
+  const accept = (b: Beat | undefined) => {
+    const d = b && deal(b);
+    if (!d || !d.buy()) return;
+    closeMemo();
+    say(`${b.who.name} is on the payroll.`);
+    paint();
+    save();
+  };
+  $('memoClose').addEventListener('click', closeMemo);
+  $('memoBuy').addEventListener('click', () => accept(reading));
+  $('nowBuy').addEventListener('click', () => accept(colony.beat));
+  $('nowMore').addEventListener('click', () => {
+    if (colony.visitor) {
+      if (view.inside) look(false);
+      follow(false);
+      view.watchGuest();
+    } else if (colony.beat) openMemo(colony.beat);
+  });
+  const paintDeal = (el: HTMLElement, b: Beat | undefined) => {
+    const d = b && deal(b);
+    el.hidden = !d;
+    if (!d) return;
+    const [name, cost, effect] = el.children;
+    name.textContent = `Learn ${d.name}`;
+    cost.textContent = `${fmt(d.cost)} food`;
+    effect.textContent = d.effect;
+    price(el, colony.food, d.cost);
+  };
+  const paintStory = () => {
+    const c = colony;
+    const b = c.beat;
+    const v = c.visitor;
+    if (reading && deal(reading)?.owned()) closeMemo();
+    if (reading) paintDeal($('memoBuy'), reading);
+    const open = b && c.offered && b.offer ? b : undefined;
+    const face = open ? open.who : undefined;
+    if ($('nowFace').dataset.who !== (face?.name ?? '')) {
+      $('nowFace').dataset.who = face?.name ?? '';
+      $('nowFace').innerHTML = face ? portrait(face) : '';
+    }
+    $('act').textContent = b ? b.act : 'End of act three';
+    $('trouble').textContent = c.weather !== 'clear' ? (b?.trouble ?? '') : '';
+    paintDeal($('nowBuy'), open);
+    $('nowMore').hidden = !(open || v);
+    let share = -1;
+    if (!b) {
+      $('nowTitle').textContent = 'The House is next';
+      $('nowText').textContent = 'That is the story so far. Keep growing: you will need everyone.';
+    } else if (v) {
+      $('nowTitle').textContent = 'Someone is coming';
+      $('nowText').textContent = 'A stranger is walking up to the nest.';
+      $('nowMore').textContent = 'Go and see';
+    } else if (open) {
+      $('nowTitle').textContent = open.title;
+      $('nowText').textContent = `${open.who.name}, ${open.who.job}`;
+      $('nowMore').textContent = 'Read the memo';
+      if (open.offer === 'digging') {
+        $('nowText').textContent = 'Collect soil and dig your first chamber.';
+        share = c.soil / c.housingCost;
+      }
+    } else {
+      const [have, need] = b.progress(c);
+      $('nowTitle').textContent = b.goal || 'Settling in';
+      $('nowText').textContent = b.goal ? `${fmt(Math.min(have, need))} of ${fmt(need)}` : '';
+      share = b.goal ? have / need : -1;
+    }
+    $('bar').hidden = share < 0;
+    ($('bar').firstElementChild as HTMLElement).style.width = `${Math.min(100, Math.max(0, share * 100))}%`;
+    $('nestBox').hidden = !c.unlocked('digging');
+    $('staffBox').hidden = !RANKS.some((r) => c.ranks[r.id]) && !c.traits.size;
+  };
+
   const welcomeBack = (seconds: number) => {
     const got = colony.awayFor(seconds);
     if (got.seconds > 60 && got.food >= 1)
@@ -108,28 +221,28 @@ function boot(): void {
   const save = () => store(encode(colony));
 
   // ------------------------------------------------------------- panel
+  /** Puts whoever taught an ability next to its card. */
+  const staffed = (id: RankId | TraitId, el: HTMLElement) => {
+    const { who } = BEATS[introducedBy(id)];
+    const row = document.createElement('div');
+    row.className = 'staff';
+    const face = document.createElement('div');
+    face.innerHTML = portrait(who);
+    face.title = who.name;
+    row.append(face, el);
+    return row;
+  };
   const rankCards = RANKS.map((r) => {
     const c = card(r.species, () => {
-      if (!colony.buyRank(r.id)) return;
-      if (colony.ranks[r.id] === 1) say(r.fact, 7000);
-      paint();
+      if (colony.buyRank(r.id)) paint();
     });
-    return { r, ...c };
+    return { r, row: staffed(r.id, c.el), ...c };
   });
   const traitCards = TRAITS.map((t) => {
-    const c = card(t.species, () => {
-      if (!colony.buyTrait(t.id)) return;
-      say(t.fact, 9000);
-      paint();
-      save();
-    });
-    c.name.textContent = t.name;
-    c.effect.textContent = t.effect;
-    c.cost.textContent = fmt(t.cost);
-    const owned = document.createElement('div');
-    owned.className = 'owned';
-    owned.append(Object.assign(document.createElement('b'), { textContent: t.name }), t.effect);
-    return { t, owned, ...c };
+    const el = document.createElement('div');
+    el.className = 'owned';
+    el.append(Object.assign(document.createElement('b'), { textContent: t.name }), t.effect);
+    return { t, row: staffed(t.id, el) };
   });
   /** Swaps children only when the list really changes, so focus and hover survive. */
   const fill = (box: HTMLElement, items: HTMLElement[]) => {
@@ -137,6 +250,7 @@ function boot(): void {
   };
 
   const paint = () => {
+    paintStory();
     const c = colony;
     const w = c.world;
     $('food').textContent = fmt(c.food);
@@ -144,18 +258,19 @@ function boot(): void {
     $('foodRate').textContent = `+${fmt(c.foodRate)}/s`;
     $('soilRate').textContent = `+${fmt(c.soilRate)}/s`;
     $('ants').textContent = `${w.count.toLocaleString()} / ${c.capacity.toLocaleString()}`;
-    $('eggs').textContent = c.eggs.length ? `${c.eggs.length} egg${c.eggs.length === 1 ? '' : 's'}` : c.full ? 'Nest is full' : c.laying ? 'Needs food' : 'Not laying';
+    $('eggs').textContent = c.eggs.length ? `${c.eggs.length} egg${c.eggs.length === 1 ? '' : 's'}` : c.full ? 'Nest is full' : !c.laying ? 'Not laying' : c.food < EGG_COST ? 'Needs food' : 'Laying';
 
     const next = Math.min(CFG.maxAnts, Math.floor(c.capacity * 1.6));
     $('digEffect').textContent = c.housingMaxed ? 'The nest is as big as it gets' : `Room for ${c.capacity.toLocaleString()} → ${next.toLocaleString()} ants`;
     $('digCost').textContent = c.housingMaxed ? '' : `${fmt(c.housingCost)} soil`;
     price($('dig'), c.housingMaxed ? 0 : c.soil, c.housingCost);
+    $<HTMLInputElement>('diggers').value = String(Math.round(c.diggers * 100));
     $('diggersOut').textContent = `${Math.round(c.diggers * 100)}%`;
     press($('laying'), c.laying);
     $('laying').textContent = c.laying ? 'Queen is laying' : 'Queen is resting';
 
-    const seen = rankCards.filter((k) => c.ranks[k.r.id] > 0 || c.earned >= k.r.cost * 0.4 - 1);
-    fill($('ranks'), seen.map((k) => k.el));
+    const seen = rankCards.filter((k) => c.ranks[k.r.id] > 0);
+    fill($('ranks'), seen.map((k) => k.row));
     for (const k of seen) {
       const rank = c.ranks[k.r.id];
       const maxed = rank >= k.r.max;
@@ -165,12 +280,7 @@ function boot(): void {
       k.cost.textContent = maxed ? 'Fully evolved' : fmt(cost);
       price(k.el, maxed ? 0 : c.food, maxed ? 1 : cost);
     }
-    const open = traitCards.filter((k) => !c.traits.has(k.t.id) && c.earned >= k.t.cost * 0.3);
-    fill($('traits'), open.map((k) => k.el));
-    fill($('owned'), traitCards.filter((k) => c.traits.has(k.t.id)).map((k) => k.owned));
-    for (const k of open) price(k.el, c.food, k.t.cost);
-    const hidden = traitCards.find((k) => !c.traits.has(k.t.id) && !open.includes(k));
-    $('next').textContent = hidden ? `Next discovery after ${fmt(hidden.t.cost * 0.3)} food gathered in total.` : '';
+    fill($('owned'), traitCards.filter((k) => c.traits.has(k.t.id)).map((k) => k.row));
 
     $('crumbs').textContent = view.inside ? 'Drag to look around' : c.crumbs ? `${c.crumbs} crumb${c.crumbs === 1 ? '' : 's'}: click the ground` : 'More crumbs soon';
     canvas.style.cursor = view.inside ? 'grab' : 'crosshair';
@@ -193,6 +303,7 @@ function boot(): void {
   // ------------------------------------------------------------ camera
   const follow = (on: boolean) => {
     view.follow = -1;
+    view.followGuest = false;
     if (on) {
       const w = colony.world;
       const out = [...Array(w.count).keys()].filter((i) => w.state[i] !== State.Inside);
@@ -234,6 +345,16 @@ function boot(): void {
   $('menuOpen').addEventListener('click', () => {
     code.value = encode(colony);
     reset.textContent = 'Start over';
+    $('history').replaceChildren(
+      ...BEATS.slice(0, colony.chapter + (colony.offered ? 1 : 0)).map((b) => {
+        const d = document.createElement('details');
+        d.append(
+          Object.assign(document.createElement('summary'), { textContent: `${b.who.name}: ${b.title}` }),
+          Object.assign(document.createElement('p'), { textContent: b.memo }),
+        );
+        return d;
+      }),
+    );
     menu.showModal();
   });
   $('menuClose').addEventListener('click', () => menu.close());
@@ -315,7 +436,6 @@ function boot(): void {
   const saved = decode(recall());
   start(saved?.colony ?? new Colony(7));
   if (saved) welcomeBack((Date.now() - saved.at) / 1000);
-  else say('You have one ant and some crumbs. Click the ground near the nest to help it find food.', 12000);
   setInterval(save, 10000);
   addEventListener('pagehide', save);
   document.addEventListener('visibilitychange', () => {
@@ -347,6 +467,12 @@ function boot(): void {
     simMs += performance.now() - t0;
     view.inset = innerWidth > 860 ? 346 : 0;
     view.render(colony, pending / CFG.dt, real, speed > 0);
+    const tag = $('tag');
+    tag.hidden = !view.guestAt || view.inside;
+    if (view.guestAt && colony.visitor) {
+      tag.textContent = colony.visitor.beat.who.name;
+      tag.style.transform = `translate(${view.guestAt.x}px, ${view.guestAt.y}px) translate(-50%, -100%)`;
+    }
     frames++;
     if (now - paintAt > 200) {
       paintAt = now;

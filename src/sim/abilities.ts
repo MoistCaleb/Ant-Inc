@@ -37,27 +37,27 @@ export const RANKS: Rank[] = [
   {
     id: 'queen', name: 'Driver queen', species: 'Driver ant, Dorylus',
     fact: 'A driver ant queen can lay 3 to 4 million eggs in about 25 days.',
-    cost: 6, growth: 2.4, max: 10, effect: (r) => `${times(LAY(r))} egg laying`,
+    cost: 6, growth: 2.3, max: 10, effect: (r) => `${times(LAY(r))} egg laying`,
   },
   {
     id: 'jaws', name: 'Zinc-edged jaws', species: 'Leafcutter ant, Atta',
     fact: 'Leafcutters harden their jaws with zinc, which keeps the cutting edge sharp.',
-    cost: 8, growth: 2.5, max: 10, effect: (r) => `${times(CARRY(r))} food per load`,
+    cost: 12, growth: 2.5, max: 10, effect: (r) => `${times(CARRY(r))} food per load`,
   },
   {
     id: 'dig', name: 'Mega-nest diggers', species: 'Leafcutter ant, Atta sexdens',
     fact: 'One leafcutter nest can throw up a mound of around 40 tonnes of soil.',
-    cost: 10, growth: 2.5, max: 10, effect: (r) => `${times(DIG(r))} soil per load`,
+    cost: 50, growth: 2.4, max: 10, effect: (r) => `${times(DIG(r))} soil per load`,
   },
   {
     id: 'stride', name: 'Silver stride', species: 'Saharan silver ant, Cataglyphis bombycina',
     fact: 'The fastest ant known. It covers about 108 body lengths every second.',
-    cost: 12, growth: 2.5, max: 10, effect: (r) => `${times(SPEED(r))} walking speed`,
+    cost: 900, growth: 2.3, max: 8, effect: (r) => `${times(SPEED(r))} walking speed`,
   },
   {
     id: 'antennae', name: 'High-definition antennae', species: 'Florida carpenter ant, Camponotus floridanus',
     fact: 'Ants have around 400 smell receptors, four to five times more than most insects.',
-    cost: 20, growth: 2.7, max: 8, effect: (r) => `${times(SMELL(r))} smell range, ${times(VALUE(r))} food quality`,
+    cost: 200, growth: 2.4, max: 8, effect: (r) => `${times(SMELL(r))} smell range, ${times(VALUE(r))} food quality`,
   },
 ];
 
@@ -70,26 +70,26 @@ export const TRAITS: Trait[] = [
   {
     id: 'sun', name: 'Sunbathing', species: 'Red wood ant, Formica',
     fact: 'In spring, wood ants bask in crowds on their mound, which is built to soak up the sun.',
-    cost: 220, effect: 'Brood is brought up to the warm mound. Eggs hatch twice as fast and the queen lays 50% more.',
+    cost: 500, effect: 'Brood is brought up to the warm mound. Eggs hatch twice as fast and the queen lays 50% more.',
   },
   {
     id: 'crop', name: 'Social stomach', species: 'Most ants, including Lasius',
     fact: 'Ants have a second stomach just for sharing. They carry food home in it and feed it to nestmates mouth to mouth.',
-    cost: 600, effect: 'Foragers fill up on the way: 50% more food per trip. Watch for swollen amber bellies.',
+    cost: 1200, effect: 'Foragers fill up on the way: 50% more food per trip. Watch for swollen amber bellies.',
   },
   {
     id: 'trunk', name: 'Trunk trails', species: 'Leafcutter ant, Atta',
     fact: 'Leafcutters clear real roads. One colony clears about 2.7 km of trail a year.',
-    cost: 1500, effect: 'Worn paths become roads. Ants move up to 40% faster on them.',
+    cost: 5000, effect: 'Worn paths become roads. Ants move up to 40% faster on them.',
   },
   {
     id: 'bivouac', name: 'Living bivouac', species: 'Army ant, Eciton burchellii',
     fact: 'Army ants build their nest out of themselves: hundreds of thousands of workers linked claw to claw.',
-    cost: 6000, effect: 'Ants hang in living curtains inside the nest. 40% more room.',
+    cost: 25000, effect: 'Ants hang in living curtains inside the nest. 40% more room.',
   },
   {
     id: 'team', name: 'Team haul', species: 'Longhorn crazy ant, Paratrechina longicornis',
     fact: 'Crazy ants carry huge loads together. The crowd supplies the muscle while one informed ant steers.',
-    cost: 20000, effect: 'Six ants carry a giant chunk home, worth three loads each.',
+    cost: 45000, effect: 'Six ants carry a giant chunk home, worth three loads each.',
   },
 ];

@@ -17,6 +17,9 @@ export interface Look {
   silver: { value: number };
   load: { value: number };
   swell: { value: number };
+  /** Overall colour, and how strongly it shows. */
+  coat: { value: THREE.Color };
+  coated: { value: number };
 }
 
 const BODY = new THREE.Color('#4a2016');
@@ -79,7 +82,7 @@ function antGeometry(detail: number): THREE.BufferGeometry {
 function animate(mat: THREE.Material, kind: 'ant' | 'crumb' | 'shadow', look: Look): void {
   mat.customProgramCacheKey = () => `ants-${kind}`;
   mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uCrop: look.crop, uSilver: look.silver, uLoad: look.load, uSwell: look.swell });
+    Object.assign(s.uniforms, { uCrop: look.crop, uSilver: look.silver, uLoad: look.load, uSwell: look.swell, uCoat: look.coat, uCoated: look.coated });
     const body = {
       ant: `// Silver hairs grow on the back only.
             vColor.rgb = mix(vColor.rgb, vec3(0.72, 0.75, 0.80), uSilver * smoothstep(0.32, 0.46, position.y) * step(aLeg.y, 0.01));
@@ -89,6 +92,7 @@ function animate(mat: THREE.Material, kind: 'ant' | 'crumb' | 'shadow', look: Lo
               transformed = waist + (transformed - waist) * (1.0 + full * 0.4 + uSwell);
               vColor.rgb = mix(vColor.rgb, vec3(1.0, 0.45, 0.02), full * 0.85);
             }
+            vColor.rgb = mix(vColor.rgb, uCoat, uCoated * step(aLeg.y, 0.01));
             transformed.x += sin(aS.x + aLeg.x) * aLeg.y * 0.17;
             transformed.y += max(0.0, cos(aS.x + aLeg.x)) * aLeg.y * 0.13;
             transformed *= aS.y;`,
@@ -101,7 +105,8 @@ function animate(mat: THREE.Material, kind: 'ant' | 'crumb' | 'shadow', look: Lo
         `#include <common>
         attribute vec4 aT;
         attribute vec4 aS;
-        uniform float uCrop, uSilver, uLoad, uSwell;
+        uniform float uCrop, uSilver, uLoad, uSwell, uCoated;
+        uniform vec3 uCoat;
         ${kind === 'ant' ? 'attribute vec2 aLeg;' : ''}
         ${kind === 'crumb' ? 'varying float vKind;' : ''}`,
       )
@@ -133,7 +138,7 @@ export class AntBatch {
   readonly group = new THREE.Group();
   readonly t: Float32Array;
   readonly s: Float32Array;
-  readonly look: Look = { crop: { value: 0 }, silver: { value: 0 }, load: { value: 1 }, swell: { value: 0 } };
+  readonly look: Look = { crop: { value: 0 }, silver: { value: 0 }, load: { value: 1 }, swell: { value: 0 }, coat: { value: new THREE.Color() }, coated: { value: 0 } };
   private readonly at: THREE.InstancedBufferAttribute;
   private readonly as: THREE.InstancedBufferAttribute;
   private readonly geometries: THREE.InstancedBufferGeometry[] = [];
