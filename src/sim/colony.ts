@@ -137,6 +137,10 @@ export class Colony {
   get housingCost(): number {
     return Math.round(15 * Math.pow(2.4, this.housing));
   }
+  /** How big the mound looks: a step for every floor, and the soil on top of it in between. */
+  get moundLevel(): number {
+    return this.housing + (this.housingMaxed ? Math.min(5, Math.log10(1 + this.soil / 10000)) : Math.min(1, this.soil / this.housingCost));
+  }
   get housingMaxed(): boolean {
     return this.capacity >= CFG.maxAnts;
   }

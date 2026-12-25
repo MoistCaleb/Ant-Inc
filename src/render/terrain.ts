@@ -282,11 +282,11 @@ export class Terrain {
     this.mesh.receiveShadow = true;
   }
 
-  /** Heaps up more soil. Only the ground near the nests changes. */
-  setMound(level: number): void {
+  /** Heaps up more soil. Only the ground near the nests changes. Returns how far out the foot of the mound is. */
+  setMound(level: number): number {
     mound.radius = 4 + level * 0.35;
-    mound.height = 1.5 + level * 0.24;
-    mound.width = 4 + level * 0.7;
+    mound.height = 1.3 + level * 0.4;
+    mound.width = 3.5 + level * 0.95;
     this.den.value.set(rival.x, rival.z, rival.height ? 1 : 0);
     const p = this.mesh.geometry.getAttribute('position');
     for (let i = 0; i < p.count; i++) {
@@ -295,6 +295,7 @@ export class Terrain {
       if (x * x + z * z < 900 || Math.hypot(x - rival.x, z - rival.z) < 22) p.setY(i, groundHeight(x, z));
     }
     p.needsUpdate = true;
+    return mound.radius + Math.sqrt(mound.width) * 0.95;
   }
 
   set showScent(on: boolean) {

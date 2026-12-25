@@ -15,6 +15,7 @@ import { Biscuit, buildScenery, FoodPiles, Rain } from './scenery';
 import { Shoes } from './kitchen';
 import { Cars } from './street';
 import { Skyline } from './city';
+import { Nursery } from './nursery';
 import { Atlas } from './country';
 import type { Address } from '../sim/city';
 import { groundHeight, Terrain } from './terrain';
@@ -50,6 +51,7 @@ export class View {
   private readonly ants = new Ants();
   private readonly chunks = new Chunks();
   private readonly brood = new Eggs(80);
+  private readonly nursery = new Nursery();
   private readonly nest: NestView;
   private readonly guest = new AntBatch(1);
   private readonly biscuit = new Biscuit();
@@ -109,7 +111,7 @@ export class View {
     sc.left = sc.bottom = -125;
     sc.right = sc.top = 125;
     sc.far = 420;
-    this.scene.add(sun, this.sky, this.guest.group, this.biscuit.group, this.rain.lines, this.battle.group, this.beasts.group, this.shoes.group, this.paws.group, this.cars.group, this.skyline.group, this.atlas.group, this.sun.target, this.ants.batch.group, this.chunks.mesh, this.chunks.bosses, this.brood.mesh);
+    this.scene.add(sun, this.sky, this.guest.group, this.biscuit.group, this.rain.lines, this.battle.group, this.beasts.group, this.shoes.group, this.paws.group, this.cars.group, this.skyline.group, this.atlas.group, this.sun.target, this.ants.batch.group, this.chunks.mesh, this.chunks.bosses, this.brood.mesh, this.nursery.group);
     this.nest = new NestView(canvas);
 
     this.controls = new MapControls(this.camera, canvas);
@@ -338,9 +340,10 @@ export class View {
       this.terrain.update(world);
       this.trailClock = 0;
     }
-    if (placeRival(world.war) || colony.housing !== this.moundLevel) {
-      this.moundLevel = colony.housing;
-      this.terrain.setMound(colony.housing);
+    const level = colony.moundLevel;
+    if (placeRival(world.war) || this.moundLevel < 0 || level > this.moundLevel + 0.04) {
+      this.moundLevel = Math.max(level, this.moundLevel);
+      this.nursery.settle(this.terrain.setMound(this.moundLevel));
       this.renderer.shadowMap.needsUpdate = true;
     }
     if (this.food.update(world)) this.renderer.shadowMap.needsUpdate = true;
@@ -389,15 +392,10 @@ export class View {
     this.ants.update(world, alpha, this.camera.position.distanceTo(t));
     this.chunks.update(world, alpha);
     this.battle.update(world.war, colony.traits.has('super'), world.effects, alpha, this.camera.position.distanceTo(t) < 60, frameSeconds);
-    // Sunbathing: half the brood is laid out on the sunny side of the mound.
-    const sunny = colony.traits.has('sun') ? colony.eggs.slice(Math.ceil(colony.eggs.length / 2)) : [];
-    this.brood.update(sunny, (k, out) => {
-      const a = 2.0 + ((k * 0.618034) % 1) * 1.5;
-      const r = world.traits.moundRadius + 0.2 + ((k * 0.7548) % 1) * 2.4;
-      const x = Math.cos(a) * r;
-      const z = Math.sin(a) * r;
-      out.set(x, groundHeight(x, z) + 0.2, z);
-    });
+    // Sunbathing: half the brood is laid out in rows at the sunny foot of the mound.
+    const sunny = colony.traits.has('sun') ? colony.eggs.slice(Math.ceil(colony.eggs.length / 2)).slice(0, Nursery.beds) : [];
+    this.nursery.group.visible = colony.traits.has('sun');
+    this.brood.update(sunny, (k, out) => this.nursery.place(k, out));
     // Footfalls shake the picture, never the name tags' idea of where things are.
     const near = world.human?.steps.find((s) => s.landed);
     const jolt = calm.matches || !near ? 0 : (feet.shake * (human?.paw ? 0.6 : 1)) ** 2 * Math.max(0, 1 - Math.hypot(near.x - t.x, near.y - t.z) / 260);
