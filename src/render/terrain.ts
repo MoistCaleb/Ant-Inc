@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CFG, REGIONS, STREET, type RegionId } from '../sim/config';
+import { CFG, CITY, REGIONS, STREET, type RegionId } from '../sim/config';
 import type { World } from '../sim/world';
 import { misty } from './mist';
 
@@ -109,6 +109,32 @@ const TARMAC = `
           diffuseColor.rgb = mix(diffuseColor.rgb, ground, smoothstep(-0.6, 0.6, rim));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.32, 0.05), step(${(REGIONS.street.south + 9).toFixed(1)}, vPlace.y));`;
 
+/** Streets on a grid, pavements, zebra crossings, and one square of grass. */
+const GRID = `
+          vec2 off0 = abs(mod(vPlace, 80.0) - 40.0);
+          float speck = fract(sin(dot(floor(vPlace * 2.5), vec2(12.99, 78.23))) * 43758.5);
+          float lane = min(off0.x, off0.y);
+          vec3 road = vec3(0.19, 0.20, 0.22) * (0.92 + speck * 0.16);
+          // Dashes down the middle, but not across a junction.
+          float across = max(off0.x, off0.y);
+          float run = off0.x < off0.y ? vPlace.y : vPlace.x;
+          road = mix(road, vec3(0.90, 0.74, 0.24), (1.0 - smoothstep(0.35, 0.5, lane)) * step(0.45, fract(run / 9.0)) * step(${n1(CITY.lane + 6)}, across));
+          float side = off0.x < off0.y ? vPlace.x : vPlace.y;
+          road = mix(road, vec3(0.88), step(${n1(CITY.lane + 1)}, across) * step(across, ${n1(CITY.lane + 4.5)}) * step(0.5, fract(side / 2.6)));
+          vec2 flag = min(mod(vPlace, 6.0), 6.0 - mod(vPlace, 6.0));
+          vec3 slabs = vec3(0.62, 0.60, 0.56) * (0.95 + speck * 0.06) * mix(0.82, 1.0, smoothstep(0.06, 0.2, min(flag.x, flag.y)));
+          vec3 ground = mix(road, vec3(0.80, 0.78, 0.74), smoothstep(${n1(CITY.lane - 0.2)}, ${n1(CITY.lane)}, lane));
+          ground = mix(ground, slabs, smoothstep(${n1(CITY.lane + 0.7)}, ${n1(CITY.lane + 0.9)}, lane));
+          // The waterfront is a promenade.
+          ground = mix(ground, slabs, step(51.8, vPlace.y));
+          float park = max(abs(vPlace.x), abs(vPlace.y));
+          float mown = step(0.5, fract((vPlace.x + vPlace.y) / 14.0));
+          vec3 lawn = mix(vec3(0.33, 0.50, 0.17), vec3(0.40, 0.58, 0.21), mown) * (0.93 + speck * 0.12);
+          ground = mix(lawn, ground, smoothstep(26.8, 27.0, park));
+          float turn = atan(vPlace.y, vPlace.x);
+          float rim = length(vPlace) - (16.5 + 1.4 * sin(turn * 5.0) + 1.0 * sin(turn * 11.0 + 1.0) + speck * 1.4);
+          diffuseColor.rgb = mix(diffuseColor.rgb, ground, smoothstep(-0.6, 0.6, rim));`;
+
 export class Terrain {
   readonly mesh: THREE.Mesh;
   private readonly data: Uint8Array;
@@ -188,7 +214,7 @@ export class Terrain {
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
-          ${region === 'street' ? TARMAC : region === 'pantry' ? BOARDS : indoors ? TILES : `// Paving, with gaps.
+          ${region === 'city' ? GRID : region === 'street' ? TARMAC : region === 'pantry' ? BOARDS : indoors ? TILES : `// Paving, with gaps.
           vec2 edge = vec2(${CFG.patio.x.toFixed(1)} - abs(vPlace.x), min(vPlace.y - ${(CFG.patio.from - 40).toFixed(1)}, ${CFG.patio.to.toFixed(1)} - vPlace.y));
           if (min(edge.x, edge.y) > 0.0) {
             vec2 slab = vec2(vPlace.x + 14.0 * mod(floor((vPlace.y + 400.0) / 28.0), 2.0), vPlace.y + 400.0) / 28.0;

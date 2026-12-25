@@ -4,6 +4,7 @@ import { Rng } from '../sim/rng';
 import type { World } from '../sim/world';
 import { FOOD_COLORS } from './ants';
 import { buildKitchen } from './kitchen';
+import { buildCity } from './city';
 import { misty } from './mist';
 import { buildPantry } from './pantry';
 import { buildStreet } from './street';
@@ -16,6 +17,7 @@ const MAX_SOURCES = 110;
 /** Rocks, grass and the House. Built once per map. */
 export function buildScenery(world: World): THREE.Group {
   if (world.region === 'kitchen') return buildKitchen(world);
+  if (world.region === 'city') return buildCity(world);
   if (world.region === 'street') return buildStreet(world);
   if (world.region === 'pantry') return buildPantry(world);
   const g = new THREE.Group();
@@ -151,7 +153,7 @@ export class FoodPiles {
 
   /** Returns true if anything visibly changed. */
   update(world: World): boolean {
-    const left = world.sources.filter((s) => !s.giant).map((s) => Math.ceil((s.amount / s.initial) * Math.min(PIECES, Math.max(4, s.initial / 2))));
+    const left = world.sources.filter((s) => !s.giant && s.address === undefined).map((s) => Math.ceil((s.amount / s.initial) * Math.min(PIECES, Math.max(4, s.initial / 2))));
     const key = left.join();
     if (world.sourceVersion === this.version && key === this.shown) return false;
     this.version = world.sourceVersion;
@@ -159,7 +161,7 @@ export class FoodPiles {
     const d = new THREE.Object3D();
     const c = new THREE.Color();
     let n = 0;
-    world.sources.filter((s) => !s.giant).slice(0, MAX_SOURCES).forEach((s, si) => {
+    world.sources.filter((s) => !s.giant && s.address === undefined).slice(0, MAX_SOURCES).forEach((s, si) => {
       const rng = new Rng(s.id * 7919 + 1);
       for (let k = 0; k < PIECES; k++) {
         // Low, central pieces come first, so the pile shrinks from the top and edges.

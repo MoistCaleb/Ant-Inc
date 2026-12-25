@@ -1,19 +1,21 @@
 import { packBits, unpackBits } from './pack';
 import {
-  NECK, SIZE, CARRY, DIG, LAY, POWER, RANKS, SMELL, SPEED, TRAITS, VALUE, type RankId, type TraitId,
+  NECK, SCAFFOLD, SIZE, CARRY, DIG, LAY, POWER, RANKS, SMELL, SPEED, TRAITS, VALUE, type RankId, type TraitId,
 } from './abilities';
 import type { Bugs } from './bugs';
-import { CFG, type RegionId } from './config';
+import { CFG, type RegionId, REGIONS } from './config';
 import { ADDED_IN_3, BEATS, BISCUIT_CHUNKS, beatIndex, introducedBy, type Beat, type Weather } from './story';
 import { WAR, type War } from './war';
 import { World, type Source, type Crew } from './world';
 
 export const EGG_COST = 3;
+/** What a squad brings home, in single ants' loads. */
+const HAUL = 60;
 /** What it costs to move head office into each place. */
-export const MOVE_COST = { kitchen: 300000, pantry: 1500000, street: 12000000 };
-const DOORS = { move: 'kitchen', enter: 'pantry', outside: 'street' } as const;
+export const MOVE_COST = { kitchen: 300000, pantry: 1500000, street: 12000000, city: 120000000 };
+const DOORS = { move: 'kitchen', enter: 'pantry', outside: 'street', commute: 'city' } as const;
 /** Who runs each place, and when they turn up. */
-const BOSS: Record<RegionId, string> = { yard: 'landlord', kitchen: 'automation', pantry: 'chairman', street: 'agency' };
+const BOSS: Record<RegionId, string> = { yard: 'landlord', kitchen: 'automation', pantry: 'chairman', street: 'agency', city: 'mayor' };
 /** Share of the old income that a place still sends after head office has left it. */
 const DIVIDEND = 0.3;
 export const HATCH_SECONDS = 14;
@@ -57,6 +59,9 @@ export interface Save {
   known: string;
   /** What is left of the food on the map. */
   larder: { piles: number[]; bodies: number[][] };
+  /** One number per address in the City, and response teams seen off. */
+  city?: number[];
+  repelled?: number;
   /** Trails, worn paths, and where every ant was and what it was doing. */
   crew: Crew;
   bugs: { kills: number; eaten: number; evicted: boolean; depot: number; surveys: number };
@@ -83,7 +88,7 @@ export class Colony {
   laying = true;
   /** Seconds until each egg hatches, oldest first. */
   eggs: number[] = [];
-  readonly ranks: Record<RankId, number> = { jaws: 0, stride: 0, queen: 0, dig: 0, antennae: 0, soldier: 0, size: 0, neck: 0 };
+  readonly ranks: Record<RankId, number> = { jaws: 0, stride: 0, queen: 0, dig: 0, antennae: 0, soldier: 0, size: 0, neck: 0, scaffold: 0 };
   readonly traits = new Set<TraitId>();
   crumbs = CRUMB_CHARGES;
   private crumbClock = 0;
@@ -159,14 +164,14 @@ export class Colony {
     return this.biscuit ? Math.ceil((this.biscuit.amount / this.biscuitFull) * BISCUIT_CHUNKS) : BISCUIT_CHUNKS;
   }
   /** Things are on offer from the beat that introduces them. */
-  unlocked(id: RankId | TraitId | 'digging' | 'move' | 'enter' | 'outside'): boolean {
+  unlocked(id: RankId | TraitId | 'digging' | 'move' | 'enter' | 'outside' | 'commute'): boolean {
     const at = introducedBy(id);
     return this.chapter > at || (this.chapter === at && this.offered);
   }
   private taken(b: Beat): boolean {
     if (!b.offer) return true;
     if (b.offer === 'digging') return this.housing > 0;
-    if (b.offer === 'move' || b.offer === 'enter' || b.offer === 'outside') return this.world.region === DOORS[b.offer];
+    if (b.offer === 'move' || b.offer === 'enter' || b.offer === 'outside' || b.offer === 'commute') return this.world.region === DOORS[b.offer];
     return 'rank' in b.offer ? this.ranks[b.offer.rank] > 0 : this.traits.has(b.offer.trait);
   }
 
@@ -207,6 +212,7 @@ export class Colony {
     if (b.id === 'rivals') this.openWar();
     if (b.id === 'headhunters') this.openYard();
     if (b.id === BOSS[this.world.region]) this.openYard().openBoss();
+    if (b.id === 'notice' && this.world.city) this.world.city.alarm = true;
     if (b.id === 'human' || b.id === 'paw') this.world.startHuman();
     // The arm is attached to somebody, and now all of it is here.
     if (b.id === 'chairman') this.world.human = undefined;
@@ -325,7 +331,7 @@ export class Colony {
   dropCrumbs(x: number, y: number): 'ok' | 'empty' | 'blocked' {
     if (this.crumbs < 1) return 'empty';
     // Worth a few seconds of income, so it helps without replacing foragers.
-    if (!this.world.addFood(x, y, Math.ceil((10 + this.foodRate * 6) / (this.world.traits.carry * this.world.traits.value)))) return 'blocked';
+    if (!this.world.addFood(x, y, Math.ceil((10 + this.foodRate * 6) / (this.world.traits.carry * this.world.traits.value * this.world.traits.squad)))) return 'blocked';
     this.crumbs--;
     return 'ok';
   }
@@ -337,9 +343,14 @@ export class Colony {
     t.propaganda = this.traits.has('propaganda');
     t.size = SIZE(this.ranks.size);
     t.neck = NECK(this.ranks.neck);
+    t.squad = this.world.city ? HAUL : 1;
+    t.scaffold = SCAFFOLD(this.ranks.scaffold);
+    t.shorts = this.traits.has('shorts');
+    t.budding = this.traits.has('budding');
+    if (t.budding) this.world.city?.branchOut();
     t.sting = this.traits.has('sting') ? 2 : 1;
     t.carry = CARRY(this.ranks.jaws) * t.size * (this.traits.has('crop') ? 1.5 : 1);
-    t.speed = SPEED(this.ranks.stride) * (this.weather === 'heat' ? 0.8 : 1);
+    t.speed = SPEED(this.ranks.stride) * (this.traits.has('bridges') ? 1.4 : 1) * (this.weather === 'heat' ? 0.8 : 1);
     t.marks = this.traits.has('marks');
     t.alarm = this.traits.has('alarm');
     t.grip = this.traits.has('grip') ? 2.5 : 1;
@@ -371,7 +382,7 @@ export class Colony {
     const w = this.world;
     this.played += dt;
     w.step();
-    const f = w.takeFood() + this.dividend * dt;
+    const f = w.takeFood() + (this.dividend + (w.city?.rent ?? 0)) * dt;
     const s = w.takeSoil();
     this.food += f;
     this.earned += f;
@@ -427,6 +438,7 @@ export class Colony {
       biscuit: this.biscuitGone ? 0 : this.biscuit ? this.biscuit.amount / this.biscuitFull : 1,
       soldiers: this.soldiers,
       region: this.world.region, dividend: this.dividend, before: this.before, walks: this.world.traffic?.stopped ?? this.world.human?.walks ?? 0,
+      city: this.world.city?.pack(), repelled: this.world.city?.repelled,
       known: packBits(this.world.known),
       larder: this.world.larder,
       crew: this.world.packCrew(),
@@ -447,7 +459,7 @@ export class Colony {
     if (!d || typeof d !== 'object' || ![1, 2, SAVE_VERSION].includes(d.v as number)) return undefined;
     const num = (v: unknown, lo: number, hi: number, or: number) =>
       typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : or;
-    const c = new Colony(Math.floor(num(d.seed, 1, 2 ** 31, 7)), Math.floor(num(d.ants, 1, CFG.maxAnts, 1)), d.region === 'kitchen' || d.region === 'pantry' || d.region === 'street' ? d.region : 'yard');
+    const c = new Colony(Math.floor(num(d.seed, 1, 2 ** 31, 7)), Math.floor(num(d.ants, 1, CFG.maxAnts, 1)), typeof d.region === 'string' && Object.hasOwn(REGIONS, d.region) ? d.region : 'yard');
     c.dividend = num(d.dividend, 0, 1e9, 0);
     c.before = num(d.before, 0, 1e15, 0);
     c.food = num(d.food, 0, 1e15, 0);
@@ -478,6 +490,11 @@ export class Colony {
       c.chapter = Math.max(c.chapter, beatIndex('outside'));
       c.world.startTraffic(Math.floor(num(d.walks, 0, 1e9, 0)));
     }
+    if (c.world.city) {
+      c.chapter = Math.max(c.chapter, beatIndex('commute'));
+      c.world.city.unpack(d.city);
+      c.world.city.repelled = Math.floor(num(d.repelled, 0, 1e9, 0));
+    }
     const rivals = beatIndex('rivals');
     const yard = c.world.region === 'yard';
     if (yard && (c.chapter > rivals || (c.chapter === rivals && c.offered))) {
@@ -496,6 +513,7 @@ export class Colony {
     c.world.surveys = Math.floor(num(d.bugs?.surveys, 0, 1e9, 0));
     c.world.lost = Math.floor(num(d.war?.lost, 0, 1e9, 0));
     const past = (id: string) => c.chapter > beatIndex(id) || (c.chapter === beatIndex(id) && c.offered);
+    if (c.world.city) c.world.city.alarm = past('notice');
     if (past('headhunters')) {
       const bugs = c.openYard();
       bugs.kills = Math.floor(num(d.bugs?.kills, 0, 1e9, 0));

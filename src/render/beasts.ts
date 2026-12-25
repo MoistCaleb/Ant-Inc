@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { BugKind, Bugs } from '../sim/bugs';
 import type { World } from '../sim/world';
 import { AntBatch, antGeometry, part, stick } from './ants';
+import { bus, copter, crane, engine, riot, rushHour } from './fleet';
 import { human } from './people';
 import { groundHeight } from './terrain';
 
@@ -233,6 +234,12 @@ const SHAPES: Record<BugKind, { size: number; build: () => THREE.BufferGeometry[
     ],
   },
   chairman: { size: 1, build: () => cat() },
+  rush: { size: 1, build: rushHour },
+  bus: { size: 1, build: bus },
+  riot: { size: 1, build: riot },
+  engine: { size: 1, build: engine },
+  copter: { size: 1, build: copter },
+  mayor: { size: 1, build: crane },
   ...(Object.fromEntries(PEOPLE.map((id) => [id, { size: 4.6, build: () => human(id, false) }])) as Record<Person, { size: number; build: () => THREE.BufferGeometry[] }>),
   agency: {
     size: 1,

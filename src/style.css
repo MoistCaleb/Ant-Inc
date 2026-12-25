@@ -124,6 +124,14 @@ details p { font-size: 14px; padding-bottom: 9px; }
 #tag, #tags div { position: fixed; left: 0; top: 0; padding: 3px 9px 4px; border-radius: 6px; background: var(--blue); color: #fff; font-size: 14px; font-weight: 700; white-space: nowrap; pointer-events: none; }
 #tags div { background: #fff; color: #a11d22; font-size: 13px; line-height: 1.2; }
 #tags div.target { background: var(--red); color: #fff; }
+#places div { position: fixed; left: 0; top: 0; padding: 3px 8px 4px; border-radius: 6px; background: #fffffff0; color: var(--blue); font-size: 12px; font-weight: 700; line-height: 1.2; white-space: nowrap; pointer-events: none; }
+#places div.open { background: #ffc81f; color: #3a2a00; }
+#places div.target { background: var(--blue); color: #fff; }
+#places div.threat { background: var(--red); color: #fff; }
+.lot { display: block; width: 100%; margin: 0 0 6px; text-align: left; }
+.lot small { display: block; }
+.lot[aria-pressed='true'] { background: var(--blue); color: #fff; }
+#places i, .lot i { display: block; height: 4px; margin-top: 2px; border-radius: 2px; background: linear-gradient(90deg, currentColor calc(var(--p) * 100%), #0003 0); }
 #tags i { display: block; height: 4px; margin-top: 2px; border-radius: 2px; background: linear-gradient(90deg, currentColor calc(var(--p) * 100%), #0003 0); }
 #note { position: fixed; z-index: 3; left: 50%; bottom: calc(var(--b) + 84px); translate: -50% 0; width: max-content; max-width: min(440px, calc(100% - 32px)); padding: 11px 18px; border-radius: 10px; background: var(--deep); color: #fff; font-weight: 600; transition: opacity .3s; pointer-events: none; text-align: center; }
 #note.off { opacity: 0; }

@@ -390,7 +390,7 @@ The game ends as an interplanetary ant empire. It gets there by repeating one st
 | 1 | The Yard (built) | an ant | crumbs and bugs | the House's doorstep |
 | 2 | The House: kitchen and pantry (built) | an ant, up to 2.5 times the size | piles, then the tub | the Human running away |
 | 3 | The Street (built) | a giant ant | **humans**, not piles or bugs | the whole block |
-| 4 | The City | a squad | crowds, offices, buses | city hall |
+| 4 | The City (built) | a squad of 100 | crowds, offices, buses | city hall |
 | 5 | Antmerica | a colony | cities | the government |
 | 6 | Earth | a country | continents, one at a time | **the last continent** |
 | 7 | The Upgrade | a manager in a suit | meetings | the launch pad opens |
@@ -450,6 +450,22 @@ Two front lawns, two pavements and a road, with a door on every house. There are
 - **Cars** run staff over. Ten staff in the road stop one; hold it for a few seconds and the driver gets out and runs.
 - **Abilities:** Neck day (rank, mound ant), Swarm raid (army ant), Life raft (fire ant), Propaganda (slave-maker ant).
 - **Boss:** The Agency, a pest control van. Closing it down ends the act and points at the City.
+
+### The City (built)
+
+Seven blocks by four, with head office in the park. **One ant on screen is a squad of 100.** The new thing to own is *addresses*: 26 of them.
+
+- **Taking one:** squads surround it and lean on the door, climb the walls, then empty it person by person. Once empty it is ours, wears
+  our sign and pays rent for good. The player taps a building to pick the next one; otherwise the squads take the nearest.
+- **Some matter more.** Fire Station 9 stops fire engines, Police HQ stops riot squads, Channel 6 grounds the helicopter, and the Stock
+  Exchange doubles all rent. So the order is a real choice.
+- **City Hall answers back** after the seventh address. A response team drives to an address of ours and leans on it for a minute. Guards go
+  there by themselves; the player can add a strike team. If nobody stops them the address is locked again and refilled.
+- **On the street:** crowds and buses, caught like anything else. Squads close by share the load, so nothing becomes a pile.
+- **Abilities:** Living scaffold (rank, army ant), Budding (pharaoh ant: each address is a nest, so trips get short), Living bridges (army
+  ant), Short circuit (crazy ant: half as many response teams).
+- **Boss:** the Mayor, driving a crane with a four-storey boot round City Hall. Winning puts the whole country on the phone: Antmerica.
+- **Camera:** towers between the camera and what it looks at are thinned out, so streets can always be seen.
 
 ## 10. Prestige: the spin-off
 

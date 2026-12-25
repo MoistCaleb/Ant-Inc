@@ -14,6 +14,8 @@ import { NestView } from './nest';
 import { Biscuit, buildScenery, FoodPiles, Rain } from './scenery';
 import { Shoes } from './kitchen';
 import { Cars } from './street';
+import { Skyline } from './city';
+import type { Address } from '../sim/city';
 import { groundHeight, Terrain } from './terrain';
 
 const SKY = '#bfe3ee';
@@ -56,11 +58,14 @@ export class View {
   private readonly shoes = new Shoes();
   private readonly paws = new Shoes(true);
   private readonly cars = new Cars();
+  private readonly skyline = new Skyline();
   private indoors = false;
   private dim = false;
   private office!: Office;
   /** Bugs on screen, with where their name tags go in pixels. */
   readonly tags: { bug: Bug; x: number; y: number }[] = [];
+  /** The same for addresses in the City. */
+  readonly places: { a: Address; x: number; y: number }[] = [];
   private readonly sun = new THREE.DirectionalLight('#fff0d0', 2.5);
   private readonly sky = new THREE.HemisphereLight('#eaf6ff', '#a87f52', 1.9);
   /** Whether the camera is walking in with a visitor. */
@@ -102,7 +107,7 @@ export class View {
     sc.left = sc.bottom = -125;
     sc.right = sc.top = 125;
     sc.far = 420;
-    this.scene.add(sun, this.sky, this.guest.group, this.biscuit.group, this.rain.lines, this.battle.group, this.beasts.group, this.shoes.group, this.paws.group, this.cars.group, this.sun.target, this.ants.batch.group, this.chunks.mesh, this.brood.mesh);
+    this.scene.add(sun, this.sky, this.guest.group, this.biscuit.group, this.rain.lines, this.battle.group, this.beasts.group, this.shoes.group, this.paws.group, this.cars.group, this.skyline.group, this.sun.target, this.ants.batch.group, this.chunks.mesh, this.chunks.bosses, this.brood.mesh);
     this.nest = new NestView(canvas);
 
     this.controls = new MapControls(this.camera, canvas);
@@ -227,6 +232,26 @@ export class View {
     return hit && { x: hit.point.x, y: hit.point.z };
   }
 
+  /** The building under a point on the canvas. */
+  pickAddress(colony: Colony, clientX: number, clientY: number): Address | undefined {
+    const { city } = colony.world;
+    if (!city) return undefined;
+    const r = this.renderer.domElement.getBoundingClientRect();
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, 1 - ((clientY - r.top) / r.height) * 2), this.camera);
+    const reach = this.camera.position.distanceTo(this.controls.target) - 27;
+    let best: Address | undefined;
+    let bestD = Infinity;
+    for (const a of city.list) {
+      if (!colony.world.isKnown(a.dx, a.dy)) continue;
+      const hit = ray.ray.intersectBox(new THREE.Box3(new THREE.Vector3(a.x - 19, 0, a.y - 19), new THREE.Vector3(a.x + 19, a.tall, a.y + 19)), new THREE.Vector3());
+      const d = hit ? hit.distanceTo(this.camera.position) : Infinity;
+      // Not one that has been thinned out so we can see past it.
+      if (hit && d < bestD && !(d < reach && ray.ray.distanceToPoint(this.controls.target) < 22)) [best, bestD] = [a, d];
+    }
+    return best;
+  }
+
   render(colony: Colony, alpha: number, frameSeconds: number, running: boolean): void {
     const { world } = colony;
     const el = this.renderer.domElement;
@@ -335,6 +360,15 @@ export class View {
     }
     this.office.update(colony, stage(colony), frameSeconds);
     this.cars.update(world.traffic, alpha, colony.played);
+    this.skyline.update(world, alpha, colony.played, t, this.camera.position.distanceTo(t) < 60);
+    this.places.length = 0;
+    for (const a of world.city?.list ?? []) {
+      if (!world.isKnown(a.dx, a.dy) || (a.state === 'ours' && !a.threat)) continue;
+      const far = Math.hypot(a.x - t.x, a.y - t.z);
+      if (far > 130 && a !== world.city!.target && !a.threat) continue;
+      const p = new THREE.Vector3(a.x, Math.min(a.tall, 40) + 4, a.y).project(this.camera);
+      if (p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1) this.places.push({ a, x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h });
+    }
     const { human } = world;
     const feet = human?.paw ? this.paws : this.shoes;
     for (const f of [this.shoes, this.paws]) f.update(f === feet ? (human?.steps ?? []) : [], world.time + (alpha - 1) / 30);
@@ -343,8 +377,9 @@ export class View {
     for (const bug of world.bugs?.list ?? []) {
       // Humans get a tag once they have something to say.
       if (bug.type.person === 'runs' && !bug.scared && world.strike !== bug) continue;
+      if (bug.type.city === 'prey' && world.strike !== bug && !bug.scared) continue;
       if (!bug.seen || !world.isKnown(bug.x, bug.y) || Math.hypot(bug.x - t.x, bug.y - t.z) > 110) continue;
-      const p = new THREE.Vector3(bug.x, groundHeight(bug.x, bug.y) + bug.lift + (bug.type.person ? 10.5 : bug.type.radius * 1.6 + 1), bug.y).project(this.camera);
+      const p = new THREE.Vector3(bug.x, groundHeight(bug.x, bug.y) + bug.lift + (bug.type.person ? 10.5 : bug.type.id === 'mayor' ? 24 : bug.type.radius * 1.6 + 1), bug.y).project(this.camera);
       if (p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1) this.tags.push({ bug, x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h });
     }
     dress(this.ants.batch.look, colony);

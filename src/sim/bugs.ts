@@ -1,8 +1,8 @@
 import type { World } from './world';
-import { STREET } from './config';
+import { CITY, STREET } from './config';
 import { WAR } from './war';
 
-export type BugKind = 'headhunter' | 'hiddenfee' | 'auditor' | 'fasttrack' | 'identity' | 'consultant' | 'spy' | 'downsizer' | 'redtape' | 'landlord' | 'roach' | 'corner' | 'upward' | 'freelunch' | 'multitasker' | 'automation' | 'papertrail' | 'moonlighter' | 'vested' | 'handcuffs' | 'ratrace' | 'chairman' | 'commuter' | 'jogger' | 'courier' | 'neighbour' | 'gardener' | 'inspector' | 'agency';
+export type BugKind = 'headhunter' | 'hiddenfee' | 'auditor' | 'fasttrack' | 'identity' | 'consultant' | 'spy' | 'downsizer' | 'redtape' | 'landlord' | 'roach' | 'corner' | 'upward' | 'freelunch' | 'multitasker' | 'automation' | 'papertrail' | 'moonlighter' | 'vested' | 'handcuffs' | 'ratrace' | 'chairman' | 'commuter' | 'jogger' | 'courier' | 'neighbour' | 'gardener' | 'inspector' | 'agency' | 'rush' | 'bus' | 'riot' | 'engine' | 'copter' | 'mayor';
 
 export interface BugType {
   id: BugKind;
@@ -25,7 +25,9 @@ export interface BugType {
   /** Closest it lives to the nest. */
   from: number;
   /** Lives here instead of the yard. */
-  region?: 'kitchen' | 'pantry' | 'street';
+  region?: 'kitchen' | 'pantry' | 'street' | 'city';
+  /** In the City: people going about their day, or a team sent to take an address back. */
+  city?: 'prey' | 'team' | 'boss';
   /** A human. Runs, tires, hides indoors, and is carried home whole. Brave ones come at you instead. */
   person?: 'runs' | 'brave';
   /** Hits everyone this close to whoever it aims at. */
@@ -212,6 +214,42 @@ const list: BugType[] = [
     fact: 'People have fought ants with poison for a century. There are still something like 20 quadrillion of us.',
     hp: 2400000, bite: 9, every: 0.3, speed: 11, radius: 14, sight: 42, range: 130, food: 60000, from: 0, after: Infinity, many: 0, splash: 7, boss: { x: -190, y: -112 },
   },
+  {
+    id: 'rush', region: 'city', city: 'prey', name: 'Rush Hour', species: 'Humans, a crowd of them',
+    how: 'Walks into you while looking at its phones. All of them.',
+    fact: 'People in a packed crowd start to flow like a liquid, with waves running through it. Ants with somewhere to be hardly ever jam.',
+    hp: 60000, bite: 0, every: 9, speed: 7, radius: 4, sight: 14, range: 999, food: 60, from: 0, after: 0, many: 6,
+  },
+  {
+    id: 'bus', region: 'city', city: 'prey', name: 'The Number 9', species: 'Bus, full',
+    how: 'Never stops. Not even at stops. Surround it.',
+    fact: 'All the ants on Earth together hold more carbon than all the wild birds and mammals put together. They would need a lot of buses.',
+    hp: 240000, bite: 0, every: 9, speed: 15, radius: 6, sight: 14, range: 999, food: 260, from: 0, after: 4, many: 3,
+  },
+  {
+    id: 'riot', region: 'city', city: 'team', name: 'Riot Squad', species: 'City police',
+    how: 'Shields in front. They hold a door until somebody moves them. Take Police HQ and they stop coming.',
+    fact: 'Turtle ants use their flat heads as shields. One soldier can plug the front door with her face.',
+    hp: 500000, bite: 7, every: 0.6, speed: 13, radius: 6, sight: 20, range: 999, food: 180, from: 0, after: Infinity, many: 0, splash: 5,
+  },
+  {
+    id: 'engine', region: 'city', city: 'team', name: 'Fire Engine', species: 'City fire service',
+    how: 'Hoses everybody off the walls. Rafts laugh at it. Take the fire station and it stays parked.',
+    fact: 'Fire ants under water link up so tightly that the whole raft traps air, and even the ones at the bottom can breathe.',
+    hp: 650000, bite: 8, every: 0.4, speed: 19, radius: 7, sight: 26, range: 999, food: 180, from: 0, after: Infinity, many: 0, splash: 8,
+  },
+  {
+    id: 'copter', region: 'city', city: 'team', name: 'Traffic Copter', species: 'Channel 6, live',
+    how: 'Sprays from above and drops low to film it. Bite it when it comes down. Take Channel 6 to ground it.',
+    fact: 'Ants fly too, once. Young queens and males leave the nest on wings, often every nest in town on the same afternoon.',
+    hp: 380000, bite: 7, every: 0.7, speed: 30, radius: 6, sight: 24, range: 999, food: 120, from: 0, after: Infinity, many: 0, splash: 6,
+  },
+  {
+    id: 'mayor', region: 'city', city: 'boss', name: 'The Mayor', species: 'Human, elected, on a crane',
+    how: 'A very large boot on a very tall crane. It circles City Hall and stamps on anything with six legs. Everyone at once, from every side.',
+    fact: 'In a big colony nobody gives orders. The queen lays eggs, and the work sorts itself out from millions of small meetings.',
+    hp: 9000000, bite: 15, every: 1.8, speed: 8, radius: 13, sight: 40, range: 999, food: 4000, from: 0, after: Infinity, many: 0, splash: 12, boss: { x: 0, y: -200 },
+  },
 ];
 export const BUGS = Object.fromEntries(list.map((t) => [t.id, t])) as Record<BugKind, BugType>;
 
@@ -279,6 +317,12 @@ export class Bugs {
   private settle(kind: BugKind): void {
     const w = this.world;
     const t = BUGS[kind];
+    if (t.city) {
+      // In from the next district, along a street.
+      const side = w.random() < 0.5 ? CITY.avenues[0] : CITY.avenues[CITY.avenues.length - 1];
+      this.reroute(this.add(t, side, CITY.streets[Math.floor(w.random() * CITY.streets.length)], 1));
+      return;
+    }
     if (t.person) {
       // Out of a front door, or along the pavement from the next street.
       const door = STREET.doors[Math.floor(w.random() * STREET.doors.length)];
@@ -319,6 +363,96 @@ export class Bugs {
     return b;
   }
 
+  /** Any corner in the City will do, as long as it is a different one. */
+  private reroute(b: Bug): void {
+    const w = this.world;
+    const near = b.type.city === 'boss';
+    b.hx = near ? CITY.avenues[3 + Math.floor(w.random() * 2)] : CITY.avenues[Math.floor(w.random() * CITY.avenues.length)];
+    b.hy = near ? CITY.streets[2 + Math.floor(w.random() * 3)] : CITY.streets[Math.floor(w.random() * CITY.streets.length)];
+  }
+  /** City Hall sends somebody. */
+  dispatch(kind: BugKind, x: number, y: number): void {
+    const b = this.add(BUGS[kind], x, y, 1 + (this.world.city?.taken ?? 0) * 0.04);
+    b.goal = -1;
+    this.met.add(kind);
+  }
+  /** Along the streets, turning only at corners. True on arrival. */
+  private drive(b: Bug, x: number, y: number, pace: number): boolean {
+    const near = (lines: readonly number[], v: number) => lines.reduce((p, q) => (Math.abs(q - v) < Math.abs(p - v) ? q : p));
+    let [tx, ty] = [x, y];
+    if (Math.abs(b.y - y) > 0.5) {
+      const avenue = near(CITY.avenues, b.x + Math.sign(x - b.x) * 24);
+      const corner = Math.abs(b.x - near(CITY.avenues, b.x)) < 0.5 ? near(CITY.avenues, b.x) : avenue;
+      [tx, ty] = Math.abs(b.x - corner) < 0.5 ? [b.x, y] : [corner, near(CITY.streets, b.y)];
+    }
+    const d = Math.hypot(tx - b.x, ty - b.y);
+    if (d > 0.01) {
+      const want = Math.atan2(ty - b.y, tx - b.x);
+      const off = Math.atan2(Math.sin(want - b.h), Math.cos(want - b.h));
+      b.h += Math.max(-0.12, Math.min(0.12, off));
+      const step = Math.min(d, pace * Math.max(0.15, Math.cos(off)));
+      b.x += ((tx - b.x) / d) * step;
+      b.y += ((ty - b.y) / d) * step;
+    }
+    return Math.hypot(x - b.x, y - b.y) < 0.6;
+  }
+  /** Soaks or stamps on whoever is closest, and everybody round them. */
+  private strikeOut(b: Bug): void {
+    const w = this.world;
+    const t = b.type;
+    const prey = this.target.get(b.id) ?? -1;
+    if (b.clock < t.every || prey < 0 || prey >= w.count || !w.exposed(prey)) return;
+    const [x, y] = [w.x[prey], w.y[prey]];
+    if (Math.hypot(x - b.x, y - b.y) > t.sight) return;
+    b.clock = 0;
+    const bite = t.id === 'engine' && w.traits.raft ? 0 : t.bite;
+    w.effect(t.id === 'mayor' || t.id === 'riot' ? 'stomp' : 'spray', x, y);
+    if (t.id === 'mayor') Object.assign(w.city!.boot, { x, y, at: w.time });
+    if (!bite) return;
+    const was = w.lost;
+    for (let i = 0; i < w.count; i++) if (w.exposed(i) && Math.hypot(w.x[i] - x, w.y[i] - y) < t.splash!) w.hurtAnt(i, i === prey ? bite : bite * 0.4);
+    this.eaten += w.lost - was;
+  }
+  private stepCity(b: Bug, dt: number): void {
+    const w = this.world;
+    const t = b.type;
+    const city = w.city!;
+    const pace = t.speed * dt * (b.calm < 0.5 ? 0.3 : 1);
+    if (t.city !== 'team') {
+      if (this.drive(b, b.hx, b.hy, pace)) this.reroute(b);
+      if (t.city === 'boss') this.strikeOut(b);
+      else if (b.calm < 0.5) {
+        if (!b.scared) w.effect('scream', b.x, b.y);
+        b.scared = 4;
+      }
+      b.scared = Math.max(0, b.scared - dt);
+      return;
+    }
+    let a = city.list[b.goal];
+    if (!a || a.state !== 'ours') {
+      a = city.prize(b.x, b.y)!;
+      b.goal = a ? a.id : -1;
+    }
+    this.strikeOut(b);
+    if (!a) return;
+    // Helicopters take the short way, and come down low now and then.
+    let there: boolean;
+    if (t.id === 'copter') {
+      const [dx, dy] = [a.dx - b.x, a.dy + 12 - b.y];
+      const d = Math.hypot(dx, dy);
+      there = d < 3;
+      if (!there) {
+        const want = Math.atan2(dy, dx);
+        b.h += Math.max(-2 * dt, Math.min(2 * dt, Math.atan2(Math.sin(want - b.h), Math.cos(want - b.h))));
+        b.x += (dx / d) * Math.min(d, t.speed * dt);
+        b.y += (dy / d) * Math.min(d, t.speed * dt);
+      }
+      const high = there ? ((w.time + b.id * 3) % 12 < 5 ? 11 : 0.4) : a.tall + 14;
+      b.lift += (Math.max(high, there ? 0 : 24) - b.lift) * Math.min(1, dt * 1.6);
+    } else there = this.drive(b, a.x + (b.id % 3) * 7 - 7, a.y + 40, pace);
+    if (there) city.press(a, dt);
+  }
+
   /** Gives a person somewhere to be. */
   private sendOff(b: Bug): void {
     const w = this.world;
@@ -349,7 +483,7 @@ export class Bugs {
     let best: Bug | undefined;
     let bestD = range * range;
     for (const b of this.list) {
-      if (!b.type.person || b.hp <= 0) continue;
+      if (!(b.type.person || b.type.city) || b.hp <= 0 || b.lift > 0.8) continue;
       const d = (b.x - x) ** 2 + (b.y - y) ** 2;
       if (d < bestD) [best, bestD] = [b, d];
     }
@@ -398,11 +532,20 @@ export class Bugs {
         this.list.splice(i, 1);
         this.kills++;
         if (!b.type.person) w.effect('dead', b.x, b.y);
+        if (b.type.city) {
+          w.scoop(b.x, b.y, b.type.food);
+          if (b.type.city === 'team' && w.city) w.city.repelled++;
+        }
         if (b.type.boss) this.evicted = true;
-        else if (b.type.person) {
+        if (b.type.boss && !b.type.city) {
+          // The body is dealt with below.
+        } else if (b.type.person) {
           this.replace(b);
           w.effect('caught', b.x, b.y);
           w.carryOff(b, b.type.food * w.traits.carry * w.traits.neck);
+          continue;
+        } else if (b.type.city) {
+          if (b.type.city === 'prey') this.replace(b);
           continue;
         } else this.waiting.push({ kind: b.type.id, at: w.time + RESPAWN });
         // The body feeds a big colony for a while, and a small one for longer.
@@ -450,7 +593,7 @@ export class Bugs {
         const soldier = w.isSoldier(i);
         if (flying && !(soldier && traits.acid)) continue;
         if (ignored && w.strike !== b) continue;
-        if (d < reach * reach || (soldier && d < acid * acid)) hurt += soldier ? WAR.soldierBite * traits.power * (traits.snap ? 1.8 : 1) : w.striking(i) || t.person ? traits.mob * armour * traits.grip : WAR.workerBite * armour;
+        if (d < reach * reach || (soldier && d < acid * acid)) hurt += soldier ? WAR.soldierBite * traits.power * (traits.snap ? 1.8 : 1) : w.striking(i) || t.person || t.city ? traits.mob * armour * traits.grip : WAR.workerBite * armour;
       }
       this.target.set(b.id, best);
       if (hurt) {
@@ -480,6 +623,10 @@ export class Bugs {
       const pace = t.speed * (traitsSlow(w, b) ? 0.4 : 1) * (to?.eating ? 0 : 1);
       if (t.id === 'moonlighter') b.lift += ((to?.eating ? 0.2 : 5) - b.lift) * Math.min(1, dt * 3);
       this.move(b, to ? Math.atan2(to.y - b.y, to.x - b.x) + Math.sin(w.time * 3 + b.id) * 0.3 : b.h + 0.5, pace * dt, 6 * dt);
+      return;
+    }
+    if (t.city) {
+      this.stepCity(b, dt);
       return;
     }
     if (t.person === 'runs') {

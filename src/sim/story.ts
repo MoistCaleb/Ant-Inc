@@ -4,7 +4,7 @@ import { TUB } from './config';
 import { WAR } from './war';
 
 export type Weather = 'clear' | 'cold' | 'heat' | 'rain' | 'flood';
-export type Hat = 'crown' | 'letter' | 'hardhat' | 'shades' | 'chef' | 'helmet' | 'cap' | 'bandana' | 'scarf' | 'tie' | 'medic' | 'fuse' | 'big' | 'visor' | 'top' | 'robot' | 'leaf' | 'sweatband' | 'cat' | 'straw' | 'beret' | 'raft' | 'megaphone' | 'gasmask' | 'none';
+export type Hat = 'crown' | 'letter' | 'hardhat' | 'shades' | 'chef' | 'helmet' | 'cap' | 'bandana' | 'scarf' | 'tie' | 'medic' | 'fuse' | 'big' | 'visor' | 'top' | 'robot' | 'leaf' | 'sweatband' | 'cat' | 'straw' | 'beret' | 'raft' | 'megaphone' | 'gasmask' | 'crane' | 'goggles' | 'keys' | 'bolt' | 'sash' | 'none';
 
 export interface Person {
   name: string;
@@ -23,7 +23,7 @@ export interface Beat {
   goal: string;
   progress(c: Colony): [have: number, need: number];
   /** What the visitor offers. The story moves on once it is taken up. */
-  offer?: { rank: RankId } | { trait: TraitId } | 'digging' | 'move' | 'enter' | 'outside';
+  offer?: { rank: RankId } | { trait: TraitId } | 'digging' | 'move' | 'enter' | 'outside' | 'commute';
   /** Walks in from the edge of the map. Others arrive by memo. */
   walksIn?: boolean;
   /** Trouble that lasts until the offer is taken. */
@@ -40,6 +40,8 @@ const FIVE = 'Act five: The doorstep';
 const SIX = 'Act six: The kitchen';
 const SEVEN = 'Act seven: The pantry';
 const EIGHT = 'Act eight: The Street';
+const NINE = 'Act nine: The City';
+const held = (c: Colony) => c.world.city?.taken ?? 0;
 const caught = (c: Colony) => (c.world.region === 'street' ? (c.world.bugs?.kills ?? 0) : 0);
 const linda: Person = { name: 'Linda', job: 'Argentine ant, Consolidated Colonies', color: '#c4210f', hat: 'tie' };
 
@@ -294,6 +296,46 @@ export const BEATS: Beat[] = [
     memo: 'The van is a staff canteen now. The Street is quiet. The bins go out on Tuesdays, because Linda says standards matter. Tonight I climbed onto a roof, which I can do now, and I saw lights. Not a street of them. A whole sky of them, on the ground, all the way out. They call it the City. There are four million humans in it, and by now every one has seen us on the news. Good. Then we need no introduction.',
     goal: 'Close down the Agency', progress: (c) => [c.world.region === 'street' ? (c.world.bugs?.bossDown ?? 0) : 0, 100],
   },
+  {
+    id: 'commute', act: NINE, who: queen, title: 'The commute',
+    memo: 'I have bought a park. It is in the middle of the City, it has one bench, and it is ours, because we are sitting on it. From now on I do not count ants. I count squads. A hundred to a squad. If you see one of us walking down the road out there, there are ninety-nine more you did not see. Pack the eggs.',
+    goal: 'Acquire 110 humans', progress: (c) => [c.world.region === 'street' ? caught(c) : 110, 110], offer: 'commute',
+  },
+  {
+    id: 'brick', act: NINE, who: { name: 'Brick', job: 'Army ant, site manager', color: '#8a4a1c', hat: 'crane' }, title: 'It goes up',
+    memo: 'Right. So the lunch is in tall boxes, and the box has a door, and the door is shut. I have seen your lot. They run at it. Ooh, it is slippery, ooh, I fell off. My lot do not fall off. One stops, grabs the wall, and you walk on her face. Then you stop. Then somebody walks on yours. It is called infrastructure.',
+    goal: 'Take over 1 address', progress: (c) => [held(c), 1], offer: { rank: 'scaffold' }, walksIn: true,
+  },
+  {
+    id: 'cleo', act: NINE, who: { name: 'Cleo', job: "Pharaoh's ant, estate agent", color: '#d9a441', hat: 'keys' }, title: 'Location, location, location',
+    memo: 'Darling, you took four buildings and you WALK HOME from them. Every night. With shopping. My family have never had one address in our lives. We have all of them. Somebody bangs on the wall, half of us pack a bag and there are two of us. Put a queen in the lobby. Put a nest in the lift. Call it a branch.',
+    goal: 'Hold 4 addresses', progress: (c) => [held(c), 4], offer: { trait: 'budding' }, walksIn: true,
+  },
+  {
+    id: 'notice', act: NINE, who: { name: 'The Mayor', job: 'Mayor, second term', color: '#b8bec3', hat: 'sash' }, title: 'NOTICE TO VACATE',
+    memo: 'Citizens. I have been told that some of our finest offices are being run by ants. I have also been told that productivity is up. This is not the point. As of today the police, the fire service and the Channel 6 traffic helicopter will be taking those buildings back, one door at a time. They have asked me to say that they work out of their own buildings, with their names on, and that nobody should go there.',
+    goal: 'Hold 7 addresses', progress: (c) => [held(c), 7],
+  },
+  {
+    id: 'span', act: NINE, who: { name: 'Span', job: 'Army ant, bridges and tunnels', color: '#5a2f22', hat: 'goggles' }, title: 'Why is there a gap',
+    memo: 'You have squads waiting at the lights. At the LIGHTS. There is a gap, and your people look at it, and then they go round. I will show you what we do with a gap. We are the bridge. Then we move the bridge, while people are on it, because over there is slightly better. Nobody has ever complained. They were busy being a bridge.',
+    goal: 'See off 4 response teams', progress: (c) => [c.world.city?.repelled ?? 0, 4], offer: { trait: 'bridges' }, walksIn: true,
+  },
+  {
+    id: 'fizz', act: NINE, who: { name: 'Fizz', job: 'Crazy ant, electrical', color: '#c98a3c', hat: 'bolt' }, title: 'bzzzt',
+    memo: 'hi hi hi. do you know the big grey box behind city hall. the warm one that hums. i was in it. there were nine thousand of us in it. it does not hum now. i do not know why we like it. nobody knows why we like it. a scientist looked into it and he does not know either. can we do another one. can we do ALL of them.',
+    goal: 'Hold 13 addresses', progress: (c) => [held(c), 13], offer: { trait: 'shorts' }, walksIn: true,
+  },
+  {
+    id: 'mayor', act: NINE, who: { name: 'The Mayor', job: 'Mayor, for now', color: '#b8bec3', hat: 'sash' }, title: 'My door is always open (it is shut)',
+    memo: 'Citizens. Channel 6 is not answering, so I am shouting this. I have looked at what has worked against ants through all of history, and it is a boot. So I have hired a crane, and I have had a boot made. It is four storeys tall. It cost the whole of the parks budget, and I notice you are living in the park. I am driving it myself. Vote for me.',
+    goal: 'Hold 19 addresses', progress: (c) => [held(c), 19],
+  },
+  {
+    id: 'cityhall', act: NINE, who: queen, title: 'Madam Mayor',
+    memo: 'They held a vote. There are four million humans in this City and rather more of us, so I am the Mayor now. I have a sash. My first act was to put the boot in the park, on its side, as housing. Then the phone rang. It was a man called the Governor. He asked who was in charge here. Then a woman called the Senate. Then somebody who only said "please hold for the President". I have never been so flattered. There is a whole country on this telephone, and it has just told us where it lives.',
+    goal: 'Bring down the Mayor', progress: (c) => [c.world.region === 'city' ? (c.world.bugs?.bossDown ?? 0) : 0, 100],
+  },
 ];
 
 /** Beats that older saves have never heard of, in order. */
@@ -301,6 +343,6 @@ export const ADDED_IN_3 = ['stella', 'headhunters', 'vic'];
 export const BISCUIT_CHUNKS = 80;
 export const beatIndex = (id: string) => BEATS.findIndex((b) => b.id === id);
 /** The beat that introduces something, or -1. */
-export function introducedBy(id: RankId | TraitId | 'digging' | 'move' | 'enter' | 'outside'): number {
+export function introducedBy(id: RankId | TraitId | 'digging' | 'move' | 'enter' | 'outside' | 'commute'): number {
   return BEATS.findIndex((b) => b.offer && (b.offer === id || (typeof b.offer === 'object' && Object.values(b.offer)[0] === id)));
 }

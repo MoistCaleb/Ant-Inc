@@ -1,7 +1,7 @@
 /** Everything the colony can evolve. Each one is a real ant trait. Data only: effects live in Colony.applyTraits. */
 
-export type RankId = 'jaws' | 'stride' | 'queen' | 'dig' | 'antennae' | 'soldier' | 'size' | 'neck';
-export type TraitId = 'tandem' | 'sun' | 'crop' | 'trunk' | 'bivouac' | 'team' | 'acid' | 'medics' | 'snap' | 'bomb' | 'super' | 'counting' | 'mob' | 'depot' | 'marks' | 'alarm' | 'grip' | 'farm' | 'sting' | 'swarm' | 'raft' | 'propaganda';
+export type RankId = 'jaws' | 'stride' | 'queen' | 'dig' | 'antennae' | 'soldier' | 'size' | 'neck' | 'scaffold';
+export type TraitId = 'tandem' | 'sun' | 'crop' | 'trunk' | 'bivouac' | 'team' | 'acid' | 'medics' | 'snap' | 'bomb' | 'super' | 'counting' | 'mob' | 'depot' | 'marks' | 'alarm' | 'grip' | 'farm' | 'sting' | 'swarm' | 'raft' | 'propaganda' | 'budding' | 'bridges' | 'shorts';
 
 export interface Rank {
   id: RankId;
@@ -32,6 +32,8 @@ export const VALUE = (r: number) => 1 + 0.08 * r;
 export const POWER = (r: number) => 1 + 0.2 * (r - 1);
 /** Length of an ant, next to an ordinary one. */
 export const SIZE = (r: number) => 1 + 0.3 * r;
+/** How hard a crowd leans on a door, with others to stand on. */
+export const SCAFFOLD = (r: number) => 1 + 0.5 * r;
 /** What a human is worth once we can carry all of it. */
 export const NECK = (r: number) => 1 + 0.25 * r;
 export const SMELL = (r: number) => 1 + 0.35 * r;
@@ -78,6 +80,11 @@ export const RANKS: Rank[] = [
     id: 'neck', name: 'Neck day', species: 'Allegheny mound ant, Formica exsectoides',
     fact: 'Engineers pulled on the neck joint of this ant until it gave way. It held up to about 5,000 times the weight of the ant.',
     cost: 3000000, growth: 1.7, max: 8, effect: (r) => `Nothing gets dropped on the way home. Every human is worth ${times(NECK(r))} the food`,
+  },
+  {
+    id: 'scaffold', name: 'Living scaffold', species: 'Army ant, Eciton burchellii',
+    fact: 'On a steep slope some army ants stop, grip the surface and let the others walk over them. Once the scaffold is up, almost nobody falls, even on a sheer drop.',
+    cost: 50000000, growth: 1.7, max: 6, effect: (r) => `${times(SCAFFOLD(r))} the pressure on every front door, and as much on the upstairs windows`,
   },
 ];
 
@@ -191,5 +198,20 @@ export const TRAITS: Trait[] = [
     id: 'propaganda', name: 'Propaganda', species: 'Slave-maker ant, Formica subintegra',
     fact: 'When these ants raid a nest they spray a scent at the defenders that makes them panic and scatter. The scientists who found it named it "propaganda".',
     cost: 80000000, effect: 'Nobody believes a screaming human any more. Panic stops spreading from one to the next.',
+  },
+  {
+    id: 'budding', name: 'Budding', species: "Pharaoh's ant, Monomorium pharaonis",
+    fact: 'Disturb a nest of these and part of it walks off and starts another. They like a group of about 470 to move out with.',
+    cost: 100000000, effect: 'Every address you take becomes a branch office. Squads deliver to the nearest one instead of walking back to the park.',
+  },
+  {
+    id: 'bridges', name: 'Living bridges', species: 'Army ant, Eciton',
+    fact: 'Army ants link bodies to bridge a gap, then shift the bridge along to make a better shortcut. They stop when it would use up too many ants.',
+    cost: 300000000, effect: 'Gaps are for other people. All staff move 40% faster.',
+  },
+  {
+    id: 'shorts', name: 'Short circuit', species: 'Tawny crazy ant, Nylanderia fulva',
+    fact: 'These ants pile into electrical boxes in such numbers that they short them out. Nobody is sure what they see in it.',
+    cost: 500000000, effect: 'The City Hall switchboard goes down. Response teams come half as often.',
   },
 ];

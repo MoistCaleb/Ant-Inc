@@ -16,6 +16,8 @@ const HAT = 8;
 const BELLY = 9;
 
 export interface Look {
+  /** 1 where loads are people. */
+  people: { value: number };
   crop: { value: number };
   silver: { value: number };
   load: { value: number };
@@ -96,10 +98,10 @@ function caseGeometry(): THREE.BufferGeometry {
 }
 
 /** Moves geometry per ant on the graphics card. aT = x, y, z, heading. aS = walk phase, size, cargo, pitch. */
-function animate(mat: THREE.Material, kind: 'ant' | 'crumb' | 'shadow' | 'case', look: Look): void {
+function animate(mat: THREE.Material, kind: 'ant' | 'crumb' | 'shadow' | 'case' | 'person', look: Look): void {
   mat.customProgramCacheKey = () => `ants-${kind}`;
   mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uCrop: look.crop, uSilver: look.silver, uLoad: look.load, uSwell: look.swell, uCoat: look.coat, uCoated: look.coated });
+    Object.assign(s.uniforms, { uCrop: look.crop, uSilver: look.silver, uLoad: look.load, uSwell: look.swell, uCoat: look.coat, uCoated: look.coated, uPeople: look.people });
     const body = {
       ant: `// Silver hairs grow on the back only.
             vColor.rgb = mix(vColor.rgb, vec3(0.72, 0.75, 0.80), uSilver * smoothstep(0.32, 0.46, position.y) * step(aLeg.y, 0.01));
@@ -124,7 +126,16 @@ function animate(mat: THREE.Material, kind: 'ant' | 'crumb' | 'shadow' | 'case',
             transformed.x += sin(aS.x + aLeg.x) * aLeg.y * 0.17;
             transformed.y += max(0.0, cos(aS.x + aLeg.x)) * aLeg.y * 0.13;
             transformed *= aS.y;`,
-      crumb: `transformed = (transformed * uLoad + vec3(0.6 + 0.12 * uLoad, 0.42, 0.0)) * (cargo > 0.5 ? aS.y : 0.0);`,
+      crumb: `transformed = (transformed * uLoad + vec3(0.6 + 0.12 * uLoad, 0.42, 0.0)) * (cargo > 4.5 || (cargo > 0.5 && uPeople < 0.5) ? aS.y : 0.0);`,
+      // Everybody has their own shirt, and nobody lies still.
+      person: `{
+        float who = fract(float(gl_InstanceID) * 0.618034);
+        vShirt = position.z > 0.2 ? mix(vec3(0.78, 0.48, 0.32), vec3(0.30, 0.17, 0.10), step(0.62, fract(who * 7.0))) : position.z < -0.17 ? vec3(0.05, 0.07, 0.12)
+          : who < 0.2 ? vec3(0.55, 0.03, 0.04) : who < 0.4 ? vec3(0.05, 0.12, 0.35) : who < 0.55 ? vec3(0.72, 0.42, 0.03) : who < 0.7 ? vec3(0.10, 0.32, 0.10) : who < 0.85 ? vec3(0.80, 0.77, 0.70) : vec3(0.22, 0.09, 0.32);
+        float kick = sin(aS.x * 2.0 + who * 6.0) * 0.35 * step(position.z, -0.17);
+        transformed.y += kick * 0.3;
+        transformed = (transformed * 1.5 + vec3(0.62, 0.56, 0.0)) * (cargo > 0.5 && cargo < 4.5 ? aS.y : 0.0);
+      }`,
       case: `transformed *= cargo < 0.5 && role < 0.5 ? aS.y : 0.0;`,
       shadow: `transformed *= aS.y;`,
     }[kind];
@@ -134,7 +145,8 @@ function animate(mat: THREE.Material, kind: 'ant' | 'crumb' | 'shadow' | 'case',
         `#include <common>
         attribute vec4 aT;
         attribute vec4 aS;
-        uniform float uCrop, uSilver, uLoad, uSwell, uCoated;
+        uniform float uCrop, uSilver, uLoad, uSwell, uCoated, uPeople;
+        ${kind === 'person' ? 'varying vec3 vShirt;' : ''}
         uniform vec3 uCoat;
         ${kind === 'ant' ? 'attribute vec2 aLeg;' : ''}
         ${kind === 'crumb' ? 'varying float vKind;' : ''}`,
@@ -152,6 +164,7 @@ function animate(mat: THREE.Material, kind: 'ant' | 'crumb' | 'shadow' | 'case',
         transformed.xz = vec2(transformed.x * ch - transformed.z * sh, transformed.x * sh + transformed.z * ch);
         transformed += aT.xyz;`,
       );
+    if (kind === 'person') s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vShirt;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = vShirt;');
     if (kind === 'crumb') {
       const [a, b, c, d] = FOOD_COLORS.map((k) => `vec3(${k.r.toFixed(3)}, ${k.g.toFixed(3)}, ${k.b.toFixed(3)})`);
       s.fragmentShader = s.fragmentShader
@@ -169,13 +182,14 @@ export class AntBatch {
   readonly group = new THREE.Group();
   readonly t: Float32Array;
   readonly s: Float32Array;
-  readonly look: Look = { crop: { value: 0 }, silver: { value: 0 }, load: { value: 1 }, swell: { value: 0 }, coat: { value: new THREE.Color() }, coated: { value: 0 } };
+  readonly look: Look = { crop: { value: 0 }, silver: { value: 0 }, load: { value: 1 }, swell: { value: 0 }, coat: { value: new THREE.Color() }, coated: { value: 0 }, people: { value: 0 } };
   private readonly at: THREE.InstancedBufferAttribute;
   private readonly as: THREE.InstancedBufferAttribute;
   private readonly geometries: THREE.InstancedBufferGeometry[] = [];
   private readonly near: THREE.Mesh;
   private readonly far: THREE.Mesh;
   private readonly cases?: THREE.Mesh;
+  private crowd?: THREE.Mesh;
 
   /** Other creatures can use the same walk by bringing their own shape. */
   constructor(readonly max: number, shadows = true, shape?: THREE.BufferGeometry) {
@@ -214,6 +228,19 @@ export class AntBatch {
     return mesh;
   }
 
+  /** In the City a load is a person, carried by the belt. Diggers still carry soil. */
+  set people(on: boolean) {
+    this.look.people.value = on ? 1 : 0;
+    if (this.crowd) this.crowd.visible = on;
+    if (!on || this.crowd) return;
+    const mat = new THREE.MeshLambertMaterial({ flatShading: true });
+    animate(mat, 'person', this.look);
+    this.crowd = this.add(
+      mergeGeometries([new THREE.BoxGeometry(0.17, 0.14, 0.36).translate(0, 0.05, 0), new THREE.OctahedronGeometry(0.13, 0).translate(0, 0.07, 0.31), ...[-1, 1].map((s) => new THREE.BoxGeometry(0.07, 0.07, 0.36).rotateX(-0.35).translate(s * 0.05, -0.02, -0.34)), new THREE.BoxGeometry(0.05, 0.28, 0.05).rotateZ(0.7).translate(0.17, 0.17, 0.14)].map((k) => (k.index ? k.toNonIndexed() : k)))!,
+      mat,
+    );
+  }
+
   commit(count: number, detailed: boolean): void {
     for (const a of [this.at, this.as]) {
       a.clearUpdateRanges();
@@ -241,6 +268,7 @@ export class Ants {
 
   /** alpha blends between the last two simulation steps, so motion is smooth at any frame rate. */
   update(w: World, alpha: number, cameraDistance: number): void {
+    this.batch.people = !!w.city;
     const { t, s } = this.batch;
     const { size } = w.traits;
     for (let i = 0; i < w.count; i++) {
@@ -267,15 +295,29 @@ export class Ants {
   }
 }
 
+/** Somebody important, taken out in the chair they were in. */
+function executive(): THREE.BufferGeometry {
+  const b = (w: number, h: number, d: number, x: number, y: number, z: number, c: string) => part(new THREE.BoxGeometry(w, h, d).translate(x, y, z), new THREE.Color(c));
+  return mergeGeometries([
+    b(0.8, 0.14, 0.8, 0, 0.1, 0, '#17181b'), b(0.14, 1.2, 0.8, -0.4, 0.65, 0, '#17181b'), b(0.12, 0.5, 0.12, 0, -0.2, 0, '#8b9197'), b(0.9, 0.08, 0.12, 0, -0.45, 0, '#8b9197'), b(0.12, 0.08, 0.9, 0, -0.45, 0, '#8b9197'),
+    b(0.36, 0.75, 0.5, -0.1, 0.55, 0, '#26364f'), b(0.05, 0.5, 0.1, 0.1, 0.62, 0, '#c4262e'), ...[-1, 1].flatMap((s) => [b(0.6, 0.18, 0.18, 0.2, 0.28, s * 0.15, '#1b2435'), b(0.16, 0.5, 0.16, 0.45, 0, s * 0.15, '#1b2435'), b(0.14, 0.7, 0.14, -0.05, 1.05, s * 0.36, '#26364f')]),
+    part(new THREE.IcosahedronGeometry(0.24, 1).translate(-0.08, 1.16, 0), new THREE.Color('#e0a880')), part(new THREE.IcosahedronGeometry(0.25, 0).scale(1, 0.6, 1).translate(-0.12, 1.32, 0), new THREE.Color('#d8d2c8')),
+  ])!;
+}
+
 /** Giant chunks being carried by a team. */
 export class Chunks {
+  readonly bosses = new THREE.InstancedMesh(executive(), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 48);
   readonly mesh = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1.15, 0), new THREE.MeshLambertMaterial({ flatShading: true }), 48);
   constructor() {
+    this.bosses.frustumCulled = false;
     this.mesh.frustumCulled = false;
     this.mesh.setColorAt(0, FOOD_COLORS[0]);
     this.mesh.count = 0;
   }
   update(w: World, alpha: number): void {
+    this.mesh.visible = !w.city;
+    this.bosses.visible = !!w.city;
     const d = new THREE.Object3D();
     const chunks = w.hauls.filter((g) => !g.who);
     chunks.forEach((g, n) => {
@@ -287,8 +329,12 @@ export class Chunks {
       d.updateMatrix();
       this.mesh.setMatrixAt(n, d.matrix);
       this.mesh.setColorAt(n, FOOD_COLORS[g.kind]);
+      d.rotation.set(Math.sin(w.time * 9 + n) * 0.06, -g.h, Math.sin(w.time * 7 + n) * 0.08);
+      d.updateMatrix();
+      this.bosses.setMatrixAt(n, d.matrix);
     });
-    this.mesh.count = chunks.length;
+    this.mesh.count = this.bosses.count = chunks.length;
+    this.bosses.instanceMatrix.needsUpdate = true;
     this.mesh.instanceMatrix.needsUpdate = true;
     this.mesh.instanceColor!.needsUpdate = true;
   }

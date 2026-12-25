@@ -3,6 +3,7 @@ import type { Colony } from './sim/colony';
 /** What kind of company this is by now. */
 export function stage(c: Colony): string {
   const n = c.world.count;
+  if (c.world.city) return c.world.bugs?.evicted ? 'City Hall' : c.world.city.taken > 9 ? 'Your landlord' : 'Now leasing';
   if (c.world.region === 'street') return c.world.bugs?.evicted ? 'The only business on the block' : 'Now hiring humans';
   if (c.world.region === 'pantry') return c.ranks.size > 3 ? 'Too big to fail' : 'Head office, Pantry';
   if (c.world.region === 'kitchen') return c.world.bugs?.evicted ? 'A household name' : 'Head office, Kitchen';
@@ -38,6 +39,15 @@ export function headline(c: Colony): string {
   const w = c.world;
   const real: string[] = [];
   const n = pick(NAMES);
+  const { city } = w;
+  if (city) {
+    real.push('Mayor denies there are ants, while standing on one', 'Commuters praise new management: "It is quicker if they carry you"', 'Bench in park now worth nine million', 'Lift out of order, contains nest');
+    if (city.taken) real.push(`Queen & Co. now holds ${city.taken} of 26 addresses, rent "due immediately"`, `${pick(city.list.filter((a) => a.state === 'ours')).name} staff told nothing will change, then carried out`);
+    if (city.owns('fire')) real.push('Fire Station 9 under new management, pole "very popular"');
+    if (city.owns('tv')) real.push('Channel 6: "There are no ants. Ants are great. Buy crumbs"');
+    if (city.owns('exchange')) real.push('Stock Exchange closes up, down and sideways');
+    if (city.repelled > 1) real.push(`${city.repelled} response teams described as "catered lunch"`);
+  }
   if (w.bugs?.eaten) real.push(`${n} "let go" by local predator, desk already reassigned`, `${w.bugs.eaten.toLocaleString()} staff lost to competitors, morale described as "present"`);
   if (w.bugs?.kills) real.push(`Hostile acquisition number ${w.bugs.kills.toLocaleString()} closes, described as "delicious"`);
   if (w.survey) real.push('Market research team enters the mist, expenses pending');
@@ -63,6 +73,6 @@ export function headline(c: Colony): string {
   if (c.full) real.push('Office space shortage: staff now stacked', 'Queen on housing crisis: "Dig"');
   if (c.biscuit) real.push('Biscuit market crashes into yard');
   if (!c.laying) real.push('Hiring freeze enters effect, eggs told to wait');
-  if (w.count > 100) real.push(`${n} is Employee of the Month, wins one crumb`, `Payroll reaches ${w.count.toLocaleString()} ants, wages remain zero`);
+  if (w.count > 100) real.push(`${n} is Employee of the Month, wins one crumb`, `Payroll reaches ${(w.count * (city ? 100 : 1)).toLocaleString()} ants, wages remain zero`);
   return Math.random() < 0.65 && real.length ? pick(real) : pick(FILLER);
 }

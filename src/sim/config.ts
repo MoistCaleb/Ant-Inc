@@ -65,7 +65,7 @@ export const CFG = {
   farRocks: 55,
 } as const;
 
-export type RegionId = 'yard' | 'kitchen' | 'pantry' | 'street';
+export type RegionId = 'yard' | 'kitchen' | 'pantry' | 'street' | 'city';
 interface Ring {
   piles: number;
   from: number;
@@ -118,6 +118,26 @@ export const REGIONS: Record<RegionId, Region> = {
   },
   // Nothing lies about here. Lunch has legs.
   street: { name: 'street', north: -226, south: 96, west: -300, east: 300, larder: [] },
+  // From here on everybody on screen is a squad of a hundred. Lunch is behind glass doors.
+  city: { name: 'city', north: -292, south: 60, west: -296, east: 296, larder: [] },
+};
+/** Blocks 80 apart, with a park in the middle for head office. */
+export const CITY = {
+  columns: [-240, -160, -80, 0, 80, 160, 240] as const,
+  rows: [0, -80, -160, -240] as const,
+  hall: { x: 0, y: -240 },
+  /** Streets run half way between the blocks. */
+  avenues: [-280, -200, -120, -40, 40, 120, 200, 280] as const,
+  streets: [40, -40, -120, -200, -280] as const,
+  /** Half a block, pavement included, and half a street. */
+  block: 29,
+  lane: 11,
+  /** What walkers bump into. */
+  radius: 21,
+  /** How many staff one ant on screen stands for. */
+  squad: 100,
+  /** Seconds we can hang on to an address with a response team at the door. */
+  holdOut: 60,
 };
 /** Where things are on the Street. The road runs east to west, with a pavement on either side. */
 export const STREET = {

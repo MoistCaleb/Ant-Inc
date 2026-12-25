@@ -1,7 +1,8 @@
 import { packBytes, packGrid, unpackBytes, unpackGrid } from './pack';
-import { CFG, REGIONS, STREET, TUB, type Region, type RegionId } from './config';
+import { CFG, CITY, REGIONS, STREET, TUB, type Region, type RegionId } from './config';
 import { Human } from './human';
 import { Traffic } from './traffic';
+import { City, type Address } from './city';
 import { Rng } from './rng';
 import { Bugs, type Bug, type BugKind } from './bugs';
 import { War, WAR } from './war';
@@ -76,6 +77,14 @@ export interface Traits {
   raft: boolean;
   /** One person's panic no longer spreads. */
   propaganda: boolean;
+  /** Food per load, for everybody one ant on screen stands for. */
+  squad: number;
+  /** How hard a crowd leans on a door. */
+  scaffold: number;
+  /** Every address we take is a nest. */
+  budding: boolean;
+  /** City Hall's switchboard is full of ants. */
+  shorts: boolean;
   moundRadius: number;
 }
 
@@ -107,6 +116,8 @@ export interface Source {
   kind: number;
   /** Too big for one ant: only teams can take pieces. */
   giant?: boolean;
+  /** The people inside a building. Not a pile anybody can see. */
+  address?: number;
   /** On the company map, so foragers can be sent straight to it. */
   charted?: boolean;
 }
@@ -120,7 +131,7 @@ export interface Crew {
 /** Bytes per saved ant. */
 const ANT_BYTES = 16;
 
-export type Thing = 'stone' | 'table' | 'chair' | 'bowl' | 'grape' | 'cap' | 'brick' | 'coin' | 'pea' | 'shelf' | 'can' | 'jar' | 'box' | 'sack' | 'potato' | 'tub' | 'tree' | 'bush' | 'bin' | 'hydrant' | 'postbox';
+export type Thing = 'stone' | 'table' | 'chair' | 'bowl' | 'grape' | 'cap' | 'brick' | 'coin' | 'pea' | 'shelf' | 'can' | 'jar' | 'box' | 'sack' | 'potato' | 'tub' | 'tree' | 'bush' | 'bin' | 'hydrant' | 'postbox' | 'building';
 export interface Rock {
   /** What it looks like. Stones, unless it says otherwise. */
   thing?: Thing;
@@ -187,7 +198,7 @@ export class World {
   readonly rocks: Rock[] = [];
   readonly hauls: Haul[] = [];
   readonly traits: Traits = {
-    carry: 1, speed: 1, dig: 1, smell: 1, washout: 1, value: 1, tandem: false, trunk: false, team: false, diggers: 0, soldiers: 0, power: 1, acid: false, snap: false, medics: false, bomb: false, mob: 1, counting: false, marks: false, alarm: false, grip: 1, sting: 1, size: 1, neck: 1, swarm: false, raft: false, propaganda: false,
+    carry: 1, speed: 1, dig: 1, smell: 1, washout: 1, value: 1, tandem: false, trunk: false, team: false, diggers: 0, soldiers: 0, power: 1, acid: false, snap: false, medics: false, bomb: false, mob: 1, counting: false, marks: false, alarm: false, grip: 1, sting: 1, size: 1, neck: 1, swarm: false, raft: false, propaganda: false, squad: 1, scaffold: 1, budding: false, shorts: false,
     moundRadius: 5,
   };
   /** How worn the ground is, 0 to 1, on the scent grid. */
@@ -243,6 +254,7 @@ export class World {
   readonly place: Region;
   human?: Human;
   traffic?: Traffic;
+  city?: City;
 
   constructor(readonly seed: number, readonly region: RegionId = 'yard') {
     this.place = REGIONS[region];
@@ -257,11 +269,15 @@ export class World {
     if (region === 'kitchen') this.furnish();
     else if (region === 'pantry') this.shelve();
     else if (region === 'street') this.pave();
+    else if (region === 'city') {
+      this.city = new City(this);
+      for (const a of [...this.city.list, CITY.hall]) this.rocks.push({ x: a.x, y: a.y, r: CITY.radius, thing: 'building' });
+    }
     else this.placeRocks();
     this.reveal(0, 0, CFG.firstView);
     // A few crumbs by the door, so even a single ant finds something soon.
     const a = this.rng.range(0, TAU);
-    for (let k = 0; k < (region === 'street' ? 0 : 3); k++) {
+    for (let k = 0; k < (region === 'street' || region === 'city' ? 0 : 3); k++) {
       const t = a + (k * TAU) / 3;
       const d = 13 + k * 3;
       this.clearRocksAround(Math.cos(t) * d, Math.sin(t) * d, 6);
@@ -445,7 +461,7 @@ export class World {
   /** Sends a mob, and every soldier, after a bug. */
   sendStrike(b: Bug): number {
     this.callOffStrike();
-    const n = this.enlist(State.Strike, Math.max(3, Math.min(90, Math.floor(this.count * 0.3))), b.x, b.y);
+    const n = this.enlist(State.Strike, Math.max(3, Math.min(this.city ? 500 : 90, Math.floor(this.count * 0.3))), b.x, b.y);
     this.strike = b;
     this.strikeUntil = this.time + 100;
     return n;
@@ -626,7 +642,7 @@ export class World {
     const piles = new Array<number>(this.stocked).fill(0);
     const bodies: number[][] = [];
     for (const s of this.sources) {
-      if (s.giant) continue;
+      if (s.giant || s.address !== undefined) continue;
       if (s.id < this.stocked) piles[s.id] = (s.charted ? -1 : 1) * Math.ceil(s.amount);
       else bodies.push([Math.round(s.x * 100) / 100, Math.round(s.y * 100) / 100, Math.ceil(s.amount), s.kind]);
     }
@@ -733,6 +749,52 @@ export class World {
     y = Math.fround(y);
     this.sources.push({ id: this.nextSourceId++, x, y, amount, initial: amount, radius, kind });
     this.sourceVersion++;
+  }
+
+  /** The door is down, and there are people inside. */
+  fillBuilding(a: Address, amount: number): Source {
+    this.addSource(a.dx, a.dy, amount, 0);
+    const s = this.sources[this.sources.length - 1];
+    s.address = a.id;
+    s.radius = 4;
+    return s;
+  }
+  openOffice(x: number, y: number): void {
+    if (!this.bases.some((b) => b.x === x && b.y === y)) this.bases.push({ x, y });
+  }
+  /** Whoever worked there goes back to head office. */
+  closeOffice(x: number, y: number): void {
+    const k = this.bases.findIndex((b, n) => n > 0 && b.x === x && b.y === y);
+    if (k < 0) return;
+    this.bases.splice(k, 1);
+    const moved = (b: number) => (b === k ? 0 : b > k ? b - 1 : b);
+    for (let i = 0; i < this.count; i++) {
+      if (this.base[i] === k && this.state[i] === State.Inside) this.x[i] = this.px[i] = this.y[i] = this.py[i] = 0;
+      this.base[i] = moved(this.base[i]);
+    }
+    for (const g of this.hauls) g.base = moved(g.base);
+  }
+  /** Squads near a catch take a load each. Returns how many loads were left behind. */
+  scoop(x: number, y: number, loads: number): number {
+    const near: [number, number][] = [];
+    for (let i = 0; i < this.count; i++) {
+      const st = this.state[i];
+      if (st !== State.Search && st !== State.Strike && st !== State.EmptyHome) continue;
+      const d = Math.hypot(this.x[i] - x, this.y[i] - y);
+      if (d < 45 && !this.wounded[i]) near.push([d, i]);
+    }
+    near.sort((p, q) => p[0] - q[0]).length = Math.min(near.length, Math.ceil(loads));
+    // Few hands carry more each: nobody is left on the pavement.
+    const each = near.length ? loads / near.length : 0;
+    for (const [, i] of near) {
+      this.state[i] = State.CarryHome;
+      this.load[i] = each * this.traits.carry * this.traits.squad;
+      this.cargo[i] = 0;
+      this.base[i] = this.nearestBase(this.x[i], this.y[i]);
+      this.remembers[i] = 0;
+      this.clock[i] = 0;
+    }
+    return near.length ? 0 : loads;
   }
 
   /** Player drops food. Returns false if there is no room there. */
@@ -916,6 +978,7 @@ export class World {
     this.bugs?.step(dt);
     this.human?.step();
     this.traffic?.step(dt);
+    this.city?.step(dt);
     this.bury();
     if (this.survey && this.time > this.survey.until) {
       this.survey = undefined;
@@ -990,7 +1053,7 @@ export class World {
           return;
         }
         want = Math.atan2(dy, dx) + this.wob[i] * 0.5;
-      } else if (this.region === 'street' && (quarry = this.bugs?.quarry(x, y, this.traits.swarm ? 34 : 20))) {
+      } else if ((this.region === 'street' || (this.city && !this.remembers[i])) && (quarry = this.bugs?.quarry(x, y, this.traits.swarm ? 34 : 20))) {
         this.remembers[i] = 0;
         want = Math.atan2(quarry.y - y, quarry.x - x) + this.wob[i] * 0.3;
         this.clock[i] = Math.min(this.clock[i], CFG.patience * 0.5);
@@ -999,6 +1062,18 @@ export class World {
       } else if (this.remembers[i]) {
         const dx = this.memX[i] - x;
         const dy = this.memY[i] - y;
+        const post = dx * dx + dy * dy < 4 ? this.city?.at(this.memX[i], this.memY[i]) : undefined;
+        if (post && post.state !== 'ours') {
+          if (post.state === 'open') {
+            // In through the front, like customers.
+            this.memX[i] = post.dx;
+            this.memY[i] = post.dy;
+          } else {
+            this.heading[i] = Math.atan2(post.y - y, post.x - x);
+            this.wait[i] = 0.4 + this.rng.next() * 0.5;
+          }
+          return;
+        }
         if (dx * dx + dy * dy < 4) {
           // The pile is gone. Search nearby instead.
           this.remembers[i] = 0;
@@ -1160,7 +1235,7 @@ export class World {
     // Piles are counted in loads, so better jaws and stomachs make every pile go further.
     const share = Math.min(src.amount, 1);
     src.amount -= share;
-    this.load[i] = share * this.traits.carry;
+    this.load[i] = share * this.traits.carry * this.traits.squad;
     if (src.x * src.x + src.y * src.y > CFG.firstView ** 2) src.charted = true;
     this.state[i] = State.CarryHome;
     this.cargo[i] = src.kind;
@@ -1261,6 +1336,7 @@ export class World {
     const foe = war ? war.nearestFoe(x, y, WAR.sight) : -1;
     // On a march, soldiers stand in rings around the entrance and let the enemy come out to them.
     const atGate = !!war && war.march && Math.hypot(war.at.x - x, war.at.y - y) < 4 + (i % 12) * 0.7;
+    const siege = this.city?.siege(x, y);
     const bug = foe >= 0 ? undefined : this.bugs && ((war && war.alarm >= 0 ? undefined : this.strike) ?? this.bugs.near(x, y, WAR.sight));
     if (war && foe >= 0) {
       const dx = war.x[foe] - x;
@@ -1309,6 +1385,10 @@ export class World {
         pace *= 0.02;
         war.hitNest(WAR.soldierBite * traits.power * dt);
       }
+    } else if (siege) {
+      // One of our addresses is being taken back.
+      want = Math.atan2(siege.y - y, siege.x - x) + this.wob[i] * 0.5;
+      pace *= 1.4;
     } else if (war && war.alarm >= 0) {
       want = Math.atan2(war.y[war.alarm] - y, war.x[war.alarm] - x) + this.wob[i] * 0.5;
     } else {
@@ -1378,7 +1458,7 @@ export class World {
       if (src.giant) taken = Math.min(taken, src.amount);
       if (this.hauls.length >= 48 || (src.giant ? src.amount <= 0 : src.amount < taken * 2 || this.rng.next() > 0.12)) return false;
       src.amount -= taken;
-      const load = src.giant ? taken : taken * this.traits.carry;
+      const load = src.giant ? taken : taken * this.traits.carry * this.traits.squad;
       const to = this.bases[this.nearestBase(src.x, src.y)];
       const a = Math.atan2(to.y - src.y, to.x - src.x) + this.rng.range(-0.9, 0.9);
       const r = src.radius + 1.8;
@@ -1405,7 +1485,8 @@ export class World {
         // Everybody carrying it is gone. Food stays where it fell. People do not.
         this.hauls.splice(n, 1);
         if (g.who) this.bugs?.bail(g.x, g.y, g.who);
-        else this.addSource(g.x, g.y, g.load, g.kind);
+        // Piles are counted in loads. In the City, whoever was dropped walks off.
+        else if (!this.city) this.addSource(g.x, g.y, g.load / this.traits.carry, g.kind);
         continue;
       }
       if (!g.moving) {
@@ -1538,6 +1619,11 @@ export class World {
       this.state[i] = State.Dump;
       this.remembers[i] = 0;
       this.load[i] = this.traits.dig;
+    } else if (this.city) {
+      // Four squads in five go where they are told. The rest look around for whoever is out on the pavement.
+      const to = this.rng.next() < 0.8 ? this.city.orders(nest) : undefined;
+      this.remembers[i] = to ? 1 : 0;
+      if (to) [this.memX[i], this.memY[i]] = [to.x, to.y];
     } else if (this.region === 'street') {
       // Head for where somebody was last seen, a little ahead of them if they are walking.
       const b = this.bugs?.lead(nest);
