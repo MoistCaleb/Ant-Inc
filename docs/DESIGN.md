@@ -115,6 +115,11 @@ Only ants carrying food lay a trail, and they always know the way home. That rul
 reinforcing their own loops and marching in circles forever. Ants also remember their last good
 source and go straight back to it. About one trip in eight ignores trails and explores.
 
+Trails should look like real ant trails: narrow, winding columns with loose lanes in each
+direction, where neighbouring routes merge and ants pause to touch antennae. The lie of the land
+bends every walk home the same way, so ants from one source share one path. The worn path carries
+the look; the scent glow stays faint.
+
 ### Castes
 
 | Caste | Strength | Weakness |

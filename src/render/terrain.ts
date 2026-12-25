@@ -23,11 +23,11 @@ export class Terrain {
   private readonly texture: THREE.DataTexture;
   private readonly glow = { value: 1 };
 
-  constructor(size: number) {
-    const cells = size * size;
+  constructor(size: number, scentSize: number) {
+    const cells = scentSize * scentSize;
     this.data = new Uint8Array(cells * 2);
     this.wear = new Float32Array(cells);
-    this.texture = new THREE.DataTexture(this.data, size, size, THREE.RGFormat, THREE.UnsignedByteType);
+    this.texture = new THREE.DataTexture(this.data, scentSize, scentSize, THREE.RGFormat, THREE.UnsignedByteType);
     this.texture.magFilter = this.texture.minFilter = THREE.LinearFilter;
     this.texture.needsUpdate = true;
 
@@ -81,12 +81,12 @@ export class Terrain {
           '#include <color_fragment>',
           `#include <color_fragment>
           vec2 trail = texture2D(uTrail, vGround).rg;
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.72, 0.50, 0.27), trail.g * 0.5);`,
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.74, 0.53, 0.30), trail.g * 0.6);`,
         )
         .replace(
           '#include <emissivemap_fragment>',
           `#include <emissivemap_fragment>
-          totalEmissiveRadiance += vec3(1.0, 0.66, 0.02) * trail.r * 0.3 * uGlow;`,
+          totalEmissiveRadiance += vec3(1.0, 0.66, 0.02) * trail.r * 0.13 * uGlow;`,
         );
     };
     this.mesh = new THREE.Mesh(geo, mat);

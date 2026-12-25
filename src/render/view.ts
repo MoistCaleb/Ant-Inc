@@ -68,7 +68,7 @@ export class View {
         if (o instanceof THREE.InstancedMesh) o.dispose();
       });
     }
-    this.terrain = new Terrain(world.size);
+    this.terrain = new Terrain(world.size, world.scentSize);
     this.terrain.showScent = this.scentOn;
     this.food = new FoodPiles();
     this.site = buildScenery(world);

@@ -20,14 +20,22 @@ export const CFG = {
   restMin: 0.4,
   restMax: 1.6,
 
-  sensorDistance: 2.6,
-  sensorAngle: 0.6,
+  sensorDistance: 1.9,
+  sensorAngle: 0.5,
+  /** Ants keep this far to the right of a trail's centre, forming two loose lanes. */
+  laneOffset: 0.45,
+  /** How far the ground's lie bends the walk home, in radians. */
+  bend: 0.8,
+  /** Chance per step that two ants meeting head-on stop to touch antennae. */
+  greetChance: 0.05,
   scentThreshold: 0.03,
-  scentPerSecond: 1.9,
+  /** Scent cells per unit. Finer cells make narrower trails. */
+  scentRes: 2,
+  scentPerSecond: 2.4,
   scentHalfLife: 14,
-  scentSpread: 0.06,
+  scentSpread: 0.03,
   /** Scent is decayed every N steps to save work. */
-  scentEvery: 3,
+  scentEvery: 6,
 
   sources: 9,
   sourceMinDistance: 32,

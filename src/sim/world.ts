@@ -66,6 +66,7 @@ export class World {
   private readonly clock = new Float32Array(CFG.maxAnts);
   private readonly tripStart = new Float32Array(CFG.maxAnts);
 
+  readonly scentSize = CFG.worldSize * CFG.scentRes;
   scent: Float32Array;
   private scentBack: Float32Array;
   private readonly lastInCell: Int32Array;
@@ -86,12 +87,14 @@ export class World {
   private bucketSecond = 0;
 
   private readonly rng: Rng;
+  private readonly bendPhase: number[];
 
   constructor(readonly seed: number) {
     this.rng = new Rng(seed);
     const cells = this.size * this.size;
-    this.scent = new Float32Array(cells);
-    this.scentBack = new Float32Array(cells);
+    this.scent = new Float32Array(this.scentSize * this.scentSize);
+    this.scentBack = new Float32Array(this.scentSize * this.scentSize);
+    this.bendPhase = [0, 1, 2].map(() => this.rng.range(0, TAU));
     this.lastInCell = new Int32Array(cells);
     this.rockNear = new Uint8Array(cells);
     this.placeRocks();
@@ -274,14 +277,14 @@ export class World {
           this.remembers[i] = 0;
           this.clock[i] = CFG.patience * 0.6;
         } else {
-          want = Math.atan2(dy, dx) + this.wob[i] + this.senseTrail(x, y, h) * 0.35;
+          want = this.followTrail(x, y, h, Math.atan2(dy, dx), dx * dx + dy * dy < 80) + this.wob[i] * 0.4;
         }
       } else if (this.clock[i] > CFG.patience) {
         this.state[i] = State.EmptyHome;
       } else if (!this.scout[i]) {
         const turn = this.senseTrail(x, y, h);
         if (this.onTrail) {
-          want = h + turn + this.wob[i] * 0.5;
+          want = h + turn + this.wob[i] * 0.3;
           // Trails lead away from home, so never follow one backwards.
           const away = Math.atan2(y, x);
           const d = angleDelta(h, away);
@@ -294,11 +297,11 @@ export class World {
         this.enterNest(i);
         return;
       }
-      want = Math.atan2(-y, -x) + this.wob[i];
-      if (d2 > 64) want += this.senseTrail(x, y, h) * 0.35;
+      want = this.followTrail(x, y, h, Math.atan2(-y, -x) + this.lie(x, y), d2 < 30) + this.wob[i] * 0.4;
       if (st === State.CarryHome) {
         const fresh = Math.max(0.3, 1 - this.clock[i] / 60);
-        const c = this.cell(x, y);
+        // Mark the middle of the trail, not this ant's own lane, or the trail would creep sideways.
+        const c = this.scentCell(x + Math.sin(h) * CFG.laneOffset, y - Math.cos(h) * CFG.laneOffset);
         this.scent[c] = Math.min(1, this.scent[c] + CFG.scentPerSecond * dt * fresh);
       }
     }
@@ -319,9 +322,23 @@ export class World {
     const maxTurn = CFG.turnRate * dt;
     const turn = Math.max(-maxTurn, Math.min(maxTurn, angleDelta(h, want)));
     const nh = h + turn;
-    const v = CFG.speed * this.pace[i] * (st === State.CarryHome ? 0.85 : 1) * dt;
-    let nx = x + Math.cos(nh) * v;
-    let ny = y + Math.sin(nh) * v;
+    let v = CFG.speed * this.pace[i] * (st === State.CarryHome ? 0.85 : 1) * dt;
+    const cos = Math.cos(nh);
+    const sin = Math.sin(nh);
+
+    // The ant just ahead: fall in behind it, or stop to greet it if it is coming the other way.
+    const ahead = this.lastInCell[this.cell(x + cos, y + sin)];
+    if (ahead >= 0 && ahead !== i) {
+      const dx = this.x[ahead] - x;
+      const dy = this.y[ahead] - y;
+      if (dx * cos + dy * sin > 0 && dx * dx + dy * dy < 1.7) {
+        const facing = Math.cos(this.heading[ahead] - nh);
+        if (facing > 0.5) v *= 0.7;
+        else if (facing < -0.7 && this.rng.next() < CFG.greetChance) this.wait[i] = this.rng.range(0.12, 0.35);
+      }
+    }
+    let nx = x + cos * v;
+    let ny = y + sin * v;
 
     // Nudge apart from the last ant seen in this cell: cheap personal space.
     const c = this.cell(nx, ny);
@@ -356,16 +373,46 @@ export class World {
 
   private onTrail = false;
 
+  /** Walks along a trail while it leads roughly toward the goal, otherwise straight for the goal. */
+  private followTrail(x: number, y: number, h: number, goal: number, close: boolean): number {
+    if (close) return goal;
+    const off = angleDelta(h, goal);
+    if (Math.abs(off) > 1.3) return goal;
+    const turn = this.senseTrail(x, y, h);
+    return this.onTrail ? h + turn + off * 0.22 : goal;
+  }
+
+  /**
+   * How the lie of the land bends a walk home. It is the same for every ant passing a spot,
+   * so trails wind gently, and routes from neighbouring food tend to join.
+   */
+  private lie(x: number, y: number): number {
+    const [a, b, c] = this.bendPhase;
+    const calm = Math.min(1, Math.hypot(x, y) / 25);
+    return CFG.bend * calm * Math.sin(x * 0.085 + a + 1.6 * Math.sin(y * 0.05 + b)) * Math.cos(y * 0.075 + c);
+  }
+
+  private scentCell(x: number, y: number): number {
+    const n = this.scentSize;
+    const cx = Math.min(n - 1, Math.max(0, Math.floor((x + this.half) * CFG.scentRes)));
+    const cy = Math.min(n - 1, Math.max(0, Math.floor((y + this.half) * CFG.scentRes)));
+    return cy * n + cx;
+  }
+
   /** Which way the scent ahead pulls, as a turn in radians. */
   private senseTrail(x: number, y: number, h: number): number {
+    // Smell from the trail's side of the body, which settles the ant into its own lane.
+    x += Math.sin(h) * CFG.laneOffset;
+    y -= Math.cos(h) * CFG.laneOffset;
     const d = CFG.sensorDistance;
     const a = CFG.sensorAngle;
-    const c = this.scent[this.cell(x + Math.cos(h) * d, y + Math.sin(h) * d)];
-    const l = this.scent[this.cell(x + Math.cos(h - a) * d, y + Math.sin(h - a) * d)];
-    const r = this.scent[this.cell(x + Math.cos(h + a) * d, y + Math.sin(h + a) * d)];
-    this.onTrail = Math.max(c, l, r) > CFG.scentThreshold;
-    if (!this.onTrail || (c >= l && c >= r)) return 0;
-    return l > r ? -a : a;
+    const c = this.scent[this.scentCell(x + Math.cos(h) * d, y + Math.sin(h) * d)];
+    const l = this.scent[this.scentCell(x + Math.cos(h - a) * d, y + Math.sin(h - a) * d)];
+    const r = this.scent[this.scentCell(x + Math.cos(h + a) * d, y + Math.sin(h + a) * d)];
+    const best = Math.max(c, l, r);
+    this.onTrail = best > CFG.scentThreshold;
+    if (!this.onTrail) return 0;
+    return ((r - l) / best) * a * (c >= l && c >= r ? 0.6 : 1.1);
   }
 
   private smellFood(x: number, y: number): Source | undefined {
@@ -420,7 +467,7 @@ export class World {
 
   /** Stronger trails out of the nest attract proportionally more ants. */
   private chooseTrail(fallback: number): number {
-    const spokes = 32;
+    const spokes = 64;
     let total = 0;
     for (let k = 0; k < spokes; k++) total += this.spokeScent(k, spokes);
     if (total < 0.15) return fallback;
@@ -434,11 +481,11 @@ export class World {
 
   private spokeScent(k: number, spokes: number): number {
     const a = (k / spokes) * TAU;
-    return this.scent[this.cell(Math.cos(a) * 8, Math.sin(a) * 8)];
+    return this.scent[this.scentCell(Math.cos(a) * 6, Math.sin(a) * 6)];
   }
 
   private fadeScent(dt: number): void {
-    const n = this.size;
+    const n = this.scentSize;
     const keep = Math.pow(0.5, dt / CFG.scentHalfLife);
     const spread = CFG.scentSpread;
     const own = keep * (1 - spread);
