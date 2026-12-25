@@ -22,9 +22,9 @@ export function groundHeight(x: number, z: number): number {
   let other = 0;
   if (rival.height) {
     const q = Math.hypot(x - rival.x, z - rival.z);
-    if (q < 20) other = rival.height * Math.exp(-((q - 6) ** 2) / 9);
+    if (q < 20) other = rival.height * Math.exp(-((q - 6) ** 2) / 9) - 2.4 * Math.exp(-(q * q) / 2.6);
   }
-  return other + roll + mound.height * Math.exp(-(ring * ring) / mound.width) - 0.6 * Math.exp(-r2 / 4);
+  return other + roll + mound.height * Math.exp(-(ring * ring) / mound.width) - 2.4 * Math.exp(-r2 / 2.6);
 }
 
 function hash(x: number, y: number): number {
@@ -41,6 +41,8 @@ export class Terrain {
   /** Weather on the ground: colour, and how much. */
   readonly tint = { value: new THREE.Color('#ffffff') };
   readonly tinted = { value: 0 };
+  /** The rival entrance: x, z, and 1 if there is one. */
+  private readonly den = { value: new THREE.Vector3() };
 
   constructor(size: number, scentSize: number) {
     const cells = scentSize * scentSize;
@@ -49,7 +51,9 @@ export class Terrain {
     this.texture.magFilter = this.texture.minFilter = THREE.LinearFilter;
     this.texture.needsUpdate = true;
 
-    const seg = 300;
+    // Squares are smallest around the nest, where the mound and the entrance need them.
+    const seg = 360;
+    const spread = (t: number) => { const k = t * 2 - 1; return (k * (0.4 + 0.6 * k * k)) / 2 + 0.5; };
     const geo = new THREE.BufferGeometry();
     const pos: number[] = [];
     const uv: number[] = [];
@@ -61,8 +65,8 @@ export class Terrain {
     const c = new THREE.Color();
     for (let j = 0; j <= seg; j++)
       for (let i = 0; i <= seg; i++) {
-        const u = i / seg;
-        const v = j / seg;
+        const u = spread(i / seg);
+        const v = spread(j / seg);
         const x = (u - 0.5) * size;
         const z = (v - 0.5) * size;
         const edge = Math.hypot(x, z) + Math.sin(Math.atan2(z, x) * 7) * 4 + hash(i, j) * 5;
@@ -94,11 +98,12 @@ export class Terrain {
       s.uniforms.uGlow = this.glow;
       s.uniforms.uTint = this.tint;
       s.uniforms.uTinted = this.tinted;
+      s.uniforms.uDen = this.den;
       s.vertexShader = s.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec2 vGround, vPlace;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGround = uv;\nvPlace = position.xz;');
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec2 vGround, vPlace;\nuniform sampler2D uTrail;\nuniform float uGlow, uTinted;\nuniform vec3 uTint;')
+        .replace('#include <common>', '#include <common>\nvarying vec2 vGround, vPlace;\nuniform sampler2D uTrail;\nuniform float uGlow, uTinted;\nuniform vec3 uTint, uDen;')
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
@@ -114,12 +119,18 @@ export class Terrain {
           }
           vec2 trail = texture2D(uTrail, vGround).rg;
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.74, 0.53, 0.30), trail.g * 0.6);
-          diffuseColor.rgb = mix(diffuseColor.rgb, uTint, uTinted * (1.0 - trail.g * 0.6));`,
+          diffuseColor.rgb = mix(diffuseColor.rgb, uTint, uTinted * (1.0 - trail.g * 0.6));
+          // The way in: dark at the middle, crumbling at the rim.
+          float in0 = length(vPlace) + 0.16 * sin(atan(vPlace.y, vPlace.x) * 5.0 + 1.0);
+          vec2 off = vPlace - uDen.xy;
+          float in1 = uDen.z > 0.5 ? length(off) + 0.16 * sin(atan(off.y, off.x) * 5.0) : 99.0;
+          float dark = 1.0 - smoothstep(1.15, 2.25, min(in0, in1));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.005, 0.002), dark);`,
         )
         .replace(
           '#include <emissivemap_fragment>',
           `#include <emissivemap_fragment>
-          totalEmissiveRadiance += vec3(1.0, 0.66, 0.02) * trail.r * 0.13 * uGlow;`,
+          totalEmissiveRadiance += vec3(1.0, 0.66, 0.02) * trail.r * 0.13 * uGlow * (1.0 - dark);`,
         );
     };
     this.mesh = new THREE.Mesh(geo, misty(mat, 'terrain'));
@@ -131,6 +142,7 @@ export class Terrain {
     mound.radius = 4 + level * 0.35;
     mound.height = 1.5 + level * 0.24;
     mound.width = 4 + level * 0.7;
+    this.den.value.set(rival.x, rival.z, rival.height ? 1 : 0);
     const p = this.mesh.geometry.getAttribute('position');
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i);

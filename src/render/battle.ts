@@ -68,7 +68,7 @@ class Bits {
   }
 }
 
-/** The rival nest: its sign and its hole. */
+/** The rival nest: its sign. */
 class Site {
   readonly group = new THREE.Group();
   private readonly canvas = document.createElement('canvas');
@@ -80,13 +80,11 @@ class Site {
     this.canvas.height = 256;
     this.texture.colorSpace = THREE.SRGBColorSpace;
     this.texture.anisotropy = 4;
-    const hole = new THREE.Mesh(new THREE.CircleGeometry(2.3, 12).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#1c0d07' }));
-    hole.position.y = 0.3;
     const wood = new THREE.MeshLambertMaterial({ color: '#7a5230', flatShading: true });
     const face = new THREE.MeshBasicMaterial({ map: this.texture });
     const board = new THREE.Mesh(new THREE.BoxGeometry(12, 4.8, 0.4), [wood, wood, wood, wood, face, face]);
     board.position.set(0, 10.5, -10);
-    this.group.add(hole, board);
+    this.group.add(board);
     for (const x of [-4.2, 4.2]) {
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.6, 11, 0.6), wood);
       post.position.set(x, 5, -10.6);

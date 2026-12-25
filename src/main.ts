@@ -46,6 +46,8 @@ function duration(s: number): string {
 }
 
 const encode = (c: Colony) => btoa(JSON.stringify(c.save(Date.now())));
+/** For copying by hand: everything but the trails, which would make it far too long. */
+const encodeShort = (c: Colony) => btoa(JSON.stringify({ ...c.save(Date.now()), crew: undefined }));
 function decode(code: string): { colony: Colony; at: number } | undefined {
   try {
     const data = JSON.parse(atob(code.trim()));
@@ -447,7 +449,7 @@ function boot(): void {
   const code = $<HTMLTextAreaElement>('code');
   const reset = $('reset');
   $('menuOpen').addEventListener('click', () => {
-    code.value = encode(colony);
+    code.value = encodeShort(colony);
     reset.textContent = 'Start over';
     $('history').replaceChildren(
       ...BEATS.slice(0, colony.chapter + (colony.offered ? 1 : 0)).map((b) => {
@@ -621,12 +623,12 @@ function boot(): void {
       if (performance.now() - t0 > 40) pending = Math.min(pending, CFG.dt * 0.99);
     }
     simMs += performance.now() - t0;
-    view.inset = innerWidth > 760 && dept ? -340 : 0;
+    view.inset = innerWidth > 760 && dept ? 352 : 0;
     view.render(colony, pending / CFG.dt, real, speed > 0);
     const tag = $('tag');
     tag.hidden = !view.guestAt || view.inside;
-    if (view.guestAt && colony.visitor) {
-      tag.textContent = colony.visitor.beat.who.name;
+    if (view.guestAt) {
+      tag.textContent = view.guestAt.name;
       tag.style.transform = `translate(${view.guestAt.x}px, ${view.guestAt.y}px) translate(-50%, -100%)`;
     }
     const pool = $('tags');

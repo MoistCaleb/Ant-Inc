@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { MapControls } from 'three/examples/jsm/controls/MapControls.js';
 import type { Colony } from '../sim/colony';
-import { BISCUIT_CHUNKS, type Weather } from '../sim/story';
+import { BISCUIT_CHUNKS, type Beat, type Weather } from '../sim/story';
 import { State } from '../sim/world';
 import { stage } from '../news';
 import type { Bug } from '../sim/bugs';
@@ -53,12 +53,16 @@ export class View {
   private readonly sky = new THREE.HemisphereLight('#eaf6ff', '#a87f52', 1.9);
   /** Whether the camera is walking in with a visitor. */
   followGuest = false;
+  private guestWas?: THREE.Vector3;
   /** Where the visitor's name tag goes, in pixels, if they are on screen. */
-  guestAt?: { x: number; y: number };
+  guestAt?: { name: string; x: number; y: number };
   private moundLevel = -1;
-  /** Pixels on the right hidden by the panel. The view centres on what is left. */
+  /** Pixels on the left hidden by a panel. Inside the nest, the view slides over to centre on what is left. */
   inset = 0;
-  private lastInset = -1;
+  private shift = 0;
+  private lastShift = -1;
+  /** The latest visitor. They wait by the mound for an answer, then go in. */
+  private host?: { beat: Beat; angle: number; far: number };
   /** True while looking inside the nest. */
   inside = false;
   private terrain!: Terrain;
@@ -121,6 +125,8 @@ export class View {
   load(colony: Colony): void {
     const { world } = colony;
     this.nest.reset(colony);
+    // Someone was already waiting for an answer.
+    this.host = colony.offered && colony.beat?.walksIn ? { beat: colony.beat, angle: 0.9, far: world.traits.moundRadius + 2 } : undefined;
     this.moundLevel = -1;
     if (this.site) {
       this.scene.remove(this.site);
@@ -145,6 +151,16 @@ export class View {
   set showScent(on: boolean) {
     this.scentOn = on;
     this.terrain.showScent = on;
+  }
+
+  private stepHost(colony: Colony, alpha: number, seconds: number): { beat: Beat; angle: number; far: number } | undefined {
+    const v = colony.visitor;
+    if (v) this.host = { beat: v.beat, angle: v.angle, far: v.was + (v.far - v.was) * alpha };
+    else if (this.host && !(colony.offered && colony.beat === this.host.beat)) {
+      this.host.far -= seconds * 4;
+      if (this.host.far < 0.5) this.host = undefined;
+    }
+    return this.host;
   }
 
   private chase(x: number, z: number, lift: number, seconds: number): void {
@@ -201,17 +217,25 @@ export class View {
     const w = el.clientWidth;
     const h = el.clientHeight;
     const ratio = Math.min(devicePixelRatio, 2);
-    if (el.width !== Math.floor(w * ratio) || el.height !== Math.floor(h * ratio) || this.inset !== this.lastInset) {
-      this.lastInset = this.inset;
+    // Outside, a panel just covers the ground: opening one must not move the world.
+    const want = this.inside ? this.inset : 0;
+    this.shift = Math.abs(want - this.shift) < 1 ? want : this.shift + (want - this.shift) * (1 - Math.exp(-frameSeconds * 12));
+    const resized = el.width !== Math.floor(w * ratio) || el.height !== Math.floor(h * ratio);
+    if (resized || this.shift !== this.lastShift) {
+      this.lastShift = this.shift;
+      this.camera.setViewOffset(w, h, 0, 0, w, h);
+      this.nest.camera.setViewOffset(w, h, -this.shift / 2, 0, w, h);
+    }
+    if (resized) {
       this.renderer.setPixelRatio(ratio);
       this.renderer.setSize(w, h, false);
       this.camera.aspect = w / Math.max(1, h);
-      for (const c of [this.camera, this.nest.camera]) c.setViewOffset(w, h, this.inset / 2, 0, w, h);
+      this.camera.updateProjectionMatrix();
     }
 
     if (this.inside) {
       world.effects.length = 0;
-      this.nest.render(this.renderer, colony, frameSeconds, w / Math.max(1, h), (w - this.inset) / Math.max(1, h), running);
+      this.nest.render(this.renderer, colony, frameSeconds, w / Math.max(1, h), (w - this.shift) / Math.max(1, h), running);
       return;
     }
 
@@ -225,8 +249,19 @@ export class View {
       this.sun.target.updateMatrixWorld();
       this.renderer.shadowMap.needsUpdate = true;
     }
-    const guest = colony.visitor;
-    if (!guest) this.followGuest = false;
+    const guest = this.stepHost(colony, alpha, running ? frameSeconds : 0);
+    if (!colony.visitor) this.followGuest = false;
+    if (guest && this.followGuest) {
+      // Move exactly as far as they did, then glide the rest of the way over. Only gliding would trail unevenly.
+      const at = new THREE.Vector3(Math.cos(guest.angle) * guest.far, 0, Math.sin(guest.angle) * guest.far);
+      at.y = groundHeight(at.x, at.z);
+      if (this.guestWas) {
+        const moved = at.clone().sub(this.guestWas);
+        t.add(moved);
+        this.camera.position.add(moved);
+      }
+      this.guestWas = at;
+    } else this.guestWas = undefined;
     if (guest && this.followGuest) this.chase(Math.cos(guest.angle) * guest.far, Math.sin(guest.angle) * guest.far, 0.8, frameSeconds);
     if (this.follow >= world.count) this.follow = -1;
     if (this.follow >= 0) {
@@ -251,6 +286,8 @@ export class View {
     }
     const floor = groundHeight(this.camera.position.x, this.camera.position.z) + 1.5;
     if (this.camera.position.y < floor) this.camera.position.y = floor;
+    // Name tags are placed with this frame's camera, not the last one's, or they shake.
+    this.camera.updateMatrixWorld();
 
     this.trailClock += frameSeconds;
     if (this.trailClock > 0.1) {
@@ -270,14 +307,14 @@ export class View {
     if (guest) {
       const x = Math.cos(guest.angle) * guest.far;
       const z = Math.sin(guest.angle) * guest.far;
-      const y = groundHeight(x, z);
+      const y = groundHeight(x, z) - Math.max(0, 2.6 - guest.far) * 1.1;
       this.guest.look.coat.value.set(guest.beat.who.color);
       this.guest.look.coated.value = 0.85;
       this.guest.t.set([x, y, z, guest.angle + Math.PI]);
       this.guest.s.set([-guest.far * 2.6, 2.3, 0, 0]);
       this.guest.commit(1, true);
       const p = new THREE.Vector3(x, y + 2.6, z).project(this.camera);
-      if (p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1) this.guestAt = { x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h };
+      if (guest.far > 3 && p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1) this.guestAt = { name: guest.beat.who.name, x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h };
     }
     this.office.update(colony, stage(colony), frameSeconds);
     this.beasts.update(world, world.bugs, alpha, colony.played);

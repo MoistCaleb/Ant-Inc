@@ -1,3 +1,4 @@
+import { packBits, unpackBits } from './pack';
 import {
   CARRY, DIG, LAY, POWER, RANKS, SMELL, SPEED, TRAITS, VALUE, type RankId, type TraitId,
 } from './abilities';
@@ -5,7 +6,7 @@ import type { Bugs } from './bugs';
 import { CFG } from './config';
 import { ADDED_IN_3, BEATS, BISCUIT_CHUNKS, beatIndex, introducedBy, type Beat, type Weather } from './story';
 import { WAR, type War } from './war';
-import { World, type Source } from './world';
+import { World, type Source, type Crew } from './world';
 
 export const EGG_COST = 3;
 export const HATCH_SECONDS = 14;
@@ -43,34 +44,19 @@ export interface Save {
   known: string;
   /** What is left of the food on the map. */
   larder: { piles: number[]; bodies: number[][] };
+  /** Trails, worn paths, and where every ant was and what it was doing. */
+  crew: Crew;
   bugs: { kills: number; eaten: number; evicted: boolean; depot: number; surveys: number };
   war: { health: number; kills: number; raids: number; lost: number; branch: number };
-}
-
-/** The explored map as text, six squares to a letter. */
-const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
-function packBits(bits: Uint8Array): string {
-  let s = '';
-  for (let i = 0; i < bits.length; i += 6) {
-    let v = 0;
-    for (let k = 0; k < 6; k++) v |= (bits[i + k] ? 1 : 0) << k;
-    s += LETTERS[v];
-  }
-  return s;
-}
-function unpackBits(s: string, set: (k: number) => void): void {
-  for (let i = 0; i < s.length; i++) {
-    const v = LETTERS.indexOf(s[i]);
-    for (let k = 0; k < 6; k++) if (v >= 0 && (v >> k) & 1) set(i * 6 + k);
-  }
 }
 
 /** Someone walking up to the nest. */
 export interface Visitor {
   beat: Beat;
   angle: number;
-  /** Distance left to walk. */
+  /** Distance left to walk, now and a step ago. */
   far: number;
+  was: number;
 }
 
 /** The business: food, soil, eggs, housing and abilities, on top of the swarm. */
@@ -176,6 +162,7 @@ export class Colony {
       return;
     }
     if (this.visitor) {
+      this.visitor.was = this.visitor.far;
       this.visitor.far -= VISITOR_SPEED * dt;
       if (this.visitor.far <= this.world.traits.moundRadius + 2) {
         this.visitor = undefined;
@@ -187,7 +174,7 @@ export class Colony {
     const [have, need] = b.progress(this);
     if (have < need || this.quiet > 0) return;
     if (b.walksIn) {
-      this.visitor = { beat: b, angle: this.world.clearApproach(), far: VISITOR_START };
+      this.visitor = { beat: b, angle: this.world.clearApproach(), far: VISITOR_START, was: VISITOR_START };
       this.applyTraits();
     } else this.arrive(b);
   }
@@ -379,6 +366,7 @@ export class Colony {
       soldiers: this.soldiers,
       known: packBits(this.world.known),
       larder: this.world.larder,
+      crew: this.world.packCrew(),
       bugs: {
         kills: this.world.bugs?.kills ?? 0, eaten: this.world.bugs?.eaten ?? 0, evicted: this.world.bugs?.evicted ?? false,
         depot: this.world.depotDelivered, surveys: this.world.surveys,
@@ -451,6 +439,7 @@ export class Colony {
       if (share > 0) c.dropBiscuit(share);
       else c.biscuitGone = true;
     }
+    c.world.restoreCrew(d.crew);
     return c;
   }
 

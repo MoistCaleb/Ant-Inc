@@ -1,3 +1,4 @@
+import { packBytes, packGrid, unpackBytes, unpackGrid } from './pack';
 import { CFG } from './config';
 import { Rng } from './rng';
 import { Bugs, type Bug } from './bugs';
@@ -87,6 +88,15 @@ export interface Source {
   /** On the company map, so foragers can be sent straight to it. */
   charted?: boolean;
 }
+
+/** Everything needed to pick up mid-stride after a reload. */
+export interface Crew {
+  scent: string;
+  wear: string;
+  ants: string;
+}
+/** Bytes per saved ant. */
+const ANT_BYTES = 16;
 
 export interface Rock {
   x: number;
@@ -468,7 +478,7 @@ export class World {
     for (const s of this.sources) {
       if (s.giant) continue;
       if (s.id < this.stocked) piles[s.id] = (s.charted ? -1 : 1) * Math.ceil(s.amount);
-      else bodies.push([Math.round(s.x), Math.round(s.y), Math.ceil(s.amount), s.kind]);
+      else bodies.push([Math.round(s.x * 100) / 100, Math.round(s.y * 100) / 100, Math.ceil(s.amount), s.kind]);
     }
     return { piles, bodies };
   }
@@ -489,6 +499,69 @@ export class World {
     this.sourceVersion++;
   }
 
+  packCrew(): Crew {
+    const n = this.count;
+    const out = new DataView(new ArrayBuffer(n * ANT_BYTES));
+    const place = (v: number) => Math.max(0, Math.min(65534, Math.round((v + this.half) * 100)));
+    // A team on its way home is saved as single ants sharing the load, so nothing it carries is lost.
+    const share = new Map<number, Haul>();
+    for (const g of this.hauls) for (const i of g.members) share.set(i, g);
+    for (let i = 0; i < n; i++) {
+      const o = i * ANT_BYTES;
+      const g = share.get(i);
+      let state = this.state[i] as State;
+      if (g) state = State.CarryHome;
+      else if (state === State.Survey || state === State.Strike) state = State.EmptyHome;
+      out.setUint16(o, place(this.x[i]));
+      out.setUint16(o + 2, place(this.y[i]));
+      out.setUint16(o + 4, this.remembers[i] ? place(this.memX[i]) : 65535);
+      out.setUint16(o + 6, this.remembers[i] ? place(this.memY[i]) : 65535);
+      out.setFloat32(o + 8, g ? g.load / g.members.length : this.load[i]);
+      const turn = this.heading[i] / TAU;
+      out.setUint8(o + 12, Math.round((turn - Math.floor(turn)) * 256) % 256);
+      out.setUint8(o + 13, state | ((g ? g.kind : this.cargo[i]) << 4));
+      out.setUint8(o + 14, g ? g.base : this.base[i]);
+      out.setUint8(o + 15, Math.round(((this.pace[i] - 0.85) / 0.3) * 255));
+    }
+    const grid = (a: Float32Array) => packGrid(a, this.scentSize, TILE, this.awake);
+    return { scent: grid(this.scent), wear: grid(this.wear), ants: packBytes(new Uint8Array(out.buffer)) };
+  }
+  /** Puts trails and ants back where they were. Anything damaged is skipped, and those ants start from the nest. */
+  restoreCrew(crew: Partial<Crew> | undefined): void {
+    if (!crew || typeof crew !== 'object') return;
+    if (typeof crew.scent === 'string') unpackGrid(crew.scent, this.scent, this.scentSize, TILE, this.awake);
+    if (typeof crew.wear === 'string') unpackGrid(crew.wear, this.wear, this.scentSize, TILE, this.awake);
+    if (typeof crew.ants !== 'string') return;
+    const bytes = unpackBytes(crew.ants);
+    const from = new DataView(bytes.buffer);
+    const place = (v: number) => v / 100 - this.half;
+    for (let i = 0; i < Math.min(this.count, Math.floor(bytes.length / ANT_BYTES)); i++) {
+      const o = i * ANT_BYTES;
+      const job = from.getUint8(o + 13);
+      const state = job & 15;
+      const load = from.getFloat32(o + 8);
+      const base = from.getUint8(o + 14);
+      if (state > State.Patrol || state === State.Haul || base >= this.bases.length || !(load >= 0 && load < 1e9)) continue;
+      this.x[i] = this.px[i] = place(from.getUint16(o));
+      this.y[i] = this.py[i] = place(from.getUint16(o + 2));
+      this.heading[i] = (from.getUint8(o + 12) / 256) * TAU;
+      this.pace[i] = 0.85 + (from.getUint8(o + 15) / 255) * 0.3;
+      this.state[i] = state;
+      this.cargo[i] = Math.min(4, job >> 4);
+      this.load[i] = load;
+      this.base[i] = base;
+      this.clock[i] = 0;
+      if (state !== State.Inside) this.wait[i] = 0;
+      if (from.getUint16(o + 4) === 65535) continue;
+      const mx = place(from.getUint16(o + 4));
+      const my = place(from.getUint16(o + 6));
+      const pile = this.sources.find((s) => Math.abs(s.x - mx) < 0.02 && Math.abs(s.y - my) < 0.02);
+      this.remembers[i] = 1;
+      this.memX[i] = pile?.x ?? mx;
+      this.memY[i] = pile?.y ?? my;
+    }
+  }
+
   /** Piles on ground we know. */
   get foodInSight(): number {
     return this.sources.filter((s) => !s.giant && this.isKnown(s.x, s.y)).length;
@@ -505,6 +578,9 @@ export class World {
 
   private addSource(x: number, y: number, amount: number, kind = this.rng.int(3)): void {
     const radius = Math.min(9, 1.8 + Math.sqrt(amount) / 11);
+    // Ants remember places in single precision, so piles have to match it exactly.
+    x = Math.fround(x);
+    y = Math.fround(y);
     this.sources.push({ id: this.nextSourceId++, x, y, amount, initial: amount, radius, kind });
     this.sourceVersion++;
   }

@@ -15,10 +15,6 @@ export function buildScenery(world: World): THREE.Group {
   const g = new THREE.Group();
   const rng = new Rng(world.seed ^ 0x5eed);
 
-  const hole = new THREE.Mesh(new THREE.CircleGeometry(2.3, 12).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#1c0d07' }));
-  hole.position.y = 0.3;
-  g.add(hole);
-
   const rockMats = [lambert('#8f8b86'), lambert('#a39c92'), lambert('#7c7a7a')].map((m) => misty(m));
   for (const k of world.rocks) {
     const geo = new THREE.IcosahedronGeometry(1, 1);
