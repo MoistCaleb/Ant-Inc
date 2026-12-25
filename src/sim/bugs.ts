@@ -163,7 +163,7 @@ const list: BugType[] = [
     id: 'chairman', region: 'pantry', name: 'The Chairman', species: 'Domestic cat',
     how: 'Sleeps on the job. Everyone in while its eyes are closed, and hold on when they open.',
     fact: 'Cats sleep for around half the day or more, mostly in short naps they can wake from in a moment.',
-    hp: 380000, bite: 14, every: 0.16, speed: 21, radius: 15, sight: 40, range: 95, food: 9000, from: 0, after: Infinity, many: 0, boss: { x: 105, y: -140 },
+    hp: 800000, bite: 14, every: 0.16, speed: 21, radius: 15, sight: 40, range: 95, food: 9000, from: 0, after: Infinity, many: 0, boss: { x: 105, y: -140 },
   },
 ];
 export const BUGS = Object.fromEntries(list.map((t) => [t.id, t])) as Record<BugKind, BugType>;
