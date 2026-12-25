@@ -1,11 +1,12 @@
 import './style.css';
 import { RANKS, TRAITS, type RankId, type TraitId } from './sim/abilities';
 import { Colony, EGG_COST, isDoor, MOVE_COST } from './sim/colony';
+import { CRAFTS, MANAGERS, PERK, SUITED, UNSUITED, WANTS } from './sim/managers';
 import { CFG, COUNTRY, MOON, SPACE, type RegionId } from './sim/config';
 import { CONTINENTS } from './sim/earth';
 import type { Address } from './sim/city';
 import { State } from './sim/world';
-import { BEATS, introducedBy, type Beat } from './sim/story';
+import { BEATS, beatIndex, introducedBy, type Beat } from './sim/story';
 import { WAR } from './sim/war';
 import { BUGS } from './sim/bugs';
 import { headline, sharePrice } from './news';
@@ -342,28 +343,57 @@ function boot(): void {
     $('chartedOf').textContent = w.space ? 'of space charted' : `of the ${w.place.name} charted`;
     $('yardName').textContent = w.place.name[0].toUpperCase() + w.place.name.slice(1);
     $('dividend').hidden = !colony.dividend;
-    $('dividend').textContent = `${w.space ? 'The Moon, and the Earth under it, send' : w.moon ? 'The Earth, all of it, sends' : w.campus ? 'The rest of the Earth, and everything before it, sends' : w.earth ? 'Antmerica, the City, the Street, the House and the yard send' : w.country ? 'The City, the Street, the House and the yard send' : w.city ? 'The Street, the House and the yard send' : w.region === 'street' ? 'Everything indoors, and the yard, sends' : w.region === 'pantry' ? 'The yard and the kitchen send' : "Linda's yard division sends"} ${fmt(colony.dividend)} food every second.`;
+    $('dividend').textContent = `${w.space ? 'The Moon, and the Earth under it, send' : w.moon ? 'The Earth, all of it, sends' : w.campus ? 'The rest of the Earth, and everything before it, sends' : w.earth ? 'Antmerica, the City, the Street, the House and the yard send' : w.country ? 'The City, the Street, the House and the yard send' : w.city ? 'The Street, the House and the yard send' : w.region === 'street' ? 'Everything indoors, and the yard, sends' : w.region === 'pantry' ? 'The yard and the kitchen send' : "Linda's yard division sends"} ${fmt(colony.paid)} food every second.`;
     $('chart').hidden = colony.chart.length < 2;
     const list = $('chartPlaces');
     while (list.children.length < colony.chart.length) {
-      const b = document.createElement('button');
-      b.innerHTML = '<b></b><small></small>';
-      b.addEventListener('click', () => {
-        if (colony.visit(b.dataset.region as RegionId)) store(encode(colony));
+      const row = document.createElement('div');
+      row.innerHTML = '<i></i><button><b></b><small></small></button><select></select>';
+      const at = () => row.dataset.region as RegionId;
+      row.children[1].addEventListener('click', () => {
+        if (colony.visit(at())) store(encode(colony));
       });
-      list.append(b);
+      const pick = row.children[2] as HTMLSelectElement;
+      pick.addEventListener('change', () => {
+        if (!colony.appoint(at(), pick.value || undefined)) return;
+        const who = BEATS[beatIndex(pick.value)]?.who;
+        const craft = CRAFTS[MANAGERS[pick.value]];
+        const fit = MANAGERS[pick.value] === WANTS[at()];
+        say(who ? `${who.name} now runs ${WHERE[at()][0].replace('The', 'the')}. ${fit ? 'Just the right person' : 'Not really their line of work'}: divisions pay ${Math.round((fit ? SUITED : UNSUITED) * 100)}% more, and everybody gets ${Math.round(PERK * 100)}% ${craft.effect}.` : `Nobody runs ${WHERE[at()][0].replace('The', 'the')} now. It has not noticed yet.`, 6000);
+        paint();
+      });
+      list.append(row);
     }
     // Newest at the top, the first hole at the bottom.
     const places = [...colony.chart].reverse();
     [...list.children].forEach((el, k) => {
-      const b = el as HTMLButtonElement;
+      const row = el as HTMLElement;
       const id = places[k];
-      b.hidden = !id;
+      row.hidden = !id;
       if (!id) return;
-      b.dataset.region = id;
-      b.children[0].textContent = WHERE[id][0];
-      b.children[1].textContent = id === colony.office ? 'Head office' : id === w.region ? 'You are here' : 'Go and see';
-      b.setAttribute('aria-pressed', String(id === w.region));
+      row.dataset.region = id;
+      const [face, go, pick] = row.children as unknown as [HTMLElement, HTMLButtonElement, HTMLSelectElement];
+      go.children[0].textContent = WHERE[id][0];
+      go.children[1].textContent = id === colony.office ? 'Head office' : id === w.region ? 'You are here' : 'Go and see';
+      go.setAttribute('aria-pressed', String(id === w.region));
+      const boss = id === colony.office ? 'start' : colony.managers[id] ?? '';
+      if (face.dataset.who !== boss) {
+        face.dataset.who = boss;
+        face.innerHTML = boss ? portrait(BEATS[beatIndex(boss)].who) : '';
+      }
+      pick.hidden = id === colony.office || !colony.candidates.length;
+      if (pick.hidden) return;
+      // Everybody free, and whoever is here now. Those who suit the place come first.
+      const busy = new Set(Object.values(colony.managers));
+      const free = colony.candidates.filter((c) => !busy.has(c) || c === boss).sort((a, b) => Number(MANAGERS[b] === WANTS[id]) - Number(MANAGERS[a] === WANTS[id]));
+      const key = free.join();
+      if (pick.dataset.key !== key && document.activeElement !== pick) {
+        pick.dataset.key = key;
+        pick.setAttribute('aria-label', `Manager of ${WHERE[id][0]}`);
+        const name = (c: string) => `${BEATS[beatIndex(c)].who.name}, ${CRAFTS[MANAGERS[c]].name.toLowerCase()}`;
+        pick.replaceChildren(new Option(`Wants ${CRAFTS[WANTS[id]].name.toLowerCase()}`, ''), ...free.map((c) => new Option(name(c), c)));
+      }
+      if (document.activeElement !== pick) pick.value = boss;
     });
     if (colony.visiting) $('dividend').textContent = `Head office and everywhere else send ${fmt(colony.elsewhere)} food every second.`;
     $('charted').textContent = `${Math.floor(w.explored * 100)}%`;
@@ -619,7 +649,8 @@ function boot(): void {
     let share = -1;
     if (c.visiting) {
       $('nowTitle').textContent = c.world.region === 'yard' ? 'Where it all started' : `Visiting: ${WHERE[c.world.region][0].toLowerCase().replace(/street|city|antmerica|earth|moon/, (n) => n[0].toUpperCase() + n.slice(1))}`;
-      $('nowText').textContent = `Head office is ${WHERE[c.office][1]}, carrying on without you. The story waits until you are back.`;
+      const boss = c.managers[c.world.region];
+      $('nowText').textContent = `${boss ? `Run by ${BEATS[beatIndex(boss)].who.name}. ` : ''}Head office is ${WHERE[c.office][1]}, carrying on without you. The story waits until you are back.`;
       $('nowMore').textContent = 'Back to head office';
     } else if (!b) {
       $('nowTitle').textContent = 'That is everywhere';

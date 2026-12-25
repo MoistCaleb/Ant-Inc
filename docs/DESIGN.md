@@ -555,7 +555,8 @@ player goes back instead.
 
 - **Every place is a division (built).** From space you can go back down to any place already taken over, as far as the first hole. It is
   kept as it was left, and goes on earning while nobody is looking. The story waits at head office. It works from the kitchen on.
-- **Managers.** People from the story run divisions, and their own real ant ability is the bonus.
+- **Managers (built).** 25 people from the story, five at each of five crafts, can each run one place. Every place wants one
+  craft. The right person adds 8% to what all divisions pay, anybody else 4%, and each adds 5% to the whole company at their craft.
 - **New problems at the new size.** Old places throw up trouble worth going back for. The rest carry on.
 - **Divisions supply each other**, which is the thing to plan.
 - **The next rung** is the giant ant at the doorstep. Her company wants to buy ours. A well-run chart buys hers, and each

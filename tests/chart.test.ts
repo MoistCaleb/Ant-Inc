@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { Colony, LADDER } from '../src/sim/colony';
+import { MANAGERS } from '../src/sim/managers';
 import { beatIndex } from '../src/sim/story';
 
 const base = (over: object = {}) =>
@@ -97,4 +98,31 @@ it('can be saved while we are out, and comes back in the same place', () => {
   expect(copy(d).visiting).toBe(false);
   // It has to fit in the browser.
   expect(JSON.stringify(c.save(0)).length).toBeLessThan(1.5e6);
+});
+
+it('has everybody in the script who could run a place', () => {
+  for (const id of Object.keys(MANAGERS)) expect(beatIndex(id), id).toBeGreaterThan(0);
+});
+
+it('lets people we have met run places we have left, one each', () => {
+  const c = base();
+  expect(c.candidates).toContain('drill');
+  expect(c.candidates).not.toContain('plug');
+  expect(c.appoint('moon', 'plug')).toBe(false);
+  expect(c.appoint('space', 'drill')).toBe(false);
+  const [paid, push, load] = [c.paid, c.world.traits.scaffold, c.world.traits.carry];
+  expect(c.appoint('moon', 'drill')).toBe(true);
+  expect(c.paid).toBeCloseTo(paid * 1.08, 0);
+  expect(c.world.traits.scaffold).toBeCloseTo(push * 1.05, 5);
+  // The wrong job still helps, just less.
+  expect(c.appoint('yard', 'drill')).toBe(true);
+  expect(c.managers).toEqual({ yard: 'drill' });
+  expect(c.paid).toBeCloseTo(paid * 1.04, 0);
+  c.appoint('kitchen', 'lou');
+  expect(c.world.traits.carry).toBeCloseTo(load * 1.05, 5);
+  expect(copy(c).managers).toEqual({ yard: 'drill', kitchen: 'lou' });
+  c.visit('kitchen');
+  expect(copy(c).managers).toEqual({ yard: 'drill', kitchen: 'lou' });
+  expect(c.appoint('yard')).toBe(true);
+  expect(c.managers).toEqual({ kitchen: 'lou' });
 });

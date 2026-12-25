@@ -3,6 +3,7 @@ import {
   ASSEMBLY, DRILL, GARDEN, FREIGHT, HONEY, NECK, SCAFFOLD, SIZE, CARRY, DIG, LAY, POWER, RANKS, SMELL, SPEED, TRAITS, VALUE, type RankId, type TraitId,
 } from './abilities';
 import type { Bugs } from './bugs';
+import { MANAGERS, PERK, SUITED, UNSUITED, WANTS, type Craft } from './managers';
 import { CFG, type RegionId, REGIONS, MOON } from './config';
 import { ADDED_IN_3, ADDED_IN_4, BEATS, BISCUIT_CHUNKS, beatIndex, introducedBy, type Beat, type Door, type Weather } from './story';
 import { WAR, type War } from './war';
@@ -84,6 +85,8 @@ export interface Save {
   crew: Crew;
   /** Places we have left, as we left them. */
   divisions?: Partial<Record<RegionId, Partial<Place>>>;
+  /** Who runs each of them, by the beat that brought them in. */
+  managers?: Partial<Record<RegionId, string>>;
   /** While visiting one of them: head office, and what it earns by itself. */
   front?: Partial<Place> & { region: RegionId; rate: number };
   bugs: { kills: number; eaten: number; evicted: boolean; depot: number; surveys: number };
@@ -155,6 +158,8 @@ export class Colony {
   private before = 0;
   /** Places we have left, as we left them. */
   readonly divisions: Partial<Record<RegionId, Partial<Place>>> = {};
+  /** Who runs each of them, by the beat that brought them in. */
+  readonly managers: Partial<Record<RegionId, string>> = {};
   /** Head office, standing by, while we visit somewhere else. */
   private front?: World;
   /** Whether the last journey was back to head office. */
@@ -173,7 +178,30 @@ export class Colony {
   }
   /** Food a second from everywhere we are not. */
   get elsewhere(): number {
-    return this.dividend + this.frontRate;
+    return this.paid + this.frontRate;
+  }
+  /** Food a second from the divisions, with what their managers add. */
+  get paid(): number {
+    let more = 0;
+    for (const at of this.chart) if (this.managers[at]) more += MANAGERS[this.managers[at]!] === WANTS[at] ? SUITED : UNSUITED;
+    return this.dividend * (1 + more);
+  }
+  /** Everybody who could run a place by now. */
+  get candidates(): string[] {
+    return Object.keys(MANAGERS).filter((id) => this.chapter > beatIndex(id));
+  }
+  /** Puts somebody in charge of a place we have left, or nobody. Nobody can be in two places. */
+  appoint(at: RegionId, id?: string): boolean {
+    if (at === this.office || !this.chart.includes(at) || (id !== undefined && !this.candidates.includes(id))) return false;
+    for (const k of LADDER) if (this.managers[k] === id) delete this.managers[k];
+    if (id) this.managers[at] = id;
+    else delete this.managers[at];
+    this.applyTraits();
+    return true;
+  }
+  /** What the managers add to the whole company at one craft. */
+  private craft(craft: Craft): number {
+    return 1 + PERK * LADDER.filter((k) => this.managers[k] && MANAGERS[this.managers[k]!] === craft).length;
   }
   /** Everywhere we can go, first to last. */
   get chart(): RegionId[] {
@@ -212,7 +240,7 @@ export class Colony {
     return this.housing >= CFG.maxFloors;
   }
   get layRate(): number {
-    return (0.12 + this.world.count * 0.004) * LAY(this.ranks.queen) * (this.traits.has('sun') ? 1.5 : 1);
+    return (0.12 + this.world.count * 0.004) * LAY(this.ranks.queen) * this.craft('care') * (this.traits.has('sun') ? 1.5 : 1);
   }
   get hatchSeconds(): number {
     return (HATCH_SECONDS / (this.traits.has('sun') ? 2 : 1)) * (this.weather === 'cold' ? 2 : 1);
@@ -315,7 +343,7 @@ export class Colony {
     this.food -= MOVE_COST[to];
     const old = this.world;
     // Older divisions go on paying, on top of a share of what this one brings in.
-    this.dividend += Math.max(150, (this.foodRate - this.dividend) * DIVIDEND);
+    this.dividend += Math.max(150, (this.foodRate - this.paid) * DIVIDEND);
     this.before = this.earned;
     this.divisions[old.region] = this.pack(old);
     this.returned = false;
@@ -339,7 +367,7 @@ export class Colony {
     if (this.front) this.divisions[from.region] = this.pack(from);
     else {
       this.front = from;
-      this.frontRate = Math.max(0, this.foodRate - this.dividend);
+      this.frontRate = Math.max(0, this.foodRate - this.paid);
       this.visitor = undefined;
     }
     this.returned = to === this.front.region;
@@ -507,7 +535,7 @@ export class Colony {
       if (this.past('home') && space.seen === undefined) space.seen = this.world.time;
     }
     t.squad = space ? HAUL.space : moon ? HAUL.moon : campus ? HAUL.campus : this.world.earth ? HAUL.earth : this.world.country ? HAUL.country : this.world.city ? HAUL.city : 1;
-    t.scaffold = SCAFFOLD(this.ranks.scaffold);
+    t.scaffold = SCAFFOLD(this.ranks.scaffold) * this.craft('build');
     t.shorts = this.traits.has('shorts');
     t.honey = HONEY(this.ranks.honeydew);
     t.quorum = this.traits.has('quorum');
@@ -523,7 +551,7 @@ export class Colony {
     t.budding = this.traits.has('budding');
     if (t.budding) this.world.city?.branchOut();
     t.sting = (this.traits.has('sting') ? 2 : 1) * (this.traits.has('bulldog') ? 2 : 1) * (whole[5] ? 1.5 : 1);
-    t.carry = CARRY(this.ranks.jaws) * t.size * (this.traits.has('crop') ? 1.5 : 1) * (whole[1] ? 1.5 : 1);
+    t.carry = CARRY(this.ranks.jaws) * this.craft('haul') * t.size * (this.traits.has('crop') ? 1.5 : 1) * (whole[1] ? 1.5 : 1);
     t.speed = SPEED(this.ranks.stride) * (this.traits.has('bridges') ? 1.4 : 1) * (this.traits.has('links') ? 1.1 : 1) * (whole[0] ? 1.15 : 1) * (this.traits.has('desk') ? 1.25 : 1) * (this.traits.has('hop') ? 1.3 : 1) * (this.weather === 'heat' ? 0.8 : 1);
     t.marks = this.traits.has('marks');
     t.alarm = this.traits.has('alarm');
@@ -531,11 +559,11 @@ export class Colony {
     t.washout = this.weather === 'rain' ? 3 : t.marks ? 1 / 3 : 1;
     t.dig = DIG(this.ranks.dig) * DEEP[this.world.region];
     t.smell = SMELL(this.ranks.antennae);
-    t.value = VALUE(this.ranks.antennae) * (this.traits.has('farm') ? 1.3 : 1);
+    t.value = VALUE(this.ranks.antennae) * this.craft('find') * (this.traits.has('farm') ? 1.3 : 1);
     t.tandem = this.traits.has('tandem');
     t.trunk = this.traits.has('trunk');
     t.team = this.traits.has('team');
-    t.power = POWER(Math.max(1, this.ranks.soldier));
+    t.power = POWER(Math.max(1, this.ranks.soldier)) * this.craft('guard');
     t.acid = this.traits.has('acid');
     t.medics = this.traits.has('medics');
     t.snap = this.traits.has('snap');
@@ -556,7 +584,7 @@ export class Colony {
     const w = this.world;
     this.played += dt;
     w.step();
-    const f = w.takeFood() + (this.dividend + this.frontRate + (w.city?.rent ?? 0)) * dt;
+    const f = w.takeFood() + (this.elsewhere + (w.city?.rent ?? 0)) * dt;
     const s = w.takeSoil();
     this.food += f;
     this.earned += f;
@@ -641,7 +669,7 @@ export class Colony {
       region: this.world.region, dividend: this.dividend, before: this.before,
       ...(this.pack(this.world) as Place & Pick<Save, 'walks'>),
       larder: this.world.larder, crowd: this.crowd, crew: this.world.packCrew(),
-      divisions: this.divisions,
+      divisions: this.divisions, managers: { ...this.managers },
       front: this.front && { ...this.pack(this.front), larder: this.front.larder, crew: this.front.packCrew(), region: this.front.region, rate: this.frontRate },
     };
   }
@@ -740,6 +768,11 @@ export class Colony {
       c.chapter = Math.max(c.chapter, beatIndex(c.world.space ? 'depart' : c.world.moon ? 'launch' : c.world.campus ? 'upright' : c.world.earth ? 'worldwide' : c.world.country ? 'nationwide' : 'commute'));
     }
     c.soldiers = num(d.soldiers, 0, 0.8, 0);
+    const office = d.front && LADDER.includes(d.front.region) ? d.front.region : c.world.region;
+    for (const at of LADDER.slice(0, LADDER.indexOf(office))) {
+      const id = d.managers?.[at];
+      if (typeof id === 'string' && c.candidates.includes(id) && !Object.values(c.managers).includes(id)) c.managers[at] = id;
+    }
     c.settle(d);
     // Older saves start with the ground they had.
     if (typeof d.known !== 'string' && c.chapter > 3) c.world.reveal(0, 0, 112);
