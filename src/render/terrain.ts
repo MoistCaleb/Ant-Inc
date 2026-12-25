@@ -1,14 +1,17 @@
 import * as THREE from 'three';
 import type { World } from '../sim/world';
 
+/** The mound of dug-out soil. It grows with the nest. */
+const mound = { radius: 4, height: 1.5, width: 4 };
+
 /** Ground height. Purely visual: the simulation is flat. */
 export function groundHeight(x: number, z: number): number {
   const r2 = x * x + z * z;
   const r = Math.sqrt(r2);
   const calm = Math.min(1, r / 30);
   const roll = (Math.sin(x * 0.071 + 1.3) * Math.cos(z * 0.063) + Math.sin((x + z) * 0.037) * 0.8) * 0.9 * calm;
-  const ring = r - 4;
-  return roll + 1.5 * Math.exp(-(ring * ring) / 4) - 0.6 * Math.exp(-r2 / 4);
+  const ring = r - mound.radius;
+  return roll + mound.height * Math.exp(-(ring * ring) / mound.width) - 0.6 * Math.exp(-r2 / 4);
 }
 
 function hash(x: number, y: number): number {
@@ -19,14 +22,12 @@ function hash(x: number, y: number): number {
 export class Terrain {
   readonly mesh: THREE.Mesh;
   private readonly data: Uint8Array;
-  private readonly wear: Float32Array;
   private readonly texture: THREE.DataTexture;
   private readonly glow = { value: 1 };
 
   constructor(size: number, scentSize: number) {
     const cells = scentSize * scentSize;
     this.data = new Uint8Array(cells * 2);
-    this.wear = new Float32Array(cells);
     this.texture = new THREE.DataTexture(this.data, scentSize, scentSize, THREE.RGFormat, THREE.UnsignedByteType);
     this.texture.magFilter = this.texture.minFilter = THREE.LinearFilter;
     this.texture.needsUpdate = true;
@@ -39,7 +40,7 @@ export class Terrain {
     const idx: number[] = [];
     const dirt = [new THREE.Color('#b98550'), new THREE.Color('#c6935c'), new THREE.Color('#ad7845')];
     const lawn = new THREE.Color('#6f9a3e');
-    const mound = new THREE.Color('#8a5a33');
+    const dug = new THREE.Color('#8a5a33');
     const c = new THREE.Color();
     for (let j = 0; j <= seg; j++)
       for (let i = 0; i <= seg; i++) {
@@ -52,7 +53,7 @@ export class Terrain {
         pos.push(x, groundHeight(x, z) * (1 - green), z);
         uv.push(u, v);
         c.copy(dirt[Math.floor(hash(i, j) * 3)]);
-        c.lerp(mound, 0.75 * Math.exp(-Math.pow(Math.max(0, Math.hypot(x, z) - 4) / 5, 2)));
+        c.lerp(dug, 0.75 * Math.exp(-Math.pow(Math.max(0, Math.hypot(x, z) - 4) / 5, 2)));
         c.lerp(lawn, green);
         col.push(c.r, c.g, c.b);
       }
@@ -93,21 +94,30 @@ export class Terrain {
     this.mesh.receiveShadow = true;
   }
 
+  /** Heaps up more soil. Only the ground near the nest changes. */
+  setMound(level: number): void {
+    mound.radius = 4 + level * 0.35;
+    mound.height = 1.5 + level * 0.24;
+    mound.width = 4 + level * 0.7;
+    const p = this.mesh.geometry.getAttribute('position');
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i);
+      const z = p.getZ(i);
+      if (x * x + z * z < 900) p.setY(i, groundHeight(x, z));
+    }
+    p.needsUpdate = true;
+  }
+
   set showScent(on: boolean) {
     this.glow.value = on ? 1 : 0;
   }
 
-  /** Copies scent to the graphics card, and wears a path where it persists. */
-  update(world: World, seconds: number): void {
-    const { scent } = world;
-    const fade = Math.pow(0.5, seconds / 60);
-    const gain = seconds * 0.25;
+  /** Copies scent and worn paths to the graphics card. */
+  update(world: World): void {
+    const { scent, wear } = world;
     for (let i = 0; i < scent.length; i++) {
-      const s = scent[i];
-      const w = Math.min(1, this.wear[i] * fade + s * gain);
-      this.wear[i] = w;
-      this.data[i * 2] = Math.sqrt(s) * 255;
-      this.data[i * 2 + 1] = w * 255;
+      this.data[i * 2] = Math.sqrt(scent[i]) * 255;
+      this.data[i * 2 + 1] = wear[i] * 255;
     }
     this.texture.needsUpdate = true;
   }

@@ -11,19 +11,24 @@ it('replays identically from the same seed', () => {
   expect(a.scent).toEqual(b.scent);
 });
 
-it('never creates or loses food', () => {
+it('never creates or loses food, with every ability on', () => {
   const w = new World(3);
-  w.setPopulation(150);
-  const start = new Map(w.sources.map((s) => [s.id, s]));
-  for (let i = 0; i < 90 / CFG.dt; i++) {
+  Object.assign(w.traits, { carry: 2.5, team: true, tandem: true, trunk: true, diggers: 0.2 });
+  w.setPopulation(250);
+  const seen = new Map(w.sources.map((s) => [s.id, s]));
+  let hauls = 0;
+  for (let i = 0; i < 120 / CFG.dt; i++) {
     w.step();
-    for (const s of w.sources) start.set(s.id, s);
+    for (const s of w.sources) seen.set(s.id, s);
+    hauls = Math.max(hauls, w.hauls.length);
   }
   let taken = 0;
-  for (const s of start.values()) taken += s.initial - s.amount;
+  for (const s of seen.values()) taken += s.initial - s.amount;
   let carried = 0;
-  for (let i = 0; i < w.count; i++) if (w.state[i] === State.CarryHome) carried++;
-  expect(taken).toBe(w.delivered + carried);
+  for (let i = 0; i < w.count; i++) if (w.state[i] === State.CarryHome) carried += w.load[i];
+  for (const g of w.hauls) carried += g.load;
+  expect(hauls).toBeGreaterThan(0);
+  expect(Math.abs(taken - w.delivered - carried)).toBeLessThan(0.01);
 });
 
 it('changes headcount in both directions', () => {

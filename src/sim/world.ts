@@ -6,6 +6,41 @@ export const enum State {
   CarryHome = 1,
   EmptyHome = 2,
   Inside = 3,
+  /** Carrying soil out to the mound. */
+  Dump = 4,
+  /** Part of a team haul: position is set by the haul. */
+  Haul = 5,
+}
+
+/** What evolution has changed. Colony sets these; defaults are a plain ant. */
+export interface Traits {
+  carry: number;
+  speed: number;
+  dig: number;
+  smell: number;
+  /** Food value per unit delivered. */
+  value: number;
+  tandem: boolean;
+  trunk: boolean;
+  team: boolean;
+  /** Share of ants that dig. */
+  diggers: number;
+  moundRadius: number;
+}
+
+/** A chunk of food carried by several ants. */
+export interface Haul {
+  x: number;
+  y: number;
+  px: number;
+  py: number;
+  h: number;
+  kind: number;
+  load: number;
+  members: number[];
+  /** Seconds left to wait for helpers. */
+  wait: number;
+  moving: boolean;
 }
 
 export interface Source {
@@ -26,6 +61,7 @@ export interface Rock {
 
 const TAU = Math.PI * 2;
 const RATE_WINDOW = 10; // seconds
+const TILE = 16; // scent cells
 
 function angleDelta(from: number, to: number): number {
   let d = (to - from) % TAU;
@@ -69,11 +105,24 @@ export class World {
   readonly scentSize = CFG.worldSize * CFG.scentRes;
   scent: Float32Array;
   private scentBack: Float32Array;
+  private readonly tiles = Math.ceil((CFG.worldSize * CFG.scentRes) / TILE);
+  private readonly awake = new Uint8Array(this.tiles * this.tiles);
   private readonly lastInCell: Int32Array;
   private readonly rockNear: Uint8Array;
 
   sources: Source[] = [];
   readonly rocks: Rock[] = [];
+  readonly hauls: Haul[] = [];
+  readonly traits: Traits = {
+    carry: 1, speed: 1, dig: 1, smell: 1, value: 1, tandem: false, trunk: false, team: false, diggers: 0, moundRadius: 5,
+  };
+  /** How worn the ground is, 0 to 1, on the scent grid. */
+  readonly wear: Float32Array;
+  readonly load = new Float32Array(CFG.maxAnts);
+  private foodIn = 0;
+  private soilIn = 0;
+  /** The latest find that nestmates can be led to. */
+  private tip = { x: 0, y: 0, until: 0, seats: 0 };
   /** Changes whenever a source appears or disappears. */
   sourceVersion = 0;
   private respawns: number[] = [];
@@ -94,6 +143,7 @@ export class World {
     const cells = this.size * this.size;
     this.scent = new Float32Array(this.scentSize * this.scentSize);
     this.scentBack = new Float32Array(this.scentSize * this.scentSize);
+    this.wear = new Float32Array(this.scentSize * this.scentSize);
     this.bendPhase = [0, 1, 2].map(() => this.rng.range(0, TAU));
     this.lastInCell = new Int32Array(cells);
     this.rockNear = new Uint8Array(cells);
@@ -149,7 +199,7 @@ export class World {
       const y = Math.sin(a) * d;
       if (!this.isFree(x, y, 6)) continue;
       // Bigger colonies get bigger finds, or piles would vanish in seconds.
-      this.addSource(x, y, Math.round(this.rng.range(150, 400) + this.count * this.rng.range(2, 5)));
+      this.addSource(x, y, Math.round(this.rng.range(150, 400) + this.count * this.traits.carry * this.rng.range(2, 5)));
       return;
     }
   }
@@ -168,14 +218,35 @@ export class World {
   }
 
   /** Player drops food. Returns false if there is no room there. */
-  dropFood(x: number, y: number): boolean {
-    if (this.sources.length >= 24 || !this.isFree(x, y, 3)) return false;
-    this.addSource(x, y, 200 + this.count * 2);
+  addFood(x: number, y: number, amount: number): boolean {
+    if (this.sources.length >= 24 || !this.isFree(x, y, 2)) return false;
+    this.addSource(x, y, amount);
     return true;
+  }
+
+  /** Food delivered since the last call. */
+  takeFood(): number {
+    const f = this.foodIn;
+    this.foodIn = 0;
+    return f;
+  }
+  takeSoil(): number {
+    const s = this.soilIn;
+    this.soilIn = 0;
+    return s;
+  }
+
+  /** Jobs are spread evenly by index, so an ant keeps its job until the split changes. */
+  isDigger(i: number): boolean {
+    return ((i + 1) * 0.6180339887) % 1 < this.traits.diggers;
   }
 
   setPopulation(n: number): void {
     const target = Math.max(1, Math.min(CFG.maxAnts, Math.round(n)));
+    if (target < this.count) {
+      for (const g of this.hauls) for (const i of g.members) this.state[i] = State.Search;
+      this.hauls.length = 0;
+    }
     const added = target - this.count;
     // New hires file out over a few seconds instead of appearing at once.
     const stagger = Math.min(8, added / 60);
@@ -233,6 +304,7 @@ export class World {
     this.py.set(this.y);
     this.lastInCell.fill(-1);
     for (let i = 0; i < this.count; i++) this.stepAnt(i, dt);
+    this.stepHauls(dt);
     if (this.tick % CFG.scentEvery === 0) this.fadeScent(dt * CFG.scentEvery);
 
     for (let i = this.respawns.length - 1; i >= 0; i--) {
@@ -243,11 +315,16 @@ export class World {
   }
 
   private stepAnt(i: number, dt: number): void {
+    if (this.state[i] === State.Haul) return;
     if (this.wait[i] > 0) {
       this.wait[i] -= dt;
       return;
     }
     if (this.state[i] === State.Inside) this.leaveNest(i);
+    if (this.state[i] === State.Dump) {
+      this.stepDigger(i, dt);
+      return;
+    }
 
     this.clock[i] += dt;
     const x = this.x[i];
@@ -261,6 +338,7 @@ export class World {
     if (st === State.Search) {
       const src = this.smellFood(x, y);
       if (src) {
+        if (this.traits.team && this.joinHaul(i, src)) return;
         const dx = src.x - x;
         const dy = src.y - y;
         const reach = src.radius * Math.sqrt(src.amount / src.initial) + 0.6;
@@ -301,8 +379,7 @@ export class World {
       if (st === State.CarryHome) {
         const fresh = Math.max(0.3, 1 - this.clock[i] / 60);
         // Mark the middle of the trail, not this ant's own lane, or the trail would creep sideways.
-        const c = this.scentCell(x + Math.sin(h) * CFG.laneOffset, y - Math.cos(h) * CFG.laneOffset);
-        this.scent[c] = Math.min(1, this.scent[c] + CFG.scentPerSecond * dt * fresh);
+        this.mark(x + Math.sin(h) * CFG.laneOffset, y - Math.cos(h) * CFG.laneOffset, CFG.scentPerSecond * dt * fresh);
       }
     }
 
@@ -322,7 +399,7 @@ export class World {
     const maxTurn = CFG.turnRate * dt;
     const turn = Math.max(-maxTurn, Math.min(maxTurn, angleDelta(h, want)));
     const nh = h + turn;
-    let v = CFG.speed * this.pace[i] * (st === State.CarryHome ? 0.85 : 1) * dt;
+    let v = CFG.speed * this.pace[i] * this.traits.speed * (st === State.CarryHome ? 0.85 : this.traits.tandem && this.remembers[i] ? CFG.taughtBonus : 1) * this.road(x, y) * dt;
     const cos = Math.cos(nh);
     const sin = Math.sin(nh);
 
@@ -419,14 +496,16 @@ export class World {
     for (const s of this.sources) {
       const dx = s.x - x;
       const dy = s.y - y;
-      const range = s.radius + 4;
+      const range = s.radius + 4 * this.traits.smell;
       if (dx * dx + dy * dy < range * range) return s;
     }
     return undefined;
   }
 
   private pickUp(i: number, src: Source): void {
-    src.amount--;
+    const load = Math.min(src.amount, this.traits.carry);
+    src.amount -= load;
+    this.load[i] = load;
     this.state[i] = State.CarryHome;
     this.cargo[i] = src.kind;
     this.remembers[i] = 1;
@@ -434,22 +513,162 @@ export class World {
     this.memY[i] = src.y;
     this.clock[i] = 0;
     this.wait[i] = CFG.pickupTime * this.rng.range(0.6, 1.4);
-    if (src.amount <= 0) {
-      this.sources.splice(this.sources.indexOf(src), 1);
-      this.sourceVersion++;
-      this.respawns.push(this.time + CFG.sourceRespawn);
+    this.checkEmpty(src);
+  }
+
+  private checkEmpty(src: Source): void {
+    if (src.amount > 1e-6) return;
+    this.sources.splice(this.sources.indexOf(src), 1);
+    this.sourceVersion++;
+    this.respawns.push(this.time + CFG.sourceRespawn);
+  }
+
+  private road(x: number, y: number): number {
+    return this.traits.trunk ? 1 + CFG.roadBonus * this.wear[this.scentCell(x, y)] : 1;
+  }
+
+  // -------------------------------------------------------------- digging
+
+  /** Diggers walk a pellet of soil to the rim of the mound, drop it, and go back in. */
+  private stepDigger(i: number, dt: number): void {
+    const x = this.x[i];
+    const y = this.y[i];
+    const out = this.load[i] > 0;
+    const d = Math.hypot(x, y);
+    if (out && d > this.traits.moundRadius + 2.5 * this.pace[i]) {
+      this.soilIn += this.load[i];
+      this.load[i] = 0;
+      this.wait[i] = 0.25;
+      return;
     }
+    if (!out && d < CFG.nestRadius) {
+      this.enterNest(i);
+      return;
+    }
+    this.wob[i] = this.wob[i] * 0.94 + (this.rng.next() - 0.5) * CFG.wobble;
+    const want = (out ? Math.atan2(y, x) : Math.atan2(-y, -x)) + this.wob[i] * 0.6;
+    const maxTurn = CFG.turnRate * dt;
+    const h = this.heading[i] + Math.max(-maxTurn, Math.min(maxTurn, angleDelta(this.heading[i], want)));
+    const v = CFG.speed * 0.8 * this.traits.speed * this.pace[i] * dt;
+    this.heading[i] = h;
+    this.x[i] = x + Math.cos(h) * v;
+    this.y[i] = y + Math.sin(h) * v;
+  }
+
+  // ----------------------------------------------------------- team hauls
+
+  /** Helps with a chunk being lifted nearby, or starts lifting one. */
+  private joinHaul(i: number, src: Source): boolean {
+    const dx = src.x - this.x[i];
+    const dy = src.y - this.y[i];
+    if (dx * dx + dy * dy > (src.radius + 2.5) ** 2) return false;
+    let g = this.hauls.find((k) => !k.moving && k.members.length < CFG.teamSize && Math.hypot(k.x - src.x, k.y - src.y) < src.radius + 3);
+    if (!g) {
+      const load = CFG.teamSize * CFG.teamBonus * this.traits.carry;
+      if (this.hauls.length >= 48 || src.amount < load * 2 || this.rng.next() > 0.12) return false;
+      src.amount -= load;
+      const a = Math.atan2(-src.y, -src.x) + this.rng.range(-0.9, 0.9);
+      const r = src.radius + 1.8;
+      const x = src.x + Math.cos(a) * r;
+      const y = src.y + Math.sin(a) * r;
+      g = { x, y, px: x, py: y, h: a, kind: src.kind, load, members: [], wait: CFG.teamWait, moving: false };
+      this.hauls.push(g);
+    }
+    g.members.push(i);
+    this.state[i] = State.Haul;
+    this.remembers[i] = 1;
+    this.memX[i] = src.x;
+    this.memY[i] = src.y;
+    return true;
+  }
+
+  private stepHauls(dt: number): void {
+    for (let n = this.hauls.length - 1; n >= 0; n--) {
+      const g = this.hauls[n];
+      g.px = g.x;
+      g.py = g.y;
+      if (!g.moving) {
+        g.wait -= dt;
+        g.moving = g.members.length === CFG.teamSize || g.wait <= 0;
+      } else {
+        const d2 = g.x * g.x + g.y * g.y;
+        if (d2 < 9) {
+          this.arrive(g.load);
+          for (const i of g.members) {
+            this.state[i] = State.Haul;
+            this.enterNest(i);
+          }
+          this.hauls.splice(n, 1);
+          continue;
+        }
+        let want = this.followTrail(g.x, g.y, g.h, Math.atan2(-g.y, -g.x) + this.lie(g.x, g.y), d2 < 60);
+        const rockId = this.rockNear[this.cell(g.x, g.y)];
+        const rock = rockId ? this.rocks[rockId - 1] : undefined;
+        if (rock) {
+          const to = Math.atan2(rock.y - g.y, rock.x - g.x);
+          const off = angleDelta(to, want);
+          if (Math.abs(off) < Math.PI / 2) want = to + (off >= 0 ? 1 : -1) * (Math.PI / 2 + 0.1);
+        }
+        g.h += Math.max(-3 * dt, Math.min(3 * dt, angleDelta(g.h, want)));
+        const muscle = 0.5 + (0.5 * g.members.length) / CFG.teamSize;
+        const v = CFG.speed * CFG.teamSpeed * muscle * this.traits.speed * this.road(g.x, g.y) * dt;
+        g.x += Math.cos(g.h) * v;
+        g.y += Math.sin(g.h) * v;
+        if (rock) {
+          const dx = g.x - rock.x;
+          const dy = g.y - rock.y;
+          const d = Math.hypot(dx, dy) || 1;
+          const min = rock.r + 2.2;
+          if (d < min) {
+            g.x = rock.x + (dx / d) * min;
+            g.y = rock.y + (dy / d) * min;
+          }
+        }
+        this.mark(g.x, g.y, CFG.scentPerSecond * 2 * dt);
+      }
+      // Members hold on around the chunk, walking up to their place first.
+      g.members.forEach((i, k) => {
+        const a = g.h + ((k + 0.5) / CFG.teamSize) * TAU;
+        const tx = g.x + Math.cos(a) * 1.35;
+        const ty = g.y + Math.sin(a) * 1.35;
+        const dx = tx - this.x[i];
+        const dy = ty - this.y[i];
+        const d = Math.hypot(dx, dy);
+        const v = Math.min(d, CFG.speed * 1.3 * this.traits.speed * (1 + CFG.roadBonus) * dt);
+        if (d > 1e-4) {
+          this.x[i] += (dx / d) * v;
+          this.y[i] += (dy / d) * v;
+        }
+        const face = g.moving ? g.h : a + Math.PI;
+        this.heading[i] += angleDelta(this.heading[i], face) * Math.min(1, dt * 8);
+      });
+    }
+  }
+
+  private arrive(amount: number): void {
+    this.foodIn += amount * this.traits.value;
+    this.delivered += amount;
+    this.buckets[this.bucketSecond] += amount;
   }
 
   private enterNest(i: number): void {
     if (this.state[i] === State.CarryHome) {
-      this.delivered++;
-      this.buckets[this.bucketSecond]++;
+      this.arrive(this.load[i]);
+      this.load[i] = 0;
+      if (this.traits.tandem) this.offerTip(i);
       const trip = this.time - this.tripStart[i];
       this.avgTrip = this.avgTrip ? this.avgTrip + (trip - this.avgTrip) * 0.02 : trip;
     }
     this.state[i] = State.Inside;
-    this.wait[i] = this.rng.range(CFG.restMin, CFG.restMax);
+    this.wait[i] = this.isDigger(i) ? CFG.digSeconds * this.rng.range(0.7, 1.3) : this.rng.range(CFG.restMin, CFG.restMax);
+  }
+
+  /** A returning forager offers to lead others, if its pile will still be there when they arrive. */
+  private offerTip(i: number): void {
+    const x = this.memX[i];
+    const y = this.memY[i];
+    const src = this.sources.find((s) => s.x === x && s.y === y);
+    if (src && src.amount > this.traits.carry * 12) this.tip = { x, y, until: this.time + 4, seats: 2 };
   }
 
   private leaveNest(i: number): void {
@@ -458,7 +677,19 @@ export class World {
     this.tripStart[i] = this.time;
     this.scout[i] = this.rng.next() < CFG.scoutChance ? 1 : 0;
     let h = this.rng.range(0, TAU);
-    if (this.remembers[i]) h = Math.atan2(this.memY[i], this.memX[i]);
+    if (this.isDigger(i)) {
+      this.state[i] = State.Dump;
+      this.remembers[i] = 0;
+      this.load[i] = this.traits.dig;
+    } else if (!this.remembers[i] && this.tip.seats > 0 && this.time < this.tip.until) {
+      this.tip.seats--;
+      this.remembers[i] = 1;
+      this.memX[i] = this.tip.x;
+      this.memY[i] = this.tip.y;
+    }
+    if (this.state[i] === State.Dump) {
+      // Any direction will do.
+    } else if (this.remembers[i]) h = Math.atan2(this.memY[i], this.memX[i]);
     else if (!this.scout[i]) h = this.chooseTrail(h);
     this.heading[i] = h;
     this.x[i] = this.px[i] = Math.cos(h) * CFG.nestRadius * 1.05;
@@ -484,21 +715,49 @@ export class World {
     return this.scent[this.scentCell(Math.cos(a) * 6, Math.sin(a) * 6)];
   }
 
+  /** Lays scent and wakes the tile it lands on. */
+  private mark(x: number, y: number, amount: number): void {
+    const c = this.scentCell(x, y);
+    this.scent[c] = Math.min(1, this.scent[c] + amount);
+    const n = this.scentSize;
+    this.awake[Math.floor(Math.floor(c / n) / TILE) * this.tiles + Math.floor((c % n) / TILE)] = 2;
+  }
+
+  /** Fades and spreads scent, and wears the ground under it. Tiles with nothing in them are skipped. */
   private fadeScent(dt: number): void {
     const n = this.scentSize;
+    const T = this.tiles;
     const keep = Math.pow(0.5, dt / CFG.scentHalfLife);
     const spread = CFG.scentSpread;
     const own = keep * (1 - spread);
     const share = (keep * spread) / 4;
+    const wearKeep = Math.pow(0.5, dt / 60);
+    const wearGain = dt * 0.25;
     const a = this.scent;
     const b = this.scentBack;
-    for (let y = 1; y < n - 1; y++) {
-      const row = y * n;
-      for (let c = row + 1; c < row + n - 1; c++) {
-        const v = a[c] * own + (a[c - 1] + a[c + 1] + a[c - n] + a[c + n]) * share;
-        b[c] = v < 0.002 ? 0 : v;
+    const wear = this.wear;
+    const was = this.awake.slice();
+    for (let ty = 0; ty < T; ty++)
+      for (let tx = 0; tx < T; tx++) {
+        const t = ty * T + tx;
+        // Scent can spread in from the tile next door.
+        if (!(was[t] || (tx > 0 && was[t - 1]) || (tx < T - 1 && was[t + 1]) || (ty > 0 && was[t - T]) || (ty < T - 1 && was[t + T]))) continue;
+        let any = false;
+        const x0 = Math.max(1, tx * TILE);
+        const x1 = Math.min(n - 1, (tx + 1) * TILE);
+        const y1 = Math.min(n - 1, (ty + 1) * TILE);
+        for (let y = Math.max(1, ty * TILE); y < y1; y++)
+          for (let c = y * n + x0, end = y * n + x1; c < end; c++) {
+            const v = a[c] * own + (a[c - 1] + a[c + 1] + a[c - n] + a[c + n]) * share;
+            const s = v < 0.002 ? 0 : v;
+            const w = wear[c] * wearKeep + s * wearGain;
+            b[c] = s;
+            wear[c] = w > 1 ? 1 : w < 0.002 ? 0 : w;
+            if (s > 0 || wear[c] > 0) any = true;
+          }
+        // Stay awake one extra pass after emptying, so both buffers end up clear.
+        this.awake[t] = any ? 2 : Math.max(0, was[t] - 1);
       }
-    }
     this.scent = b;
     this.scentBack = a;
   }

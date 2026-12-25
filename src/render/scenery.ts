@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Rng } from '../sim/rng';
 import type { World } from '../sim/world';
 import { FOOD_COLORS } from './ants';
@@ -115,7 +114,7 @@ export class FoodPiles {
   private shown = '';
 
   constructor() {
-    const chunk = mergeGeometries([new THREE.DodecahedronGeometry(1, 0)]);
+    const chunk = new THREE.DodecahedronGeometry(1, 0);
     this.mesh = new THREE.InstancedMesh(chunk, new THREE.MeshLambertMaterial({ flatShading: true }), PIECES * MAX_SOURCES);
     this.mesh.frustumCulled = false;
     this.mesh.castShadow = this.mesh.receiveShadow = true;
@@ -124,7 +123,7 @@ export class FoodPiles {
 
   /** Returns true if anything visibly changed. */
   update(world: World): boolean {
-    const left = world.sources.map((s) => Math.ceil((s.amount / s.initial) * PIECES));
+    const left = world.sources.map((s) => Math.ceil((s.amount / s.initial) * Math.min(PIECES, Math.max(4, s.initial / 2))));
     const key = left.join();
     if (world.sourceVersion === this.version && key === this.shown) return false;
     this.version = world.sourceVersion;

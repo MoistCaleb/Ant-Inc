@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { MapControls } from 'three/examples/jsm/controls/MapControls.js';
-import { State, type World } from '../sim/world';
-import { Ants } from './ants';
+import type { Colony } from '../sim/colony';
+import { State } from '../sim/world';
+import { Ants, Chunks, dress, Eggs } from './ants';
+import { NestView } from './nest';
 import { buildScenery, FoodPiles } from './scenery';
 import { groundHeight, Terrain } from './terrain';
 
@@ -13,6 +15,15 @@ export class View {
   readonly controls: MapControls;
   private readonly scene = new THREE.Scene();
   private readonly ants = new Ants();
+  private readonly chunks = new Chunks();
+  private readonly brood = new Eggs(80);
+  private readonly nest: NestView;
+  private moundLevel = -1;
+  /** Pixels on the right hidden by the panel. The view centres on what is left. */
+  inset = 0;
+  private lastInset = -1;
+  /** True while looking inside the nest. */
+  inside = false;
   private terrain!: Terrain;
   private food!: FoodPiles;
   private site?: THREE.Group;
@@ -39,7 +50,8 @@ export class View {
     sc.left = sc.bottom = -125;
     sc.right = sc.top = 125;
     sc.far = 420;
-    this.scene.add(sun, this.ants.group);
+    this.scene.add(sun, this.ants.batch.group, this.chunks.mesh, this.brood.mesh);
+    this.nest = new NestView(canvas);
 
     this.controls = new MapControls(this.camera, canvas);
     this.controls.enableDamping = true;
@@ -51,14 +63,28 @@ export class View {
     this.resetCamera();
   }
 
+  setInside(on: boolean): void {
+    this.inside = on;
+    this.controls.enabled = !on;
+    this.nest.controls.enabled = on;
+    if (on) this.nest.frame();
+  }
+
   resetCamera(): void {
     this.follow = -1;
+    if (this.inside) {
+      this.nest.frame();
+      return;
+    }
     this.controls.target.set(0, 0, 0);
     this.camera.position.set(8, 25, 52);
     this.controls.update();
   }
 
-  load(world: World): void {
+  load(colony: Colony): void {
+    const { world } = colony;
+    this.nest.reset(colony);
+    this.moundLevel = -1;
     if (this.site) {
       this.scene.remove(this.site);
       this.site.traverse((o) => {
@@ -91,16 +117,23 @@ export class View {
     return hit && { x: hit.point.x, y: hit.point.z };
   }
 
-  render(world: World, alpha: number, frameSeconds: number): void {
+  render(colony: Colony, alpha: number, frameSeconds: number, running: boolean): void {
+    const { world } = colony;
     const el = this.renderer.domElement;
     const w = el.clientWidth;
     const h = el.clientHeight;
     const ratio = Math.min(devicePixelRatio, 2);
-    if (el.width !== Math.floor(w * ratio) || el.height !== Math.floor(h * ratio)) {
+    if (el.width !== Math.floor(w * ratio) || el.height !== Math.floor(h * ratio) || this.inset !== this.lastInset) {
+      this.lastInset = this.inset;
       this.renderer.setPixelRatio(ratio);
       this.renderer.setSize(w, h, false);
       this.camera.aspect = w / Math.max(1, h);
-      this.camera.updateProjectionMatrix();
+      for (const c of [this.camera, this.nest.camera]) c.setViewOffset(w, h, this.inset / 2, 0, w, h);
+    }
+
+    if (this.inside) {
+      this.nest.render(this.renderer, colony, frameSeconds, w / Math.max(1, h), (w - this.inset) / Math.max(1, h), running);
+      return;
     }
 
     const t = this.controls.target;
@@ -131,11 +164,27 @@ export class View {
 
     this.trailClock += frameSeconds;
     if (this.trailClock > 0.1) {
-      this.terrain.update(world, this.trailClock);
+      this.terrain.update(world);
       this.trailClock = 0;
     }
+    if (colony.housing !== this.moundLevel) {
+      this.moundLevel = colony.housing;
+      this.terrain.setMound(colony.housing);
+      this.renderer.shadowMap.needsUpdate = true;
+    }
     if (this.food.update(world)) this.renderer.shadowMap.needsUpdate = true;
+    dress(this.ants.batch.look, colony);
     this.ants.update(world, alpha, this.camera.position.distanceTo(t));
+    this.chunks.update(world, alpha);
+    // Sunbathing: half the brood is laid out on the sunny side of the mound.
+    const sunny = colony.traits.has('sun') ? colony.eggs.slice(Math.ceil(colony.eggs.length / 2)) : [];
+    this.brood.update(sunny, (k, out) => {
+      const a = 2.0 + ((k * 0.618034) % 1) * 1.5;
+      const r = world.traits.moundRadius + 0.2 + ((k * 0.7548) % 1) * 2.4;
+      const x = Math.cos(a) * r;
+      const z = Math.sin(a) * r;
+      out.set(x, groundHeight(x, z) + 0.2, z);
+    });
     this.renderer.render(this.scene, this.camera);
   }
 }

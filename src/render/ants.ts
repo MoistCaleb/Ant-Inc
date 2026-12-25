@@ -1,10 +1,23 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CFG } from '../sim/config';
+import { HATCH_SECONDS, type Colony } from '../sim/colony';
 import { State, type World } from '../sim/world';
 import { groundHeight } from './terrain';
 
 export const FOOD_COLORS = ['#fff6e0', '#e9a23b', '#d8324a'].map((c) => new THREE.Color(c));
+
+/** Cargo number for soil. 1 to 3 are the food kinds. */
+export const SOIL = 4;
+/** Marks belly corners in the leg attribute, so the shader can swell them. */
+const BELLY = 9;
+
+export interface Look {
+  crop: { value: number };
+  silver: { value: number };
+  load: { value: number };
+  swell: { value: number };
+}
 
 const BODY = new THREE.Color('#4a2016');
 const DARK = new THREE.Color('#2c120d');
@@ -35,10 +48,10 @@ function stick(a: THREE.Vector3, b: THREE.Vector3, r: number): THREE.BufferGeome
 /** An ant about 1.2 units long, facing +x, standing on y = 0. */
 function antGeometry(detail: number): THREE.BufferGeometry {
   const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-  const blob = (r: number, sx: number, sy: number, sz: number, x: number, y: number, c: THREE.Color) =>
-    part(new THREE.IcosahedronGeometry(r, detail).scale(sx, sy, sz).translate(x, y, 0), c);
+  const blob = (r: number, sx: number, sy: number, sz: number, x: number, y: number, c: THREE.Color, belly = false) =>
+    part(new THREE.IcosahedronGeometry(r, detail).scale(sx, sy, sz).translate(x, y, 0), c, belly ? () => [BELLY, 0] : undefined);
   const parts = [
-    blob(0.22, 1.35, 0.95, 1.05, -0.4, 0.3, DARK),
+    blob(0.22, 1.35, 0.95, 1.05, -0.4, 0.3, DARK, true),
     blob(0.13, 1.4, 0.9, 0.9, 0.02, 0.29, BODY),
     blob(0.17, 1.05, 0.85, 1.05, 0.38, 0.32, BODY),
   ];
@@ -63,14 +76,23 @@ function antGeometry(detail: number): THREE.BufferGeometry {
 }
 
 /** Moves geometry per ant on the graphics card. aT = x, y, z, heading. aS = walk phase, size, cargo, pitch. */
-function animate(mat: THREE.Material, kind: 'ant' | 'crumb' | 'shadow'): void {
+function animate(mat: THREE.Material, kind: 'ant' | 'crumb' | 'shadow', look: Look): void {
   mat.customProgramCacheKey = () => `ants-${kind}`;
   mat.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { uCrop: look.crop, uSilver: look.silver, uLoad: look.load, uSwell: look.swell });
     const body = {
-      ant: `transformed.x += sin(aS.x + aLeg.x) * aLeg.y * 0.17;
+      ant: `// Silver hairs grow on the back only.
+            vColor.rgb = mix(vColor.rgb, vec3(0.72, 0.75, 0.80), uSilver * smoothstep(0.32, 0.46, position.y) * step(aLeg.y, 0.01));
+            if (aLeg.x > 8.5) {
+              float full = aS.z > 0.5 && aS.z < 3.5 ? uCrop : 0.0;
+              vec3 waist = vec3(-0.2, 0.3, 0.0);
+              transformed = waist + (transformed - waist) * (1.0 + full * 0.4 + uSwell);
+              vColor.rgb = mix(vColor.rgb, vec3(1.0, 0.45, 0.02), full * 0.85);
+            }
+            transformed.x += sin(aS.x + aLeg.x) * aLeg.y * 0.17;
             transformed.y += max(0.0, cos(aS.x + aLeg.x)) * aLeg.y * 0.13;
             transformed *= aS.y;`,
-      crumb: `transformed = (transformed + vec3(0.72, 0.42, 0.0)) * (aS.z > 0.5 ? aS.y : 0.0);`,
+      crumb: `transformed = (transformed * uLoad + vec3(0.6 + 0.12 * uLoad, 0.42, 0.0)) * (aS.z > 0.5 ? aS.y : 0.0);`,
       shadow: `transformed *= aS.y;`,
     }[kind];
     s.vertexShader = s.vertexShader
@@ -79,6 +101,7 @@ function animate(mat: THREE.Material, kind: 'ant' | 'crumb' | 'shadow'): void {
         `#include <common>
         attribute vec4 aT;
         attribute vec4 aS;
+        uniform float uCrop, uSilver, uLoad, uSwell;
         ${kind === 'ant' ? 'attribute vec2 aLeg;' : ''}
         ${kind === 'crumb' ? 'varying float vKind;' : ''}`,
       )
@@ -99,43 +122,48 @@ function animate(mat: THREE.Material, kind: 'ant' | 'crumb' | 'shadow'): void {
         .replace('#include <common>', '#include <common>\nvarying float vKind;')
         .replace(
           '#include <color_fragment>',
-          `#include <color_fragment>\ndiffuseColor.rgb = vKind < 1.5 ? ${a} : (vKind < 2.5 ? ${b} : ${c});`,
+          `#include <color_fragment>\ndiffuseColor.rgb = vKind < 1.5 ? ${a} : (vKind < 2.5 ? ${b} : (vKind < 3.5 ? ${c} : vec3(0.20, 0.09, 0.035)));`,
         );
     }
   };
 }
 
-export class Ants {
+/** A crowd of ants drawn together. Fill `t` and `s`, then call commit. */
+export class AntBatch {
   readonly group = new THREE.Group();
-  private readonly t = new THREE.InstancedBufferAttribute(new Float32Array(CFG.maxAnts * 4), 4);
-  private readonly s = new THREE.InstancedBufferAttribute(new Float32Array(CFG.maxAnts * 4), 4);
-  private readonly phase = new Float32Array(CFG.maxAnts);
+  readonly t: Float32Array;
+  readonly s: Float32Array;
+  readonly look: Look = { crop: { value: 0 }, silver: { value: 0 }, load: { value: 1 }, swell: { value: 0 } };
+  private readonly at: THREE.InstancedBufferAttribute;
+  private readonly as: THREE.InstancedBufferAttribute;
   private readonly geometries: THREE.InstancedBufferGeometry[] = [];
   private readonly near: THREE.Mesh;
   private readonly far: THREE.Mesh;
 
-  constructor() {
-    this.t.setUsage(THREE.DynamicDrawUsage);
-    this.s.setUsage(THREE.DynamicDrawUsage);
+  constructor(readonly max: number, shadows = true) {
+    this.t = new Float32Array(max * 4);
+    this.s = new Float32Array(max * 4);
+    this.at = new THREE.InstancedBufferAttribute(this.t, 4).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
+    this.as = new THREE.InstancedBufferAttribute(this.s, 4).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
     const antMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-    animate(antMat, 'ant');
+    animate(antMat, 'ant', this.look);
     this.near = this.add(antGeometry(1), antMat);
     this.far = this.add(antGeometry(0), antMat);
     const crumbMat = new THREE.MeshLambertMaterial({ flatShading: true });
-    animate(crumbMat, 'crumb');
+    animate(crumbMat, 'crumb', this.look);
     this.add(new THREE.IcosahedronGeometry(0.24, 0), crumbMat);
+    if (!shadows) return;
     const shadowMat = new THREE.MeshBasicMaterial({ color: '#2a1408', transparent: true, opacity: 0.3, depthWrite: false });
-    animate(shadowMat, 'shadow');
-    const blob = new THREE.CircleGeometry(0.5, 8).rotateX(-Math.PI / 2).scale(1.15, 1, 0.7).translate(-0.1, 0.07, 0.08);
-    this.add(blob, shadowMat);
+    animate(shadowMat, 'shadow', this.look);
+    this.add(new THREE.CircleGeometry(0.5, 8).rotateX(-Math.PI / 2).scale(1.15, 1, 0.7).translate(-0.1, 0.07, 0.08), shadowMat);
   }
 
   private add(base: THREE.BufferGeometry, mat: THREE.Material): THREE.Mesh {
     const g = new THREE.InstancedBufferGeometry();
     g.index = base.index;
     for (const name of Object.keys(base.attributes)) g.setAttribute(name, base.attributes[name]);
-    g.setAttribute('aT', this.t);
-    g.setAttribute('aS', this.s);
+    g.setAttribute('aT', this.at);
+    g.setAttribute('aS', this.as);
     const mesh = new THREE.Mesh(g, mat);
     mesh.frustumCulled = false;
     this.geometries.push(g);
@@ -143,10 +171,32 @@ export class Ants {
     return mesh;
   }
 
+  commit(count: number, detailed: boolean): void {
+    for (const a of [this.at, this.as]) {
+      a.clearUpdateRanges();
+      a.addUpdateRange(0, count * 4);
+      a.needsUpdate = true;
+    }
+    for (const g of this.geometries) g.instanceCount = count;
+    this.near.visible = detailed;
+    this.far.visible = !detailed;
+  }
+}
+
+/** The colony's evolved looks, shared by the surface and the nest. */
+export function dress(look: Look, c: Colony): void {
+  look.crop.value = c.traits.has('crop') ? 1 : 0;
+  look.silver.value = c.ranks.stride * 0.075;
+  look.load.value = 1 + c.ranks.jaws * 0.08;
+}
+
+export class Ants {
+  readonly batch = new AntBatch(CFG.maxAnts);
+  private readonly phase = new Float32Array(CFG.maxAnts);
+
   /** alpha blends between the last two simulation steps, so motion is smooth at any frame rate. */
   update(w: World, alpha: number, cameraDistance: number): void {
-    const t = this.t.array as Float32Array;
-    const s = this.s.array as Float32Array;
+    const { t, s } = this.batch;
     for (let i = 0; i < w.count; i++) {
       const o = i * 4;
       const x = w.px[i] + (w.x[i] - w.px[i]) * alpha;
@@ -156,22 +206,66 @@ export class Ants {
       const ax = x + Math.cos(h) * 0.5;
       const az = z + Math.sin(h) * 0.5;
       this.phase[i] = (this.phase[i] + Math.hypot(x - t[o], z - t[o + 2]) * 5.5) % (Math.PI * 2);
+      const st = w.state[i];
       t[o] = x;
       t[o + 1] = y;
       t[o + 2] = z;
       t[o + 3] = h;
       s[o] = this.phase[i];
-      s[o + 1] = w.state[i] === State.Inside ? 0 : 1 + ((i * 37) % 17) * 0.012;
-      s[o + 2] = w.state[i] === State.CarryHome ? w.cargo[i] + 1 : 0;
+      s[o + 1] = st === State.Inside ? 0 : 1 + ((i * 37) % 17) * 0.012;
+      s[o + 2] = st === State.CarryHome ? w.cargo[i] + 1 : st === State.Dump && w.load[i] > 0 ? SOIL : 0;
       s[o + 3] = Math.atan2(groundHeight(ax, az) - y, 0.5);
     }
-    for (const a of [this.t, this.s]) {
-      a.clearUpdateRanges();
-      a.addUpdateRange(0, w.count * 4);
-      a.needsUpdate = true;
+    this.batch.commit(w.count, cameraDistance < 45);
+  }
+}
+
+/** Giant chunks being carried by a team. */
+export class Chunks {
+  readonly mesh = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1.15, 0), new THREE.MeshLambertMaterial({ flatShading: true }), 48);
+  constructor() {
+    this.mesh.frustumCulled = false;
+    this.mesh.setColorAt(0, FOOD_COLORS[0]);
+    this.mesh.count = 0;
+  }
+  update(w: World, alpha: number): void {
+    const d = new THREE.Object3D();
+    w.hauls.forEach((g, n) => {
+      const x = g.px + (g.x - g.px) * alpha;
+      const z = g.py + (g.y - g.py) * alpha;
+      d.position.set(x, groundHeight(x, z) + (g.moving ? 1.15 : 0.8), z);
+      d.rotation.set(0.4, -g.h, 0.2);
+      d.updateMatrix();
+      this.mesh.setMatrixAt(n, d.matrix);
+      this.mesh.setColorAt(n, FOOD_COLORS[g.kind]);
+    });
+    this.mesh.count = w.hauls.length;
+    this.mesh.instanceMatrix.needsUpdate = true;
+    this.mesh.instanceColor!.needsUpdate = true;
+  }
+}
+
+/** A heap of eggs. place(k) gives the position of the k-th egg. */
+export class Eggs {
+  readonly mesh: THREE.InstancedMesh;
+  constructor(max: number) {
+    const mat = new THREE.MeshLambertMaterial({ color: '#fffaf0', emissive: '#6b5d49', flatShading: true });
+    this.mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.24, 1).scale(1.5, 1, 1), mat, max);
+    this.mesh.frustumCulled = false;
+    this.mesh.count = 0;
+  }
+  /** Eggs plump up as they near hatching. */
+  update(eggs: number[], place: (k: number, out: THREE.Vector3) => void): void {
+    const d = new THREE.Object3D();
+    const n = Math.min(eggs.length, this.mesh.instanceMatrix.count);
+    for (let k = 0; k < n; k++) {
+      place(k, d.position);
+      d.rotation.set(k * 1.7, k * 2.3, k * 0.9);
+      d.scale.setScalar(1.35 - 0.6 * Math.min(1, eggs[k] / HATCH_SECONDS));
+      d.updateMatrix();
+      this.mesh.setMatrixAt(k, d.matrix);
     }
-    for (const g of this.geometries) g.instanceCount = w.count;
-    this.near.visible = cameraDistance < 45;
-    this.far.visible = !this.near.visible;
+    this.mesh.count = n;
+    this.mesh.instanceMatrix.needsUpdate = true;
   }
 }

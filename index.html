@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Queen & Co. swarm prototype</title>
-<meta name="claude:search" content="A playable 3D ant colony prototype. Watch low-poly ants leave a nest, find food and form glowing scent trails; set the headcount from 1 to 5,000, drop food on the ground, change speed, or follow one ant. An early build of an incremental, idle ant farm game with a corporate theme.">
+<title>Queen & Co.</title>
+<meta name="claude:search" content="A playable 3D incremental ant colony game with a corporate theme. Grow from one ant: the queen lays eggs, diggers carve out chambers, foragers form winding trails, and food buys abilities taken from real ant species, such as tandem running, social stomachs and living bivouacs. Switch between the surface and a cutaway of the nest. An idle, clicker-style ant farm.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,500..800&display=swap">
 </head>
@@ -12,30 +12,53 @@
 <header>
   <h1>Queen &amp; Co.</h1>
   <dl>
-    <div><dt>Delivered</dt><dd id="delivered">0</dd></div>
-    <div><dt>Per second</dt><dd id="rate">0</dd></div>
-    <div><dt>Round trip</dt><dd id="trip">–</dd></div>
-    <div><dt>On task</dt><dd id="productive">0%</dd></div>
+    <div><dt>Food</dt><dd id="food">0</dd><small id="foodRate"></small></div>
+    <div><dt>Soil</dt><dd id="soil">0</dd><small id="soilRate"></small></div>
+    <div><dt>Ants</dt><dd id="ants">1</dd><small id="eggs"></small></div>
   </dl>
 </header>
-<p id="note" role="status">Click the ground to drop food.</p>
+<aside id="panel" aria-label="Colony">
+  <section>
+    <h2>Nest</h2>
+    <button class="buy" id="dig"><b>Dig a chamber</b><span id="digEffect"></span><em id="digCost"></em></button>
+    <label for="diggers"><span>Diggers <output id="diggersOut" for="diggers"></output></span>
+      <input id="diggers" type="range" min="0" max="80" step="5"></label>
+    <button id="laying" aria-pressed="true">Queen is laying</button>
+  </section>
+  <section>
+    <h2>Abilities</h2>
+    <div id="traits"></div>
+    <div id="ranks"></div>
+    <p id="next"></p>
+    <div id="owned"></div>
+  </section>
+</aside>
+<p id="note" class="off" role="status"></p>
 <footer>
-  <label id="hire" for="headcount"><span>Headcount <output id="count" for="headcount">40</output></span>
-    <input id="headcount" type="range" min="0" max="1" step="0.001"></label>
-  <div id="speeds" role="group" aria-label="Speed">
+  <button id="open" aria-expanded="false" aria-controls="panel">Abilities</button>
+  <button id="inside" aria-pressed="false">Look inside</button>
+  <button id="shadow" aria-pressed="false">Follow</button>
+  <button id="home">Recentre</button>
+  <button id="menuOpen">Menu</button>
+  <span id="crumbs"></span>
+</footer>
+<dialog id="menu" aria-label="Menu">
+  <h2>Menu</h2>
+  <div class="row"><button id="scent" aria-pressed="true">Show scent</button><button id="reset">Start over</button></div>
+  <h3>Save code</h3>
+  <p>The game saves itself in this browser. Copy the code to keep a backup or move to another device.</p>
+  <textarea id="code" rows="3" spellcheck="false" aria-label="Save code"></textarea>
+  <div class="row"><button id="copy">Copy code</button><button id="load">Load pasted code</button></div>
+  <h3>Testing tools</h3>
+  <div class="row" id="speeds" role="group" aria-label="Speed">
     <button data-speed="0" aria-pressed="false">Pause</button>
     <button data-speed="1" aria-pressed="true">1×</button>
     <button data-speed="2" aria-pressed="false">2×</button>
     <button data-speed="4" aria-pressed="false">4×</button>
   </div>
-  <div id="tools">
-    <button id="shadow" aria-pressed="false">Follow an ant</button>
-    <button id="scent" aria-pressed="true">Scent</button>
-    <button id="home">Recentre</button>
-    <button id="site">New site</button>
-  </div>
-  <small id="perf"></small>
-</footer>
+  <div class="row"><button id="gift">Add food and soil</button><small id="perf"></small></div>
+  <button id="menuClose">Back to work</button>
+</dialog>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

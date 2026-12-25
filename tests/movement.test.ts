@@ -4,6 +4,7 @@ import { State, World } from '../src/sim/world';
 
 it('keeps ants on the map and out of rocks', () => {
   const w = new World(11);
+  Object.assign(w.traits, { team: true, speed: 2, trunk: true, diggers: 0.2 });
   w.setPopulation(800);
   for (let s = 0; s < 60 / CFG.dt; s++) {
     w.step();
@@ -17,6 +18,7 @@ it('keeps ants on the map and out of rocks', () => {
 
 it('lets no ant get stuck away from home', () => {
   const w = new World(5);
+  Object.assign(w.traits, { team: true, diggers: 0.2 });
   w.setPopulation(400);
   const away = new Float32Array(w.count);
   let worst = 0;

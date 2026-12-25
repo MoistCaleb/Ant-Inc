@@ -93,6 +93,10 @@ A rough second-by-second model that always buys the cheapest thing available giv
 
 The longest wait between purchases is a little over 4 minutes, near the end. An earlier version of
 these prices reached about 18,000 ants in an hour, so housing growth is the most sensitive number.
+An automatic player on the real game (`npm run pace`) reached about 65 ants at 10 minutes and
+170-375 at 20, close to this table, with no wait over two minutes in the first half hour. It had
+bought every breakthrough built so far by minute 30, so the later ones need to fill the second half.
+
 The model assumes fixed job shares and trail efficiency. It covers the five economic lines and the
 breakthroughs, but not combat lines, executive decisions, perks, bosses or real ant movement. The
 swarm prototype must replace those assumptions with measurements. Later runs, helped by Shares,
@@ -148,59 +152,66 @@ Upgrades are the main reward, so they come in five layers with different jobs.
 
 | Layer | Job | How many | Lost at prestige? |
 |---|---|---|---|
-| Ranks | Steady growth, always something to save for | 7 lines, 68 ranks | Yes |
-| Breakthroughs | Change how the swarm behaves | 15 | Yes |
+| Ranks | Steady growth, always something to save for | 5 lines, 48 ranks; combat lines later | Yes |
+| Breakthroughs | Change how the swarm behaves | 6 built, about 12 planned | Yes |
 | Executive decisions | Pick one of two; defines the run | 5 | Yes |
 | Quarterly perks | Random draft of one from three (section 7) | About 30 | Yes |
 | Shares | Permanent head starts and new options | About 15 | No |
 
 Rules for every upgrade:
 
+- **It is a real ant trait.** Each one names its species and a true, checked fact. No invented powers.
+- **It must pay off in the real swarm.** Automated tests measure this; two early ideas failed and
+  were redesigned.
+
 - It states its real effect ("trip time 11.2s to 10.1s"), not just a percentage.
 - Buying it causes something visible within a few seconds.
 - No traps: everything is useful, and choices differ in style, not in strength.
-- Ranks cost food and grow 2.5x each time (onboarding 2.4x, trails 2.7x).
+- Ranks cost food and grow about 2.5x each time.
 
-### Ranks
+### Ranks (built)
 
-| Department | Line | Each rank | Ranks | First cost | What you see |
-|---|---|---|---|---|---|
-| Logistics | Stronger jaws | +25% carry | 10 | 8 | Bigger crumbs |
-| Logistics | Brisk walking policy | +10% speed | 10 | 12 | Faster legs |
-| Human Resources | Faster onboarding | +25% hatch speed | 10 | 6 | More eggs, busier nursery |
-| Facilities | Better shovels | +25% digging | 10 | 10 | Larger soil loads, growing mound |
-| R&D | Clearer trails | +8% trail efficiency | 8 | 20 | Brighter, tighter trails |
-| Security | Thicker shells | +20% health | 10 | 40 | Glossier armour |
-| Security | Sharper bite | +20% damage | 10 | 40 | Larger mandibles |
+| Trait | Species | Each rank | First cost | What you see |
+|---|---|---|---|---|
+| Driver queen | Driver ant | +25% egg laying | 6 | More brood |
+| Zinc-edged jaws | Leafcutter ant | +25% food per load | 8 | Bigger crumbs |
+| Mega-nest diggers | Leafcutter ant | +25% soil per load | 10 | Mound grows faster |
+| Silver stride | Saharan silver ant | +10% speed | 12 | Silver hairs spread over their backs |
+| High-definition antennae | Florida carpenter ant | +35% smell range, +8% food quality | 20 | Finds food from further off |
 
 ### Breakthroughs
 
-Three per department. Each needs the previous one in its department.
+Built:
 
-| Cost | Department | Name | Effect |
+| Cost | Trait | Species | Effect |
 |---|---|---|---|
-| 60 | Logistics | Buddy system | A returning ant leads several nestmates straight to the food |
-| 120 | R&D | Sticky notes | Trails last 50% longer |
-| 300 | Facilities | Digging crews | Diggers work in teams, 50% faster |
-| 600 | Human Resources | Career change | Ants change caste without rehatching |
-| 1,500 | Logistics | Highways | Busy trails wear into roads that speed up ants |
-| 2,500 | Security | Escort duty | Soldiers patrol the busiest trails |
-| 5,000 | R&D | Memo templates | Saved memos re-issue themselves |
-| 8,000 | Logistics | Team lift | Groups haul whole berries, biscuits and beetles |
-| 12,000 | Human Resources | Open plan | Eggs hatch in dramatic batches |
-| 18,000 | Security | Acid | Soldiers fire over the front line |
-| 25,000 | Facilities | Tunnels | Link two points on the map; also rainproof |
-| 40,000 | Human Resources | Internship programme | Newly hatched ants work at double speed for a minute |
-| 60,000 | Security | Hostile takeover team | Captured nests open as branch offices instantly |
-| 90,000 | R&D | Company intranet | A food find is known at every branch office at once |
-| 150,000 | Facilities | Living bridges | Ants link bodies to span gaps; bridge ants return afterwards |
+| 60 | Tandem running | Rock ant | Foragers lead nestmates to food; ants that know the way walk there 50% faster |
+| 220 | Sunbathing | Red wood ant | Brood on the warm mound: hatches twice as fast, 50% more laying |
+| 600 | Social stomach | Most ants | 50% more food per trip, carried in swollen amber bellies |
+| 1,500 | Trunk trails | Leafcutter ant | Worn paths become roads, up to 40% faster |
+| 6,000 | Living bivouac | Army ant | Ants hang in curtains inside the nest: 40% more room |
+| 20,000 | Team haul | Longhorn crazy ant | Six ants carry a giant chunk worth three loads each |
 
-The first branch office does not need an upgrade. Tunnels come before bridges because rain appears
-in the Backyard, while gaps only become central on the Patio.
+Planned. Facts still need checking before they go in the game:
+
+| Trait | Species | Idea |
+|---|---|---|
+| Fungus farm | Leafcutter ants | Steady food with no travel |
+| Aphid herding | Garden ants | Living food sources to guard |
+| Living larders | Honeypot ants | Storage, longer offline earnings |
+| Trap jaws | Trap-jaw ants | Snap attack; fling themselves out of danger |
+| Acid spray | Wood ants | Ranged attack |
+| Exploding workers | Exploding ants | Last-ditch defence that costs an ant |
+| Battlefield medics | Matabele ants | Wounded soldiers carried home and healed |
+| Living doors | Turtle ants | Flat-headed guards block raids |
+| Living bridges and rafts | Army ants, fire ants | Cross gaps; survive floods |
+| Weaver nests | Weaver ants | Outposts sewn from leaves |
+| No-entry signs | Pharaoh ants | Repellent scent marks empty routes |
+| Supercolony | Argentine ants | Branch offices share everything |
 
 ### Executive decisions
 
-Free once a department's three breakthroughs are owned. Choose one; the other is gone for this run.
+Free once a department has enough breakthroughs. Choose one; the other is gone for this run.
 
 | Department | Option A | Option B |
 |---|---|---|

@@ -37,6 +37,19 @@ export const CFG = {
   /** Scent is decayed every N steps to save work. */
   scentEvery: 6,
 
+  /** Pace to food an ant already knows, with Tandem running. In the lab, led ants took 201 s instead of 310 s. */
+  taughtBonus: 1.5,
+
+  digSeconds: 5,
+  /** Extra speed on a fully worn path, with Trunk trails. */
+  roadBonus: 0.4,
+
+  teamSize: 6,
+  /** Each member's share, in normal loads. */
+  teamBonus: 3,
+  teamSpeed: 0.65,
+  teamWait: 10,
+
   sources: 9,
   sourceMinDistance: 32,
   sourceMaxDistance: 102,
