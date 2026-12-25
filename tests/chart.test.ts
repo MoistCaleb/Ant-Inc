@@ -112,12 +112,12 @@ it('lets people we have met run places we have left, one each', () => {
   expect(c.appoint('space', 'drill')).toBe(false);
   const [paid, push, load] = [c.paid, c.world.traits.scaffold, c.world.traits.carry];
   expect(c.appoint('moon', 'drill')).toBe(true);
-  expect(c.paid).toBeCloseTo(paid * 1.08, 0);
+  expect(c.paid).toBeCloseTo(paid + c.dividend * 0.08, 0);
   expect(c.world.traits.scaffold).toBeCloseTo(push * 1.05, 5);
   // The wrong job still helps, just less.
   expect(c.appoint('yard', 'drill')).toBe(true);
   expect(c.managers).toEqual({ yard: 'drill' });
-  expect(c.paid).toBeCloseTo(paid * 1.04, 0);
+  expect(c.paid).toBeCloseTo(paid + c.dividend * 0.04, 0);
   c.appoint('kitchen', 'lou');
   expect(c.world.traits.carry).toBeCloseTo(load * 1.05, 5);
   expect(copy(c).managers).toEqual({ yard: 'drill', kitchen: 'lou' });

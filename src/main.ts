@@ -124,7 +124,7 @@ function boot(): void {
     c.onMemo = openMemo;
     c.onTrouble = (at, over) => {
       const t = TROUBLES[at]!;
-      if (!over) say(`${t.call} Divisions pay ${Math.round(TROUBLE_COST * 100)}% less until it is sorted out.`, 9000);
+      if (!over) say(`${t.call} Divisions pay ${Math.round(TROUBLE_COST * 100)}% less, and goods stop moving through there, until it is sorted out.`, 9000);
       else if (over.ours) say(`${t.done} A bonus of ${fmt(over.food)} food${c.sorted <= LESSONS ? `, and divisions pay ${Math.round(LESSON * 100)}% more for good` : ''}.`, 9000);
       else say(`${BEATS[beatIndex(c.managers[at]!)].who.name} has dealt with it: ${lower(t.title)}. No bonus, but no trip either.`, 7000);
       paint();
@@ -381,7 +381,7 @@ function boot(): void {
     }
     $('troubleGo').hidden = !trouble || trouble.at === w.region;
     $('troubleNews').classList.toggle('bad', !!bad);
-    const trading = colony.chart.length > 2;
+    const { trading } = colony;
     if (trading && traded === false) say('Your places can send each other goods now. See the supply lines on the org chart.', 9000);
     traded = trading;
     $('supplyNews').hidden = !trading;

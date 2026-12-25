@@ -94,7 +94,7 @@ export class Stores {
 
   update(c: Colony): void {
     const w = c.world;
-    const here = c.chart.length > 2 ? c.suppliersOf(w.region).filter((k) => c.trouble?.at !== k).slice(0, 6) : [];
+    const here = c.trading ? c.suppliersOf(w.region).filter((k) => c.trouble?.at !== k).slice(0, 6) : [];
     const ready = document.fonts.check("900 20px 'Big Shoulders Display'");
     // Farther out as the mound grows, a step at a time.
     const far = Math.ceil(w.traits.moundRadius / 3) * 3 + (w.earth ? 11 : 16);

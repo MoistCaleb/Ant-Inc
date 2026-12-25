@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { Colony, LADDER } from '../src/sim/colony';
 import { beatIndex } from '../src/sim/story';
+import { LOAD } from '../src/sim/supply';
 import { LESSON, REWARD, TROUBLE_COST, TROUBLES } from '../src/sim/trouble';
 import type { RegionId } from '../src/sim/config';
 
@@ -31,14 +32,15 @@ it.each(places)('can be sorted out in a few minutes, and not at once: %s', (at) 
   const c = base();
   const paid = c.paid;
   expect(c.bother(at)).toBe(true);
-  expect(c.paid).toBeCloseTo(paid * (1 - TROUBLE_COST), 0);
+  // Its own goods stop as well.
+  expect(c.paid).toBeCloseTo((paid - c.dividend * LOAD) * (1 - TROUBLE_COST), 0);
   expect(c.visit(at)).toBe(true);
   expect(c.scene).toBeDefined();
   const took = sort(c, at);
   expect(c.trouble).toBeUndefined();
   expect(took).toBeGreaterThan(15);
   expect(c.sorted).toBe(1);
-  expect(c.paid).toBeCloseTo(paid * (1 + LESSON), 0);
+  expect(c.paid).toBeCloseTo(paid + c.dividend * LESSON, 0);
   if (c.world.city) expect(c.world.city.taken).toBe(c.world.city.list.length);
 }, 120000);
 

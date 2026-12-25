@@ -87,3 +87,8 @@ it('changes income at once, survives a reload, and shrugs off nonsense', () => {
   expect(c.supply).toBeCloseTo(d.supply);
   expect(copy(c).routes).toEqual(d.routes);
 });
+
+it('starts with the third place, when there is something to arrange', () => {
+  expect(base({ region: 'kitchen', city: undefined, chapter: beatIndex('paw') }).supply).toBe(0);
+  expect(base({ region: 'pantry', city: undefined, chapter: beatIndex('larder') }).supply).toBeCloseTo(2 * LOAD);
+});

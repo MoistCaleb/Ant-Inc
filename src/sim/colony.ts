@@ -184,9 +184,13 @@ export class Colony {
   get supply(): number {
     return this.supplyWith(this.trouble?.at);
   }
+  /** Two places have nothing to arrange between them. */
+  get trading(): boolean {
+    return this.chart.length > 2;
+  }
   /** The same, with one place shut. */
   supplyWith(shut?: RegionId): number {
-    return loads(this.chart, this.office, this.routes, this.office, shut) * LOAD;
+    return this.trading ? loads(this.chart, this.office, this.routes, this.office, shut) * LOAD : 0;
   }
   suppliersOf(at: RegionId): RegionId[] {
     return suppliers(this.chart, this.office, this.routes, at);
