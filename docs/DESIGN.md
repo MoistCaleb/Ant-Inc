@@ -105,14 +105,15 @@ progress while away feels bad and adds little.
 
 ### How an ant thinks
 
-1. Wander outward from the nest, laying a "way home" scent.
+1. Wander outward from the nest, keeping track of the way home by dead reckoning, as real ants do.
 2. On finding food, pick some up and head home, laying a "food this way" scent.
 3. Other ants that smell the food scent tend to follow it to the source.
 4. Scents fade, so exhausted sources are forgotten and shorter routes win naturally.
 5. An alarm scent draws soldiers and scatters workers.
 
-An ant's scent weakens the longer it has been since it left its nest or food. Without this, ants
-can reinforce their own loops and march in circles forever.
+Only ants carrying food lay a trail, and they always know the way home. That rules out ants
+reinforcing their own loops and marching in circles forever. Ants also remember their last good
+source and go straight back to it. About one trip in eight ignores trails and explores.
 
 ### Castes
 

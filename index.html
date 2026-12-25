@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Queen & Co. swarm prototype</title>
+<meta name="claude:search" content="A playable 3D ant colony prototype. Watch low-poly ants leave a nest, find food and form glowing scent trails; set the headcount from 1 to 5,000, drop food on the ground, change speed, or follow one ant. An early build of an incremental, idle ant farm game with a corporate theme.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,500..800&display=swap">
+</head>
+<body>
+<canvas id="view" aria-label="3D view of the ant colony"></canvas>
+<header>
+  <h1>Queen &amp; Co.</h1>
+  <dl>
+    <div><dt>Delivered</dt><dd id="delivered">0</dd></div>
+    <div><dt>Per second</dt><dd id="rate">0</dd></div>
+    <div><dt>Round trip</dt><dd id="trip">–</dd></div>
+    <div><dt>On task</dt><dd id="productive">0%</dd></div>
+  </dl>
+</header>
+<p id="note" role="status">Click the ground to drop food.</p>
+<footer>
+  <label id="hire" for="headcount"><span>Headcount <output id="count" for="headcount">40</output></span>
+    <input id="headcount" type="range" min="0" max="1" step="0.001"></label>
+  <div id="speeds" role="group" aria-label="Speed">
+    <button data-speed="0" aria-pressed="false">Pause</button>
+    <button data-speed="1" aria-pressed="true">1×</button>
+    <button data-speed="2" aria-pressed="false">2×</button>
+    <button data-speed="4" aria-pressed="false">4×</button>
+  </div>
+  <div id="tools">
+    <button id="shadow" aria-pressed="false">Follow an ant</button>
+    <button id="scent" aria-pressed="true">Scent</button>
+    <button id="home">Recentre</button>
+    <button id="site">New site</button>
+  </div>
+  <small id="perf"></small>
+</footer>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

@@ -1,0 +1,114 @@
+import * as THREE from 'three';
+import type { World } from '../sim/world';
+
+/** Ground height. Purely visual: the simulation is flat. */
+export function groundHeight(x: number, z: number): number {
+  const r2 = x * x + z * z;
+  const r = Math.sqrt(r2);
+  const calm = Math.min(1, r / 30);
+  const roll = (Math.sin(x * 0.071 + 1.3) * Math.cos(z * 0.063) + Math.sin((x + z) * 0.037) * 0.8) * 0.9 * calm;
+  const ring = r - 4;
+  return roll + 1.5 * Math.exp(-(ring * ring) / 4) - 0.6 * Math.exp(-r2 / 4);
+}
+
+function hash(x: number, y: number): number {
+  const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+  return s - Math.floor(s);
+}
+
+export class Terrain {
+  readonly mesh: THREE.Mesh;
+  private readonly data: Uint8Array;
+  private readonly wear: Float32Array;
+  private readonly texture: THREE.DataTexture;
+  private readonly glow = { value: 1 };
+
+  constructor(size: number) {
+    const cells = size * size;
+    this.data = new Uint8Array(cells * 2);
+    this.wear = new Float32Array(cells);
+    this.texture = new THREE.DataTexture(this.data, size, size, THREE.RGFormat, THREE.UnsignedByteType);
+    this.texture.magFilter = this.texture.minFilter = THREE.LinearFilter;
+    this.texture.needsUpdate = true;
+
+    const seg = 160;
+    const geo = new THREE.BufferGeometry();
+    const pos: number[] = [];
+    const uv: number[] = [];
+    const col: number[] = [];
+    const idx: number[] = [];
+    const dirt = [new THREE.Color('#b98550'), new THREE.Color('#c6935c'), new THREE.Color('#ad7845')];
+    const lawn = new THREE.Color('#6f9a3e');
+    const mound = new THREE.Color('#8a5a33');
+    const c = new THREE.Color();
+    for (let j = 0; j <= seg; j++)
+      for (let i = 0; i <= seg; i++) {
+        const u = i / seg;
+        const v = j / seg;
+        const x = (u - 0.5) * size;
+        const z = (v - 0.5) * size;
+        const edge = Math.hypot(x, z) + Math.sin(Math.atan2(z, x) * 7) * 4 + hash(i, j) * 5;
+        const green = THREE.MathUtils.smoothstep(edge, 104, 120);
+        pos.push(x, groundHeight(x, z) * (1 - green), z);
+        uv.push(u, v);
+        c.copy(dirt[Math.floor(hash(i, j) * 3)]);
+        c.lerp(mound, 0.75 * Math.exp(-Math.pow(Math.max(0, Math.hypot(x, z) - 4) / 5, 2)));
+        c.lerp(lawn, green);
+        col.push(c.r, c.g, c.b);
+      }
+    for (let j = 0; j < seg; j++)
+      for (let i = 0; i < seg; i++) {
+        const a = j * (seg + 1) + i;
+        const b = a + seg + 1;
+        idx.push(a, b, a + 1, a + 1, b, b + 1);
+      }
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    mat.onBeforeCompile = (s) => {
+      s.uniforms.uTrail = { value: this.texture };
+      s.uniforms.uGlow = this.glow;
+      s.vertexShader = s.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vGround;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGround = uv;');
+      s.fragmentShader = s.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vGround;\nuniform sampler2D uTrail;\nuniform float uGlow;')
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+          vec2 trail = texture2D(uTrail, vGround).rg;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.72, 0.50, 0.27), trail.g * 0.5);`,
+        )
+        .replace(
+          '#include <emissivemap_fragment>',
+          `#include <emissivemap_fragment>
+          totalEmissiveRadiance += vec3(1.0, 0.66, 0.02) * trail.r * 0.3 * uGlow;`,
+        );
+    };
+    this.mesh = new THREE.Mesh(geo, mat);
+    this.mesh.receiveShadow = true;
+  }
+
+  set showScent(on: boolean) {
+    this.glow.value = on ? 1 : 0;
+  }
+
+  /** Copies scent to the graphics card, and wears a path where it persists. */
+  update(world: World, seconds: number): void {
+    const { scent } = world;
+    const fade = Math.pow(0.5, seconds / 60);
+    const gain = seconds * 0.25;
+    for (let i = 0; i < scent.length; i++) {
+      const s = scent[i];
+      const w = Math.min(1, this.wear[i] * fade + s * gain);
+      this.wear[i] = w;
+      this.data[i * 2] = Math.sqrt(s) * 255;
+      this.data[i * 2 + 1] = w * 255;
+    }
+    this.texture.needsUpdate = true;
+  }
+}
