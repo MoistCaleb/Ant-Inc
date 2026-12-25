@@ -23,9 +23,9 @@ const GOLD = '#ffc81f';
 /** Where the launch rail starts, how long each length is, and the way it points, which is south. */
 export const RAIL = { x: 11, from: 45, step: 13.5 };
 /** Everything that is always lit, whatever the time. */
-const glow = () => new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
-const merged = (list: Geo[]) => mergeGeometries(list)!;
-const tube = (a: number[], b: number[], r: number, c: string, sides = 5): Geo => {
+export const glow = () => new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
+export const merged = (list: Geo[]) => mergeGeometries(list)!;
+export const tube = (a: number[], b: number[], r: number, c: string, sides = 5): Geo => {
   const from = new THREE.Vector3(...a);
   const way = new THREE.Vector3(...b).sub(from);
   const g = new THREE.CylinderGeometry(r, r, way.length(), sides).translate(0, way.length() / 2, 0);
@@ -33,7 +33,7 @@ const tube = (a: number[], b: number[], r: number, c: string, sides = 5): Geo =>
   return paint(g.translate(from.x, from.y, from.z), c);
 };
 /** Knocked about a bit. The same corner always moves the same way, so faces stay joined. */
-function rough(geo: Geo, by: number, seed: number): Geo {
+export function rough(geo: Geo, by: number, seed: number): Geo {
   const p = geo.getAttribute('position');
   for (let i = 0; i < p.count; i++) {
     const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
@@ -157,7 +157,7 @@ const LEFT: Partial<Record<Address['trade'], () => Geo[]>> = {
 };
 
 /** Seen from here it is mostly carpet. */
-function earthMap(): THREE.CanvasTexture {
+export function earthMap(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   [c.width, c.height] = [2048, 1024];
   const g = c.getContext('2d')!;

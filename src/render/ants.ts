@@ -362,7 +362,7 @@ export function dress(look: Look, c: Colony): void {
 }
 
 /** How big to draw everybody. On a map of the whole Earth, staff are small and the sea is wide. */
-export const bodySize = (w: World): number => w.traits.size * (w.earth ? 0.46 : w.moon ? 0.72 : w.campus ? 0.8 : 1);
+export const bodySize = (w: World): number => w.traits.size * (w.earth ? 0.46 : w.moon || w.space ? 0.72 : w.campus ? 0.8 : 1);
 
 export class Ants {
   readonly group = new THREE.Group();
@@ -384,8 +384,9 @@ export class Ants {
 
   /** alpha blends between the last two simulation steps, so motion is smooth at any frame rate. */
   update(w: World, alpha: number, cameraDistance: number): void {
-    this.batch.people = !!w.city && !w.moon;
-    if (w.moon || this.batch.look.space.value) this.batch.space = !!w.moon;
+    this.batch.people = !!w.city && !w.moon && !w.space;
+    const suited = !!(w.moon || w.space);
+    if (suited || this.batch.look.space.value) this.batch.space = suited;
     const { t, s } = this.batch;
     const size = bodySize(w);
     for (let i = 0; i < w.count; i++) {
@@ -397,10 +398,10 @@ export class Ants {
       const ax = x + Math.cos(h) * 0.5;
       const az = z + Math.sin(h) * 0.5;
       const went = Math.hypot(x - t[o], z - t[o + 2]);
-      if (w.moon && went < 0.004) {
+      if (suited && went < 0.004) {
         // Nobody stops in mid-air. They come down first.
         if (this.phase[i] > 0) this.phase[i] = this.phase[i] > 6.1 ? 0 : this.phase[i] + 0.18;
-      } else this.phase[i] = (this.phase[i] + (went * (w.moon ? 2.7 : 5.5)) / size) % (Math.PI * 2);
+      } else this.phase[i] = (this.phase[i] + (went * (suited ? 2.7 : 5.5)) / size) % (Math.PI * 2);
       const st = w.state[i];
       t[o] = x;
       t[o + 1] = y;
@@ -410,7 +411,7 @@ export class Ants {
       s[o + 1] = st === State.Inside ? 0 : ((st === State.Patrol ? 1.55 : 1) + ((i * 37) % 17) * 0.012) * size;
       const role = st === State.Patrol ? ROLE.soldier : st === State.Survey ? ROLE.survey : w.isDigger(i) ? ROLE.digger : ROLE.office;
       s[o + 2] = role * 10 + (st === State.CarryHome ? w.cargo[i] + 1 : st === State.Dump && w.load[i] > 0 ? SOIL : 0);
-      s[o + 3] = w.campus || w.moon ? 0 : Math.atan2(groundHeight(ax, az) - y, 0.5);
+      s[o + 3] = w.campus || suited ? 0 : Math.atan2(groundHeight(ax, az) - y, 0.5);
     }
     this.batch.commit(w.count, cameraDistance < 45);
   }
@@ -437,14 +438,14 @@ export class Chunks {
     this.mesh.count = 0;
   }
   update(w: World, alpha: number): void {
-    this.mesh.visible = !w.city || !!w.moon;
+    this.mesh.visible = !w.city || !!w.moon || !!w.space;
     this.bosses.visible = !this.mesh.visible;
     const d = new THREE.Object3D();
     const chunks = w.hauls.filter((g) => !g.who);
     chunks.forEach((g, n) => {
       const x = g.px + (g.x - g.px) * alpha;
       const z = g.py + (g.y - g.py) * alpha;
-      d.position.set(x, groundHeight(x, z) + (g.moving ? (w.campus || w.moon ? 1.9 : 1.15) : 0.8) * bodySize(w), z);
+      d.position.set(x, groundHeight(x, z) + (g.moving ? (w.campus || w.moon || w.space ? 1.9 : 1.15) : 0.8) * bodySize(w), z);
       d.scale.setScalar(bodySize(w));
       d.rotation.set(0.4, -g.h, 0.2);
       d.updateMatrix();

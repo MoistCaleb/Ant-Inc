@@ -4,7 +4,7 @@ import { State } from './state';
 import type { Source, World } from './world';
 
 /** Some addresses matter more than others. */
-export type Trade = 'shop' | 'office' | 'fire' | 'police' | 'tv' | 'exchange' | 'hall' | 'town' | 'farm' | 'fort' | 'air' | 'land' | 'print' | 'accounts' | 'hr' | 'it' | 'legal' | 'research' | 'cheese' | 'ice' | 'lander' | 'dish' | 'garage' | 'dairy';
+export type Trade = 'shop' | 'office' | 'fire' | 'police' | 'tv' | 'exchange' | 'hall' | 'town' | 'farm' | 'fort' | 'air' | 'land' | 'print' | 'accounts' | 'hr' | 'it' | 'legal' | 'research' | 'cheese' | 'ice' | 'lander' | 'dish' | 'garage' | 'dairy' | 'world' | 'planet' | 'mound' | 'hangar' | 'depot';
 
 export interface Address {
   id: number;

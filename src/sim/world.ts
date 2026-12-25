@@ -9,6 +9,7 @@ import { Country } from './country';
 import { Earth } from './earth';
 import { Campus } from './campus';
 import { Moon } from './moon';
+import { Space } from './space';
 import { Rng } from './rng';
 import { State } from './state';
 import { Bugs, type Bug, type BugKind } from './bugs';
@@ -103,6 +104,13 @@ export interface Traits {
   armour: boolean;
   compass: boolean;
   squeak: boolean;
+  /** Among the planets: gardens, wings, comet traps, queens, doors, and being hard to swallow. */
+  garden: number;
+  wings: boolean;
+  trap: boolean;
+  queens: boolean;
+  plug: boolean;
+  thorns: boolean;
   /** Pace at sea, and what overseas pays. */
   freight: number;
   /** What a city pays. */
@@ -222,7 +230,7 @@ export class World {
   readonly rocks: Rock[] = [];
   readonly hauls: Haul[] = [];
   readonly traits: Traits = {
-    assembly: 1, reserve: false, email: false, naps: false, shredder: false, glide: false, drill: 1, bubble: false, hop: false, moonlight: false, armour: false, compass: false, squeak: false, carry: 1, speed: 1, dig: 1, smell: 1, washout: 1, value: 1, tandem: false, trunk: false, team: false, diggers: 0, soldiers: 0, power: 1, acid: false, snap: false, medics: false, bomb: false, mob: 1, counting: false, marks: false, alarm: false, grip: 1, sting: 1, size: 1, neck: 1, swarm: false, raft: false, propaganda: false, squad: 1, scaffold: 1, budding: false, shorts: false, quorum: false, candidates: false, stitched: false, links: false, union: false, gardens: false, drivers: false, antifreeze: false, freight: 1, honey: 1,
+    assembly: 1, reserve: false, email: false, naps: false, shredder: false, glide: false, drill: 1, bubble: false, hop: false, moonlight: false, armour: false, compass: false, squeak: false, garden: 1, wings: false, trap: false, queens: false, plug: false, thorns: false, carry: 1, speed: 1, dig: 1, smell: 1, washout: 1, value: 1, tandem: false, trunk: false, team: false, diggers: 0, soldiers: 0, power: 1, acid: false, snap: false, medics: false, bomb: false, mob: 1, counting: false, marks: false, alarm: false, grip: 1, sting: 1, size: 1, neck: 1, swarm: false, raft: false, propaganda: false, squad: 1, scaffold: 1, budding: false, shorts: false, quorum: false, candidates: false, stitched: false, links: false, union: false, gardens: false, drivers: false, antifreeze: false, freight: 1, honey: 1,
     moundRadius: 5,
     crowd: 1,
   };
@@ -295,6 +303,10 @@ export class World {
     return this.city instanceof Campus ? this.city : undefined;
   }
 
+  /** Or everything else. */
+  get space(): Space | undefined {
+    return this.city instanceof Space ? this.city : undefined;
+  }
   /** Or the Moon. */
   get moon(): Moon | undefined {
     return this.city instanceof Moon ? this.city : undefined;
@@ -319,7 +331,8 @@ export class World {
     }
     else if (region === 'country') this.chartLand();
     else if (region === 'earth') this.chartEarth();
-    else if (region === 'moon') this.chartMoon();
+    else if (region === 'moon') this.chartMoon(new Moon(this));
+    else if (region === 'space') this.chartMoon(new Space(this));
     else this.placeRocks();
     this.reveal(0, 0, CFG.firstView);
     // A few crumbs by the door, so even a single ant finds something soon.
@@ -407,9 +420,8 @@ export class World {
     }
   }
 
-  /** Craters, with ridges and boulders between them. */
-  private chartMoon(): void {
-    const moon = new Moon(this);
+  /** Craters or planets, with ridges and boulders, or asteroids, between them. */
+  private chartMoon(moon: Moon | Space): void {
     this.city = moon;
     for (const a of moon.list) this.rocks.push({ x: a.x, y: a.y, r: moon.radius, thing: 'building' });
     const dice = new Rng(this.seed ^ 0x1007);

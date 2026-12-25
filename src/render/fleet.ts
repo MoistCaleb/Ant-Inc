@@ -412,3 +412,169 @@ export function mite(): THREE.BufferGeometry[] {
   out.push(wedge(-4, 17, 1.4, 2.1, 0.4), wedge(-7.6, 15.6, -2.4, 1.4, 1.5), wedge(-1, 16.5, -3, 1.1, 2.4), ...[[-3.2, 17.8, 2.6], [-4.8, 17.8, 1], [-7.2, 16.2, -2]].map(([x, y, z]) => blob(0.42, 1, 0.5, 1, x, y, z, '#c98a1f')));
   return out;
 }
+
+/** Nobody asked. Swims with the whole back half. */
+export function whale(): THREE.BufferGeometry[] {
+  const [blue, pale, dark] = ['#3b5fa8', '#dfe9f7', '#2a4480'];
+  const swim = (x: number): [number, number] => [0, Math.max(0, -x - 2) * 0.16];
+  return [
+    part(new THREE.IcosahedronGeometry(3.6, 2).scale(1.55, 0.95, 1.05).translate(1.4, 5.4, 0), col(blue)), part(new THREE.IcosahedronGeometry(3.4, 2).scale(1.5, 0.75, 1.02).translate(1.8, 4.3, 0), col(pale)),
+    part(new THREE.IcosahedronGeometry(2.4, 1).scale(1.6, 0.8, 0.9).translate(-4.4, 5.8, 0), col(blue), swim), part(stick(v(-6, 6, 0), v(-10, 7.6, 0), 1), col(blue), swim),
+    ...[-1, 1].flatMap((s) => [
+      part(new THREE.IcosahedronGeometry(1.6, 1).scale(0.8, 0.2, 1.5).rotateY(s * 0.6).translate(-11, 7.9, s * 1.7), col(dark), swim), part(new THREE.IcosahedronGeometry(1.7, 1).scale(0.7, 0.22, 1.6).rotateY(s * 0.5).rotateX(s * 0.45).translate(1, 3.2, s * 4.6), col(dark)),
+      blob(0.42, 1, 1, 0.6, 4.9, 5.3, s * 3.05, '#15110e'), blob(0.14, 1, 1, 1, 5.1, 5.5, s * 3.3, '#ffffff', 0), part(stick(v(4.2, 3.9, s * 3.25), v(6.6, 4.5, s * 1.9), 0.13), col(dark)), blob(0.5, 1, 0.6, 0.4, 4.1, 4.4, s * 3.25, '#f0a0b0', 1),
+    ]),
+    // Grooves under the chin.
+    ...[-1.4, -0.5, 0.5, 1.4].map((z) => part(stick(v(6.1, 3.1, z * 0.7), v(-1, 1.85, z), 0.12), col('#a9bddb'))),
+    // A hat for the blowhole, and constellations.
+    ...bowl(1.3, 1.6, 9, 0), blob(0.35, 1, 1.4, 1, 1.6, 8.9, 0, '#bfeaff'), blob(0.25, 1, 1, 1, 1.2, 9.4, 0.2, '#ffffff', 0),
+    ...[[-1.4, 8.4, 1.2], [-0.4, 8.35, -1.7], [3.6, 8.2, 1], [4.4, 7.7, -1.2], [-3, 7.5, 0.7], [-2.2, 7.5, 2.1], [0.6, 7.6, 2.7], [3, 7.6, -2.4], [-4.8, 7.6, -0.3]].map(([x, y, z], k) => blob(0.2 + (k % 3) * 0.08, 1, 1, 1, x, y, z, k % 4 ? '#ffffff' : '#ffd24a', 0)),
+  ];
+}
+
+/** One careful owner. Has been meaning to turn round. */
+export function roadster(): THREE.BufferGeometry[] {
+  const [red, deep, chrome, dark] = ['#d8231f', '#a81714', '#dfe5e9', '#1a1c20'];
+  return [
+    part(new THREE.CapsuleGeometry(1.7, 7.4, 4, 12).rotateZ(Math.PI / 2).scale(1, 0.62, 1.25).translate(0, 2.5, 0), col(red)), box(4.2, 0.7, 3.7, 3, 3.25, 0, red), box(2.6, 0.9, 3.7, -3.6, 3.3, 0, red), box(3.6, 0.5, 3, -0.6, 3.35, 0, dark), box(9.6, 0.16, 4.3, 0, 2.5, 0, chrome), box(0.7, 1.5, 2.9, -2.1, 3.9, 0, '#f0e2c4'),
+    ...[-3.3, 3.3].flatMap((x) => [-1.95, 1.95].flatMap((z) => [part(new THREE.CylinderGeometry(1.2, 1.2, 0.8, 14).rotateX(Math.PI / 2).translate(x, 1.25, z), col(dark)), part(new THREE.CylinderGeometry(0.7, 0.7, 0.86, 10).rotateX(Math.PI / 2).translate(x, 1.25, z), col(chrome))])),
+    ...[-1, 1].flatMap((s) => [blob(0.45, 0.7, 1, 1, 5, 2.9, s * 1.35, '#fff6cf'), blob(0.3, 0.6, 1, 1, -5.1, 2.9, s * 1.4, '#ff6a4a'), part(stick(v(1.2, 3.5, s * 1.6), v(0.7, 5, s * 1.45), 0.1), col(chrome))]), part(stick(v(0.7, 5, -1.45), v(0.7, 5, 1.45), 0.1), col(chrome)), box(0.08, 1.2, 2.8, 0.95, 4.25, 0, '#a9d8ea'),
+    // The billionaire, one arm out of the window.
+    part(new THREE.CylinderGeometry(0.75, 0.68, 1.9, 8).translate(-1.1, 4.6, 0.75), col('#f7f7f4')), box(0.1, 1, 0.55, -0.4, 4.7, 0.75, dark), blob(0.62, 1, 1.05, 1, -1.1, 6.3, 0.75, '#eab08e'), blob(0.68, 1, 0.55, 1, -1.25, 6.8, 0.75, '#4a2f1e'), box(0.12, 0.24, 1, -0.5, 6.4, 0.75, dark), ...bowl(1.1, -1.1, 6.4, 0.75), part(stick(v(-1, 5.1, 1.4), v(-0.6, 4.1, 2.3), 0.22), col('#f7f7f4')), part(stick(v(-0.6, 4.1, 2.3), v(0.6, 4, 2.4), 0.2), col('#f7f7f4')), part(new THREE.TorusGeometry(0.55, 0.09, 5, 12).rotateY(Math.PI / 2 - 0.3).translate(0.3, 4.4, 0.75), col(dark)),
+    // Best Human, nine years running. He was on the panel.
+    part(new THREE.CylinderGeometry(0.62, 0.2, 1, 9).translate(-1.1, 5.2, -0.85), col('#ffc81f')), box(0.6, 0.9, 0.6, -1.1, 4.3, -0.85, '#5b3018'), ...[-1, 1].map((s) => part(new THREE.TorusGeometry(0.3, 0.08, 4, 9).rotateY(Math.PI / 2).translate(-1.1, 5.3, -0.85 + s * 0.65), col('#ffc81f'))),
+    // A surfboard. There has been no surf.
+    part(new THREE.CapsuleGeometry(0.75, 6.6, 3, 10).scale(1, 1, 0.16).rotateZ(1.2).translate(-3.6, 5.6, -1.6), col('#ffd24a')), part(new THREE.CapsuleGeometry(0.16, 6.8, 3, 6).rotateZ(1.2).translate(-3.6, 5.6, -1.6), col('#1f7a8c')), part(stick(v(-4.4, 3.4, -1.6), v(-4.4, 5.2, -1.6), 0.14), col(chrome)),
+    part(new THREE.CylinderGeometry(0.3, 0.42, 0.9, 8).rotateZ(Math.PI / 2).translate(-5.6, 1.8, 1), col(chrome)), box(3.2, 0.12, 0.6, 3, 3.65, 0, deep),
+  ];
+}
+
+/** One termite in a hard hat, facing +x. */
+function son(x: number, z: number, size: number, phase: number, vest: string): THREE.BufferGeometry[] {
+  const [pale, band, head, dark] = ['#f3e6cb', '#d9bd8c', '#c98a3c', '#5b3018'];
+  const out = [
+    ...[0, 1, 2, 3].map((k) => blob(1.75 - Math.abs(k - 1.2) * 0.24, 0.72, 0.95, 1, -1.2 - k * 1.05, 2.3, 0, pale, 1)), ...[0, 1, 2].map((k) => part(new THREE.TorusGeometry(1.56 - k * 0.14, 0.13, 4, 14).rotateY(Math.PI / 2).translate(-1.75 - k * 1.05, 2.3, 0), col(band))),
+    blob(1.15, 1, 1, 1, 0.5, 2.4, 0, vest), box(0.5, 1.5, 0.12, 0.55, 2.6, 1.12, '#fff3a0'), box(0.5, 1.5, 0.12, 0.55, 2.6, -1.12, '#fff3a0'), part(new THREE.TorusGeometry(1.2, 0.2, 5, 14).rotateY(Math.PI / 2).translate(-0.4, 2.3, 0), col(dark)), box(0.6, 0.8, 0.4, -0.4, 1.7, 1.25, '#8a5426'), part(stick(v(-0.4, 1.7, 1.5), v(-0.4, 3, 1.55), 0.1), col('#8b9197')),
+    blob(1.2, 1.1, 0.95, 1, 2.3, 2.9, 0, head), ...[-1, 1].flatMap((s) => [part(stick(v(3.2, 2.5, s * 0.6), v(4.2, 2.3, s * 0.15), 0.24), col(dark)), blob(0.18, 1, 1, 1, 3.2, 3.3, s * 0.62, '#15110e', 1), part(stick(v(2.9, 3.6, s * 0.5), v(4.4, 4.6, s * 1.3), 0.09), col(head)), ...[0.4, 0.8].map((t) => blob(0.16, 1, 1, 1, 2.9 + 1.5 * t, 3.6 + t, s * (0.5 + 0.8 * t), pale, 0))]),
+    part(new THREE.SphereGeometry(1.15, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2).translate(2.1, 3.5, 0), col('#ffc81f')), part(new THREE.CylinderGeometry(1.45, 1.45, 0.16, 12).translate(2.25, 3.5, 0), col('#e0a81f')), box(2, 0.25, 0.35, 2.1, 4.6, 0, '#e0a81f'),
+  ];
+  for (let k = 0; k < 3; k++) for (const s of [-1, 1]) {
+    const at = 1.2 - k * 0.85;
+    const step = (_x: number, y: number): [number, number] => [phase + (k + (s > 0 ? 1 : 0)) * Math.PI, Math.max(0, 1 - y / 2) * 1.5];
+    out.push(part(stick(v(at, 2, s * 0.8), v(at + (1 - k) * 0.5, 1.6, s * 1.9), 0.22), col(head), step), part(stick(v(at + (1 - k) * 0.5, 1.6, s * 1.9), v(at + (1 - k) * 0.9, 0.1, s * 2.3), 0.18), col(head), step));
+  }
+  return out.map((g) => g.scale(size, size, size).translate(x, 0, z));
+}
+
+/** Mound & Sons. These are some of the sons. */
+export function termites(): THREE.BufferGeometry[] {
+  return [
+    ...son(1.4, 0, 1.3, 0, '#e2551d'), ...son(-1.6, -5, 0.95, 1.2, '#1f7a8c'), ...son(-2.4, 5, 1, 2.4, '#e2551d'), ...son(-7, 0.6, 0.85, 3.5, '#1f7a8c'),
+    // A barrow of wet mud, and the plans.
+    part(new THREE.CylinderGeometry(1.7, 1, 1.5, 4).rotateY(Math.PI / 4).scale(1.3, 1, 1).translate(9.6, 2.2, 0), col('#2f8f6b')), blob(1.35, 1.25, 0.6, 1, 9.6, 3, 0, '#7a5230', 1), part(new THREE.CylinderGeometry(0.75, 0.75, 0.4, 12).rotateX(Math.PI / 2).translate(11.6, 0.8, 0), col('#17181b')), ...[-1, 1].flatMap((s) => [part(stick(v(11.6, 0.8, s * 0.35), v(6, 2.9, s * 1.1), 0.14), col('#8a5426')), part(stick(v(8.6, 1.6, s * 0.8), v(8.3, 0.1, s * 0.9), 0.14), col('#33383d'))]), part(stick(v(10, 3, 0.4), v(9, 5.6, 0.9), 0.12), col('#8a5426')), box(0.7, 0.9, 0.1, 9, 5.8, 0.9, '#8b9197'),
+    part(new THREE.CylinderGeometry(0.32, 0.32, 3.2, 8).rotateX(Math.PI / 2).translate(-2.6, 4.9, 5), col('#6fa8dc')),
+  ];
+}
+
+/** Two weeks, half board. */
+export function saucer(): THREE.BufferGeometry[] {
+  const [steel, dark, green] = ['#cfd8de', '#6f7d88', '#7ccf4a'];
+  const guest = (x: number, z: number, shirt: string) => [
+    part(new THREE.CylinderGeometry(0.5, 0.62, 1.3, 8).translate(x, 6.1, z), col(shirt)), ...[0, 1, 2, 3, 4].map((k) => blob(0.14, 1, 1, 1, x + Math.cos(k * 1.3) * 0.56, 5.8 + (k % 3) * 0.3, z + Math.sin(k * 1.3) * 0.56, '#fff6cf', 0)), blob(0.72, 1, 1, 1, x, 7.4, z, green, 1),
+    ...[-1, 1].map((s) => blob(0.24, 0.6, 1.3, 0.9, x + 0.62, 7.45, z + s * 0.28, '#111318', 1)), part(new THREE.CylinderGeometry(1.05, 1.15, 0.12, 12).translate(x - 0.05, 7.9, z), col('#ecc866')), part(new THREE.CylinderGeometry(0.5, 0.62, 0.5, 10).translate(x - 0.05, 8.2, z), col('#ecc866')), part(new THREE.CylinderGeometry(0.64, 0.64, 0.16, 10).translate(x - 0.05, 8.03, z), col('#c4262e')),
+  ];
+  return [
+    part(new THREE.CylinderGeometry(3.2, 7, 1.5, 24).translate(0, 4.75, 0), col(steel)), part(new THREE.CylinderGeometry(7, 7, 0.4, 24).translate(0, 3.8, 0), col('#c4262e')), part(new THREE.CylinderGeometry(7, 3, 1.4, 24).translate(0, 2.9, 0), col(dark)), part(new THREE.CylinderGeometry(2.9, 2.9, 0.4, 18).translate(0, 5.5, 0), col('#4a5661')),
+    ...Array.from({ length: 12 }, (_, k) => blob(0.38, 1, 1, 1, Math.cos((k / 12) * Math.PI * 2) * 6.5, 4.15, Math.sin((k / 12) * Math.PI * 2) * 6.5, k % 2 ? '#ffd24a' : '#7dffb0', 1)),
+    ...guest(0.7, 0.95, '#e2551d'), ...guest(0.3, -1, '#1f7a8c'), part(new THREE.TorusGeometry(2.75, 0.16, 5, 24).rotateX(Math.PI / 2).translate(0, 5.75, 0), col('#ffffff')),
+    // The dome is only its ribs, so you can see who is in it.
+    ...[0, 1, 2].map((k) => part(new THREE.TorusGeometry(2.8, 0.08, 4, 18, Math.PI).scale(1, 1.25, 1).rotateY((k * Math.PI) / 3 + 0.5).translate(0, 5.7, 0), col('#dff6ff'))),
+    // A deckchair, a rubber ring, and the beam.
+    ...[-1, 1].flatMap((s) => [part(stick(v(-6.2, 4.7, s * 0.9 + 1), v(-3.4, 6.9, s * 0.9 + 1), 0.13), col('#a8743f')), part(stick(v(-3.6, 4.9, s * 0.9 + 1), v(-5.4, 6.5, s * 0.9 + 1), 0.13), col('#a8743f'))]), ...[0, 1, 2, 3].map((k) => part(new THREE.BoxGeometry(3.2, 0.1, 0.42).rotateZ(0.66).translate(-4.75, 5.95, 0.34 + k * 0.44), col(k % 2 ? '#ffffff' : '#1f4e8c'))),
+    ...[0, 1, 2, 3, 4, 5, 6, 7].map((k) => part(new THREE.TorusGeometry(1.05, 0.36, 6, 4, Math.PI / 4).rotateZ((k * Math.PI) / 4).rotateX(Math.PI / 2 - 0.25).translate(-1.4, 5, -4.6), col(k % 2 ? '#ffffff' : '#e23b30'))),
+    ...[0, 1, 2].map((k) => part(new THREE.TorusGeometry(1.5 + k * 0.55, 0.13, 4, 20).rotateX(Math.PI / 2).translate(0, 1.7 - k * 0.75, 0), col('#b6ff7a'))), part(new THREE.CylinderGeometry(1.5, 1.5, 0.3, 16).translate(0, 2.15, 0), col('#eaffb8')),
+  ];
+}
+
+/** Sorry we missed you. */
+export function parcels(): THREE.BufferGeometry[] {
+  const [card, tape, dark, orange] = ['#c99a62', '#efe0c0', '#26292d', '#f07f1f'];
+  const one = (x: number, y: number, z: number, size: number, turn: number, w: number, h: number) => {
+    const out = [
+      blob(1.3, 1.2, 0.55, 1, 0, 0, 0, '#e9ecee'), box(1.6, 0.18, 1.34, 0, 0.55, 0, orange), part(new THREE.CylinderGeometry(0.4, 0.4, 0.3, 10).rotateZ(Math.PI / 2).translate(1.45, 0, 0), col(dark)), blob(0.2, 1, 1, 1, 1.62, 0, 0, '#e0322b', 1),
+      ...[-1, 1].flatMap((p) => [-1, 1].flatMap((q) => [part(stick(v(p * 0.7, 0.1, q * 0.6), v(p * 2.1, 0.5, q * 1.9), 0.2), col(dark)), part(new THREE.CylinderGeometry(0.18, 0.18, 0.5, 6).translate(p * 2.1, 0.7, q * 1.9), col(dark)), part(new THREE.BoxGeometry(2.7, 0.08, 0.3).rotateY(p * q * 0.7 + p).translate(p * 2.1, 0.98, q * 1.9), col('#59626f')), part(new THREE.TorusGeometry(1.35, 0.09, 4, 14).rotateX(Math.PI / 2).translate(p * 2.1, 0.9, q * 1.9), col(orange))])),
+      ...[-1, 1].map((s) => part(stick(v(0, -0.4, s * 0.7), v(0, -1.1, s * w * 0.36), 0.13), col(dark))),
+      box(w, h, w * 0.85, 0, -1.1 - h / 2, 0, card), box(w + 0.04, h + 0.04, 0.35, 0, -1.1 - h / 2, 0, tape), box(0.06, h * 0.4, w * 0.35, w / 2 + 0.03, -1.1 - h * 0.6, w * 0.2, '#ffffff'),
+    ];
+    return out.map((g) => g.rotateY(turn).scale(size, size, size).translate(x, y, z));
+  };
+  return [
+    ...one(1.6, 5.6, 0, 1.2, 0, 2.8, 2.2), ...one(-3.6, 8, -3.4, 0.85, 0.35, 2, 2.6), ...one(-3.4, 6.4, 3.8, 0.9, -0.3, 3, 1.3),
+    // The card.
+    part(new THREE.BoxGeometry(0.1, 1.9, 2.8).rotateZ(-0.35).translate(5.4, 3, 0), col('#ffffff')), part(new THREE.BoxGeometry(0.13, 0.5, 2.8).rotateZ(-0.35).translate(5.64, 3.66, 0), col('#c4262e')), ...[0, 1].map((k) => part(new THREE.BoxGeometry(0.13, 0.14, 2).rotateZ(-0.35).translate(5.4 - k * 0.15, 3 - k * 0.42, 0), col('#59626f'))), part(stick(v(3.6, 5, 0), v(5.7, 4, 0), 0.1), col(dark)),
+  ];
+}
+
+/** Has been following the smell since the lawn. The front is mostly nose. */
+export function anteater(): THREE.BufferGeometry[] {
+  const [fur, dark, pale, claw] = ['#6d6480', '#221d33', '#efe9f7', '#f3e6cb'];
+  const wag = (x: number): [number, number] => [0, Math.max(0, -x - 9) * 0.12];
+  // The stripe they all have, from the chin back over the shoulder, edged in white.
+  const striped = (g: THREE.BufferGeometry) => {
+    const [p, c] = [g.getAttribute('position'), g.getAttribute('color')];
+    for (let i = 0; i < p.count; i += 3) {
+      const [x, y, z] = [0, 1, 2].map((k) => (p.getComponent(i, k) + p.getComponent(i + 1, k) + p.getComponent(i + 2, k)) / 3);
+      const off = Math.abs(y - (10.4 + (x + 4) * 0.27));
+      const wide = Math.max(0, x + 5) * 0.17;
+      if (Math.abs(z) < 1.5 || off > wide + 0.55) continue;
+      const paint = col(off < wide ? dark : pale);
+      for (let k = 0; k < 3; k++) c.setXYZ(i + k, paint.r, paint.g, paint.b);
+    }
+    return g;
+  };
+  const out = [
+    striped(blob(6, 1.35, 0.92, 0.92, -2.5, 11.4, 0, fur, 4)), striped(blob(5, 1.05, 1.02, 0.95, 4.2, 12.2, 0, fur, 4)), part(stick(v(6.4, 13, 0), v(11.4, 12.4, 0), 3), col(fur)), blob(2.9, 1.2, 1, 0.95, 11.6, 12.6, 0, fur, 2),
+    // The nose, and then some more of the nose.
+    part(new THREE.CylinderGeometry(0.85, 2.3, 9.5, 12).rotateZ(-Math.PI / 2 - 0.3).translate(17.2, 11, 0), col('#857b9a')), blob(0.95, 1, 1, 1, 21.8, 9.6, 0, dark), ...[-1, 1].map((s) => blob(0.2, 1, 1, 1, 22.6, 9.9, s * 0.4, '#000000', 0)),
+    part(stick(v(22, 9, 0), v(24.6, 6, 0.4), 0.36), col('#e8788a')), part(stick(v(24.6, 6, 0.4), v(25.6, 3, 0.2), 0.32), col('#e8788a')), part(stick(v(25.6, 3, 0.2), v(28, 1.6, -0.6), 0.28), col('#e8788a')), blob(0.45, 1.3, 0.8, 1, 28.3, 1.6, -0.7, '#e8788a'),
+    // Somebody is stuck to it.
+    ...[0, 0.42, 0.85].map((x, k) => blob(0.34, 1, 0.9, 0.9, 25.9 + x, 3.8 - k * 0.1, 0.5, '#4a2f28', 0)),
+    ...[-1, 1].flatMap((s) => [blob(0.5, 1, 1, 0.7, 13.6, 13.2, s * 2.15, '#0f0b16'), blob(0.17, 1, 1, 1, 13.9, 13.5, s * 2.45, '#ffffff', 0), blob(1, 0.6, 1, 0.5, 10, 14.7, s * 2.1, dark)]),
+    // Napkin. It has been tucked in since the kitchen.
+    part(new THREE.CylinderGeometry(3, 3.2, 1.3, 16, 1, true).rotateZ(Math.PI / 2 - 0.1).translate(8.8, 12.6, 0), col('#ffffff')), part(new THREE.BoxGeometry(0.3, 6.6, 6).rotateZ(-0.35).translate(9.6, 7.9, 0), col('#ffffff')), ...[-2, 0, 2].map((z) => part(new THREE.BoxGeometry(0.36, 6.62, 0.6).rotateZ(-0.35).translate(9.62, 7.9, z), col('#d8324a'))), ...[-1, 1].map((k) => part(new THREE.BoxGeometry(0.4, 0.6, 6.02).rotateZ(-0.35).translate(9.62 + k * 0.6, 7.9 + k * 1.7, 0), col('#d8324a'))),
+    // A bowler.
+    part(new THREE.SphereGeometry(2.1, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 1.05, 1).translate(11, 15.2, 0), col('#17141f')), part(new THREE.CylinderGeometry(3.1, 3.1, 0.3, 18).translate(11, 15.2, 0), col('#17141f')), part(new THREE.CylinderGeometry(2.16, 2.16, 0.7, 16).translate(11, 15.7, 0), col('#c4262e')),
+  ];
+  // The tail is a hedge.
+  out.push(part(stick(v(-9, 11, 0), v(-22, 9, 0), 1.6), col(fur), wag));
+  for (let k = 0; k < 84; k++) {
+    const t = ((k * 37) % 84) / 84;
+    const round = k * 2.39996;
+    const fat = Math.sin(Math.PI * (0.18 + t * 0.72));
+    const long = (5.2 + ((k * 13) % 7) * 0.45) * (0.6 + fat * 0.6);
+    // Every hair points back and out, and the lower ones hang.
+    const away = v(-0.95 - t * 0.5, Math.sin(round) * 0.85 - 0.3, Math.cos(round) * 0.6).normalize();
+    const root = v(-8.6 - t * 12.5, 11 - t * 1.6, 0);
+    const hair = new THREE.ConeGeometry(1.25, long, 4).translate(0, long / 2 - 0.4, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(v(0, 1, 0), away)).translate(root.x, root.y, root.z);
+    out.push(part(hair, col([dark, '#4a4160', fur, '#393050'][k % 4]), wag));
+  }
+  // Walks on its knuckles, to keep the claws nice.
+  for (const s of [-1, 1]) for (const [k, x] of [5.8, -6].entries()) {
+    const phase = (k + (s > 0 ? 1 : 0)) % 2 ? Math.PI : 0;
+    const step = (_x: number, y: number): [number, number] => [phase, Math.max(0, 1 - y / 10) * 3];
+    out.push(part(new THREE.CylinderGeometry(2.2, 1.6, 9, 9).translate(x, 5.4, s * 3.6), col(k ? fur : pale), step), part(new THREE.CylinderGeometry(1.95, 1.8, 1.7, 9).translate(x, 3, s * 3.6), col(dark), step), blob(1.9, 1.25, 0.7, 1, x + 0.6, 1.3, s * 3.6, k ? dark : fur, 1));
+    for (const c of [-1, 0, 1]) out.push(part(new THREE.ConeGeometry(0.45, k ? 1.6 : 3.6, 5).rotateZ(k ? -1.6 : -2.1).translate(x + (k ? 3 : 3.6), k ? 0.7 : 1.1, s * 3.6 + c * 1.05), col(claw), step));
+  }
+  // It has been standing in front of the stars for so long that some have stuck.
+  for (let k = 0; k < 46; k++) {
+    const a = k * 2.39996;
+    const up = 0.96 - (k / 46) * 1.05;
+    const r = Math.sqrt(1 - up * up);
+    const front = k % 3 === 0;
+    const [cx, cy, sx, sy, sz] = front ? [4.2, 12.2, 5.3, 5.15, 4.8] : [-2.5, 11.4, 8.15, 5.6, 5.6];
+    const [x, y, z] = [cx + Math.cos(a) * r * sx, cy + up * sy, Math.sin(a) * r * sz];
+    const big = k % 7 === 0;
+    out.push(part(new THREE.IcosahedronGeometry(big ? 0.4 : 0.18 + (k % 4) * 0.05, 0).translate(x, y, z), col(k % 5 === 0 ? '#ffd24a' : '#ffffff')));
+  }
+  return out;
+}

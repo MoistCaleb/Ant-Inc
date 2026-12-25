@@ -33,6 +33,13 @@ function explore(c: Colony): void {
     const go = earth.list.filter((a) => a.state === 'shut' && earth.reachable(a) && w.isKnown(a.dx, a.dy) && !earth.cold(a.y) && earth.members(earth.on[a.id]).filter((k) => k.state !== 'ours').length === 1)[0];
     if (go) earth.pick(go);
   }
+  if (w.space && w.space.charter && !process.env.IDLE) {
+    // Shipyards first, a fort in the middle, and mines once there is little left to land on.
+    const { space } = w;
+    const ours = space.list.filter((a) => a.state === 'ours');
+    ours.forEach((a, k) => space.assign(a, space.taken > 21 ? 0 : a.trade === 'planet' ? 0 : k % 6 === 5 ? 2 : 1));
+  }
+  if (w.space?.streak && !process.env.IDLE) w.space.grab();
   if (w.moon) {
     // Rail whenever there is any left to lay, otherwise staff for the crust, as a person in a hurry would.
     const { moon } = w;

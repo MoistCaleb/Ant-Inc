@@ -314,6 +314,57 @@ const MOONSOIL = `
           vec3 cheese0 = mix(vec3(0.78, 0.50, 0.12), vec3(0.92, 0.68, 0.24), drift(vPlace * 0.9)) * (0.9 + luck(floor(vPlace * 3.0)) * 0.16);
           diffuseColor.rgb = mix(cheese0, regolith(vPlace), smoothstep(-2.5, 2.0, rim));`;
 
+/** Space, folded. Stars, a bit of weather, dotted lines where things go round, and creases where Legal put their thumb. */
+export const FOLDED = `
+float fluke(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float haze(vec2 p) {
+  vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(fluke(i), fluke(i + vec2(1.0, 0.0)), f.x), mix(fluke(i + vec2(0.0, 1.0)), fluke(i + 1.0), f.x), f.y);
+}
+float star(vec2 p, float cell, float often, float size) {
+  vec2 q = p / cell; vec2 i = floor(q);
+  if (fluke(i) > often) return 0.0;
+  vec2 at = vec2(fluke(i + 3.7), fluke(i + 9.1)) * 0.7 + 0.15;
+  vec2 d = abs(fract(q) - at) * cell;
+  float soft = max(fwidth(p.x), 0.06);
+  float l = length(d);
+  // Printed ones have points.
+  float k = 1.0 - smoothstep(size - soft, size + soft, l + 2.2 * sqrt(max(0.0, min(d.x, d.y) * size)) * 0.55);
+  return k * min(1.0, size / soft) * (0.45 + 0.55 * fluke(i + 5.0));
+}
+vec3 folded(vec2 p) {
+  vec2 s = mat2(0.8, 0.6, -0.6, 0.8) * p + 70.0 * vec2(haze(p * 0.017 + 3.0), haze(p * 0.017 + 23.0)) + 16.0 * vec2(haze(p * 0.06), haze(p * 0.06 + 9.0));
+  float a = haze(s * 0.009) * 0.6 + haze(s * 0.027 + 7.0) * 0.3 + haze(s * 0.09) * 0.1;
+  float b = haze(s * 0.011 + 31.0) * 0.65 + haze(s * 0.035 + 11.0) * 0.35;
+  vec3 c = mix(vec3(0.026, 0.034, 0.112), vec3(0.052, 0.062, 0.190), a);
+  c = mix(c, vec3(0.210, 0.075, 0.290), smoothstep(0.50, 0.82, b) * 0.75);
+  c = mix(c, vec3(0.040, 0.190, 0.280), smoothstep(0.56, 0.86, a) * 0.70);
+  // Every other panel leans the other way.
+  vec2 fold = (p + vec2(53.0, 37.0)) / vec2(106.0, 96.0);
+  vec2 side = fract(fold) - 0.5;
+  c *= 1.0 + 0.16 * side.x * (mod(floor(fold.x), 2.0) * 2.0 - 1.0) + 0.16 * side.y * (mod(floor(fold.y), 2.0) * 2.0 - 1.0);
+  vec2 crease = (0.5 - abs(side)) * vec2(106.0, 96.0);
+  float w = max(0.22, fwidth(p.x) * 0.8);
+  c += vec3(0.10, 0.11, 0.17) * max(1.0 - smoothstep(0.0, w, crease.x), 1.0 - smoothstep(0.0, w, crease.y));
+  c *= 1.0 - 0.22 * max(1.0 - smoothstep(w, w * 5.0, crease.x), 1.0 - smoothstep(w, w * 5.0, crease.y));
+  // The way everything goes round, in dots.
+  vec2 q = vec2(p.x / 1.3, p.y);
+  float r = length(q);
+  float lane = floor((r - 38.0) / 24.0 + 0.5);
+  float off = abs(r - 38.0 - lane * 24.0);
+  float dots = step(0.45, fract(atan(q.y, q.x) / 6.2832 * floor((38.0 + lane * 24.0) * 1.1)));
+  c = mix(c, vec3(0.33, 0.40, 0.66), step(0.0, lane) * step(lane, 8.0) * dots * 0.6 * (1.0 - smoothstep(0.7, 2.2, fwidth(r))) * (1.0 - smoothstep(0.28, 0.28 + max(0.2, fwidth(r)), off)));
+  c += vec3(0.95, 0.95, 1.0) * star(p, 19.0, 0.5, 0.95) + vec3(1.0, 0.86, 0.6) * star(p + 41.0, 47.0, 0.45, 1.8);
+  c += vec3(0.6, 0.7, 1.0) * star(p + 13.0, 6.5, 0.45, 0.32);
+  return c;
+}`;
+/** Round the front door it is ordinary dirt. Somebody brought it from home. */
+const STARS = `
+          float turn = atan(vPlace.y, vPlace.x);
+          float rim = length(vPlace) - (13.0 + 1.6 * sin(turn * 5.0) + 1.2 * sin(turn * 11.0 + 1.0) + haze(vPlace * 0.6) * 4.0);
+          vec3 dirt0 = mix(vec3(0.42, 0.23, 0.10), vec3(0.58, 0.35, 0.17), haze(vPlace * 0.9)) * (0.9 + fluke(floor(vPlace * 3.0)) * 0.16);
+          diffuseColor.rgb = mix(dirt0, folded(vPlace), smoothstep(-2.5, 2.0, rim));`;
+
 export class Terrain {
   readonly mesh: THREE.Mesh;
   private readonly data: Uint8Array;
@@ -362,7 +413,7 @@ export class Terrain {
         const bald = THREE.MathUtils.smoothstep(Math.sin(x * 0.043 + 1) * Math.sin(z * 0.037 + 2) + Math.sin((x - z) * 0.021) * 0.5, 0.45, 0.8);
         const green = THREE.MathUtils.smoothstep(edge, 104, 120) * (1 - bald * 0.85);
         // Past the back door the floor stops.
-        pos.push(x, bed(x, z) - (region === 'country' ? THREE.MathUtils.smoothstep(shore(x, z), -2, 14) * 5 : indoors && region !== 'moon' && z > REGIONS[region].south + 9 ? 3 : 0), z);
+        pos.push(x, bed(x, z) - (region === 'country' ? THREE.MathUtils.smoothstep(shore(x, z), -2, 14) * 5 : indoors && region !== 'moon' && region !== 'space' && z > REGIONS[region].south + 9 ? 3 : 0), z);
         uv.push(u, v);
         c.copy(dirt[Math.floor(hash(i, j) * 3)]);
         c.lerp(dug, 0.75 * Math.exp(-Math.pow(Math.max(0, Math.hypot(x, z) - 4) / 5, 2)));
@@ -402,11 +453,11 @@ export class Terrain {
         .replace('#include <common>', '#include <common>\nvarying vec2 vGround, vPlace;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGround = uv;\nvPlace = position.xz;');
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec2 vGround, vPlace;\nuniform sampler2D uTrail;\nuniform float uGlow, uTinted;\nuniform vec3 uTint, uDen;\nuniform sampler2D uPaper;\nuniform vec2 uSnow;' + (region === 'moon' ? REGOLITH : ''))
+        .replace('#include <common>', '#include <common>\nvarying vec2 vGround, vPlace;\nuniform sampler2D uTrail;\nuniform float uGlow, uTinted;\nuniform vec3 uTint, uDen;\nuniform sampler2D uPaper;\nuniform vec2 uSnow;' + (region === 'moon' ? REGOLITH : region === 'space' ? FOLDED : ''))
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
-          ${region === 'moon' ? MOONSOIL : region === 'earth' ? GLOBE : region === 'country' ? MAP : region === 'campus' ? CARPET : region === 'city' ? GRID : region === 'street' ? TARMAC : region === 'pantry' ? BOARDS : indoors ? TILES : `// Paving, with gaps.
+          ${region === 'space' ? STARS : region === 'moon' ? MOONSOIL : region === 'earth' ? GLOBE : region === 'country' ? MAP : region === 'campus' ? CARPET : region === 'city' ? GRID : region === 'street' ? TARMAC : region === 'pantry' ? BOARDS : indoors ? TILES : `// Paving, with gaps.
           vec2 edge = vec2(${CFG.patio.x.toFixed(1)} - abs(vPlace.x), min(vPlace.y - ${(CFG.patio.from - 40).toFixed(1)}, ${CFG.patio.to.toFixed(1)} - vPlace.y));
           if (min(edge.x, edge.y) > 0.0) {
             vec2 slab = vec2(vPlace.x + 14.0 * mod(floor((vPlace.y + 400.0) / 28.0), 2.0), vPlace.y + 400.0) / 28.0;
@@ -417,7 +468,7 @@ export class Terrain {
             diffuseColor.rgb = mix(vec3(0.10, 0.11, 0.05), stone, smoothstep(0.7, 1.1, min(gap.x, gap.y)));
           }`}
           vec2 trail = texture2D(uTrail, vGround).rg;
-          diffuseColor.rgb = mix(diffuseColor.rgb, ${region === 'moon' ? 'vec3(0.80, 0.55, 0.17), trail.g * 0.7' : 'vec3(0.74, 0.53, 0.30), trail.g * 0.6'});
+          diffuseColor.rgb = mix(diffuseColor.rgb, ${region === 'moon' ? 'vec3(0.80, 0.55, 0.17), trail.g * 0.7' : region === 'space' ? 'vec3(0.20, 0.50, 0.80), trail.g * 0.62' : 'vec3(0.74, 0.53, 0.30), trail.g * 0.6'});
           diffuseColor.rgb = mix(diffuseColor.rgb, uTint, uTinted * (1.0 - trail.g * 0.6));
           // The way in: dark at the middle, crumbling at the rim.
           float in0 = length(vPlace) + 0.16 * sin(atan(vPlace.y, vPlace.x) * 5.0 + 1.0);
@@ -429,7 +480,7 @@ export class Terrain {
         .replace(
           '#include <emissivemap_fragment>',
           `#include <emissivemap_fragment>
-          totalEmissiveRadiance += vec3(1.0, 0.66, 0.02) * trail.r * 0.13 * uGlow * (1.0 - dark);`,
+          totalEmissiveRadiance += vec3(1.0, 0.66, 0.02) * trail.r * 0.13 * uGlow * (1.0 - dark);${region === 'space' ? '\ntotalEmissiveRadiance += vec3(0.05, 0.16, 0.30) * trail.g * (1.0 - dark);' : ''}`,
         );
     };
     this.mesh = new THREE.Mesh(geo, misty(mat, `terrain-${region}`));

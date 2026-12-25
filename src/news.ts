@@ -3,6 +3,8 @@ import type { Colony } from './sim/colony';
 /** What kind of company this is by now. */
 export function stage(c: Colony): string {
   const n = c.world.count;
+  const { space } = c.world;
+  if (space) return space.seen !== undefined ? 'Everywhere' : c.world.bugs?.evicted ? 'Not for eating' : space.planets > 3 ? 'Most of the planets' : space.taken > 4 ? 'An interplanetary concern' : 'Now with a window seat';
   if (c.world.moon) return c.world.moon.fired !== undefined ? 'Shipping to all planets' : c.world.bugs?.evicted ? 'Landlord of the Moon' : c.world.moon.taken > 9 ? 'A dairy, technically' : 'Now with less gravity';
   if (c.world.campus) return c.world.campus.launched !== undefined ? 'Going up' : c.world.bugs?.evicted ? 'Management' : c.world.campus.taken > 9 ? 'A very large meeting' : 'Now standing up';
   if (c.world.earth) return c.world.bugs?.evicted ? 'The Earth' : c.world.earth.signed > 2 ? 'Most of the Earth' : 'Now in several languages';
@@ -48,8 +50,23 @@ export function headline(c: Colony): string {
   if (w.banks?.built) real.push('Bridge opens downstream. Bridge is Gary', 'Staff asked to stop walking on staff, except where it saves time', `${w.banks.built} living ${w.banks.built === 1 ? 'bridge' : 'bridges'} built, no planning permission sought`);
   const { country } = w;
   const { earth } = w;
-  const { campus, moon } = w;
-  if (moon) {
+  const { campus, moon, space } = w;
+  if (space) {
+    const own = space.list.filter((a) => a.state === 'ours');
+    const planets = own.filter((a) => a.trade === 'planet');
+    real.push('Space folded. Legal "would do it again"', `${n} posts letter to Neptune, meets it on the way back`, 'Sun asked to keep it down', 'Pluto asks if this is about the planet thing', 'Vacuum of space found to be mostly vacuum');
+    if (own.length) real.push(`${pick(own).name} opens for business, closes for lunch`, `${pick(own).name} complains about noise from ${pick(own).name}`);
+    if (planets.length) real.push(`${pick(planets).name} under new management, still round`, `${planets.length} ${planets.length === 1 ? 'planet' : 'planets'} down, ${7 - planets.length} to go`);
+    if (space.count(1)) real.push('Shipyard launches ship, asks for it back');
+    if (space.count(2)) real.push('Fort reports quiet night. It is always night');
+    if (space.caught) real.push(`${fmtish(space.caught)} ${space.caught === 1 ? 'comet' : 'comets'} caught, wishes to be processed in order`, 'Stargazers complain comet was "just getting good"');
+    if (space.repelled) real.push('Termites call for talks, bring eleven million delegates', 'Card left on Mars: "Sorry we missed you"');
+    if (w.traits.garden > 1) real.push('Mars in bloom. Hay fever reported on both moons');
+    if (w.traits.queens) real.push('Acting queens refuse to say who they are acting for');
+    if (w.traits.plug) real.push('Front door promoted');
+    if (w.bugs?.list.some((b) => b.type.boss)) real.push('Something long is blocking the view');
+    if (space.seen !== undefined) real.push('Universe looks familiar, says Queen', 'Large ant waves back');
+  } else if (moon) {
     const own = moon.list.filter((a) => a.state === 'ours');
     const dark = own.filter((a) => moon.dark(a)).length;
     real.push('Moon confirmed to be cheese. Scientists "need a minute"', 'Staff weigh a sixth of what they did, still file for the bigger chair', `${n} drops coffee, expects it back Thursday`, 'Tides on Earth now by appointment', 'Cow lands safely, declines interview');

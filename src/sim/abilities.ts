@@ -1,7 +1,7 @@
 /** Everything the colony can evolve. Each one is a real ant trait. Data only: effects live in Colony.applyTraits. */
 
-export type RankId = 'jaws' | 'stride' | 'queen' | 'dig' | 'antennae' | 'soldier' | 'size' | 'neck' | 'scaffold' | 'honeydew' | 'freight' | 'assembly' | 'drill';
-export type TraitId = 'tandem' | 'sun' | 'crop' | 'trunk' | 'bivouac' | 'team' | 'acid' | 'medics' | 'snap' | 'bomb' | 'super' | 'counting' | 'mob' | 'depot' | 'marks' | 'alarm' | 'grip' | 'farm' | 'sting' | 'swarm' | 'raft' | 'propaganda' | 'budding' | 'bridges' | 'shorts' | 'quorum' | 'candidates' | 'stitched' | 'larder' | 'union' | 'gardens' | 'drivers' | 'bulldog' | 'antifreeze' | 'links' | 'desk' | 'reserve' | 'email' | 'naps' | 'shredder' | 'glide' | 'bubble' | 'hop' | 'moonlight' | 'armour' | 'compass' | 'squeak';
+export type RankId = 'jaws' | 'stride' | 'queen' | 'dig' | 'antennae' | 'soldier' | 'size' | 'neck' | 'scaffold' | 'honeydew' | 'freight' | 'assembly' | 'drill' | 'garden';
+export type TraitId = 'wings' | 'trap' | 'queens' | 'plug' | 'thorns' | 'tandem' | 'sun' | 'crop' | 'trunk' | 'bivouac' | 'team' | 'acid' | 'medics' | 'snap' | 'bomb' | 'super' | 'counting' | 'mob' | 'depot' | 'marks' | 'alarm' | 'grip' | 'farm' | 'sting' | 'swarm' | 'raft' | 'propaganda' | 'budding' | 'bridges' | 'shorts' | 'quorum' | 'candidates' | 'stitched' | 'larder' | 'union' | 'gardens' | 'drivers' | 'bulldog' | 'antifreeze' | 'links' | 'desk' | 'reserve' | 'email' | 'naps' | 'shredder' | 'glide' | 'bubble' | 'hop' | 'moonlight' | 'armour' | 'compass' | 'squeak';
 
 export interface Rank {
   id: RankId;
@@ -40,6 +40,7 @@ export const HONEY = (r: number) => 1 + 0.25 * r;
 export const FREIGHT = (r: number) => 1 + 0.25 * r;
 /** What a department gets done in a day. */
 export const DRILL = (r: number) => 1 + 0.25 * r;
+export const GARDEN = (r: number) => 1 + 0.2 * r;
 export const ASSEMBLY = (r: number) => 1 + 0.25 * r;
 /** What a human is worth once we can carry all of it. */
 export const NECK = (r: number) => 1 + 0.25 * r;
@@ -107,6 +108,11 @@ export const RANKS: Rank[] = [
     id: 'drill', name: 'Zinc teeth', species: 'Leafcutter ant, Atta',
     fact: 'Zinc is woven into the cutting edge of a leafcutter\'s jaws, as single atoms. It keeps them as sharp as a scalpel.',
     cost: 400000000000, growth: 1.75, max: 8, effect: (r) => `${times(DRILL(r))} drilling on every crust`,
+  },
+  {
+    id: 'garden', name: 'Planet gardening', species: 'Farming ant, Philidris nagasau',
+    fact: 'In Fiji these ants plant seeds in the bark of trees, feed the seedlings, and later move into the plants they have grown.',
+    cost: 2500000000000, growth: 1.75, max: 8, effect: (r) => `${times(GARDEN(r))} profit from every world`,
   },
   {
     id: 'assembly', name: 'Assembly line', species: 'Leafcutter ant, Atta',
@@ -350,5 +356,30 @@ export const TRAITS: Trait[] = [
     id: 'squeak', name: 'Ears to the ground', species: 'Leafcutter ant, Atta',
     fact: 'A leafcutter buried in a cave-in rubs two parts of its body together and squeaks. The others feel it through the soil and dig.',
     cost: 10000000000000, effect: 'Staff can hear what is under the floor, and dig it up. Nothing gets to hide down there.',
+  },
+  {
+    id: 'wings', name: 'Wedding leave', species: 'Black garden ant, Lasius niger',
+    fact: 'A young queen has wings for one day. She flies out, finds somewhere new, bites her own wings off and starts digging.',
+    cost: 5000000000000, effect: 'New queens fly ahead. Staff can reach worlds half as far away again.',
+  },
+  {
+    id: 'trap', name: 'A trap for falling things', species: 'Amazonian plant ant, Allomerus decemarticulatus',
+    fact: 'These ants weave plant hairs and fungus into a platform full of holes, and wait inside with their jaws open for something to land on it.',
+    cost: 16000000000000, effect: 'Comets get caught on their own. You can still be quicker.',
+  },
+  {
+    id: 'queens', name: 'Acting queens', species: 'Jumping ant, Harpegnathos saltator',
+    fact: 'When their queen dies, workers duel for the job. The winners become queens, and their brains shrink by about a fifth.',
+    cost: 28000000000000, effect: 'Every world gets a queen of its own, who sends crews. Landings go 4% faster for each world we hold.',
+  },
+  {
+    id: 'plug', name: 'Head of security', species: 'Turtle ant, Cephalotes varians',
+    fact: 'Some turtle ant soldiers have a head shaped like a dish. It fits the front door exactly, and that is the job.',
+    cost: 42000000000000, effect: 'A world under attack holds out twice as long.',
+  },
+  {
+    id: 'thorns', name: 'Hard to swallow', species: 'Spiny ant, Polyrhachis lamellidens',
+    fact: 'This ant has hooks and spikes all along its back. Offered one, a tree frog soon spits it out.',
+    cost: 80000000000000, effect: 'Being eaten hurts half as much, and whoever does the eating regrets it.',
   },
 ];

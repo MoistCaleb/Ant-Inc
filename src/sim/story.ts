@@ -4,10 +4,10 @@ import { COUNTRY, MOON, TUB } from './config';
 import { WAR } from './war';
 
 export type Weather = 'clear' | 'cold' | 'heat' | 'rain' | 'flood';
-export type Hat = 'crown' | 'letter' | 'hardhat' | 'shades' | 'chef' | 'helmet' | 'cap' | 'bandana' | 'scarf' | 'tie' | 'medic' | 'fuse' | 'big' | 'visor' | 'top' | 'robot' | 'leaf' | 'sweatband' | 'cat' | 'straw' | 'beret' | 'raft' | 'megaphone' | 'gasmask' | 'crane' | 'goggles' | 'keys' | 'bolt' | 'sash' | 'stetson' | 'poll' | 'flagtie' | 'rosette' | 'thimble' | 'jar' | 'container' | 'lemon' | 'headlamp' | 'cork' | 'earmuffs' | 'laurel' | 'trilby' | 'visorcap' | 'lanyard' | 'nightcap' | 'spacesuit' | 'gown' | 'shreds' | 'aviator' | 'goldtie' | 'bubble' | 'zinc' | 'headset' | 'springs' | 'tardigrade' | 'nightshades' | 'crystal' | 'compass' | 'stethoscope' | 'cheese' | 'none';
+export type Hat = 'crown' | 'letter' | 'hardhat' | 'shades' | 'chef' | 'helmet' | 'cap' | 'bandana' | 'scarf' | 'tie' | 'medic' | 'fuse' | 'big' | 'visor' | 'top' | 'robot' | 'leaf' | 'sweatband' | 'cat' | 'straw' | 'beret' | 'raft' | 'megaphone' | 'gasmask' | 'crane' | 'goggles' | 'keys' | 'bolt' | 'sash' | 'stetson' | 'poll' | 'flagtie' | 'rosette' | 'thimble' | 'jar' | 'container' | 'lemon' | 'headlamp' | 'cork' | 'earmuffs' | 'laurel' | 'trilby' | 'visorcap' | 'lanyard' | 'nightcap' | 'spacesuit' | 'gown' | 'shreds' | 'aviator' | 'goldtie' | 'bubble' | 'zinc' | 'headset' | 'springs' | 'tardigrade' | 'nightshades' | 'crystal' | 'compass' | 'veil' | 'sprout' | 'clipboard' | 'net' | 'termite' | 'tiara' | 'doorhead' | 'spikes' | 'anteater' | 'stethoscope' | 'cheese' | 'none';
 
 /** Offers that move head office somewhere else. */
-export type Door = 'move' | 'enter' | 'outside' | 'commute' | 'nationwide' | 'worldwide' | 'upright' | 'launch';
+export type Door = 'move' | 'enter' | 'outside' | 'commute' | 'nationwide' | 'worldwide' | 'upright' | 'launch' | 'depart';
 
 export interface Person {
   name: string;
@@ -48,6 +48,8 @@ const TEN = 'Act ten: Antmerica';
 const ELEVEN = 'Act eleven: The Earth';
 const TWELVE = 'Act twelve: The Upgrade';
 const THIRTEEN = 'Act thirteen: Orbit and the Moon';
+const FOURTEEN = 'Act fourteen: The planets';
+const worlds = (c: Colony) => c.world.space?.taken ?? 0;
 const holes = (c: Colony) => c.world.moon?.taken ?? 0;
 const depts = (c: Colony) => (c.world.campus ? c.world.campus.taken : 0);
 const built = (c: Colony) => Math.floor((c.world.campus?.rocket ?? 0) * 100);
@@ -577,6 +579,61 @@ export const BEATS: Beat[] = [
     id: 'mooned', act: THIRTEEN, who: queen, title: 'I can see our house from here',
     memo: 'I had them turn my chair round so I could look at it. You can put your thumb over it. The lawn is under there somewhere, and the first crumb. I counted, and I could not remember which of you was there. I think it was all of you. They want me to push the button on the rail, and I said nobody pushes a button when I am looking at something, and everyone was very quiet, and then Skip fell over. All right. There are seven more out there and they have nobody in them who knows what they are for. Stand back. Mind the crate. Push.',
     goal: 'Finish the rail, and beat the Big Cheese', progress: (c) => [c.world.moon ? Math.floor((c.world.moon.rail / MOON.rails) * 50 + (c.world.bugs?.bossDown ?? 0) / 2) : 0, 100],
+  },
+  {
+    id: 'depart', act: FOURTEEN, who: queen, title: 'We have had a letter from Mars',
+    memo: 'They have sent the sandwich back. Not eaten, not even unwrapped, and a card with it that says NOT KNOWN AT THIS ADDRESS. I have never been so insulted by a planet. I asked how far away it was and somebody told me a number, and I asked Legal to do something about the number. They have folded it. All of it, the whole of space, with a crease down the middle, and you can walk it now in an afternoon. Get your coats. I shall want a window seat.',
+    goal: 'Hold 22 craters', progress: (c) => [c.world.moon ? c.world.moon.taken : 22, 22], offer: 'depart',
+  },
+  {
+    id: 'wings', act: FOURTEEN, who: { name: 'Bridget', job: 'Garden ant, just married', color: '#2b2320', hat: 'veil' }, title: 'I have only got them till tonight',
+    memo: 'Do you like them? They are real. You get one pair, you get one day, and everybody you have ever met comes out of the ground at the same moment to wave you off. Then you go up. Nobody tells you where. You pick a bit of ground nobody else wants, and you pull your own wings off, and you start. My sisters all went to other gardens. I looked up, and I thought, well, that is a bigger garden.',
+    goal: 'Take over 1 world', progress: (c) => [worlds(c), 1], offer: { trait: 'wings' }, walksIn: true,
+  },
+  {
+    id: 'garden', act: FOURTEEN, who: { name: 'Fern', job: 'Farming ant, planets', color: '#6b4a2a', hat: 'sprout' }, title: 'Who has been watering this?',
+    memo: 'Nobody, that is who. Look at the state of it. It is all rust. I have seen window boxes with more ambition. Where I am from we do not find a house, we plant one. You push the seed into a crack, you do your business on it, excuse me but you do, and you wait, and one day it is big enough to have a kitchen. A planet is only a big crack. Give me a bucket and look the other way.',
+    goal: 'Take over 3 worlds', progress: (c) => [worlds(c), 3], offer: { rank: 'garden' }, walksIn: true,
+  },
+  {
+    id: 'charter', act: FOURTEEN, who: { name: 'Miss Post', job: 'Head of Everything Else', color: '#4a3b52', hat: 'clipboard' }, title: 'What is it all FOR?',
+    memo: 'I have got five worlds on my desk and nothing in the box marked PURPOSE. You cannot just have a planet. It has to be for something. It can be a mine, and make money. It can be a shipyard, and everybody lands on the next one faster. It can be a fort, and look after the ones next to it. It cannot be all three, I only have the one box. Tap one of ours and tell me. I will wait. I have a pen.',
+    goal: 'Take over 5 worlds', progress: (c) => [worlds(c), 5], walksIn: true,
+  },
+  {
+    id: 'comet', act: FOURTEEN, who: { name: 'Nettie', job: 'Plant ant, trapping', color: '#8a5a2a', hat: 'net' }, title: 'Nobody move',
+    memo: 'Something goes past here every minute or so. Big, wet, on fire at one end. You have all been standing there going ooh. At home, when something goes past, we have got it by the leg before it has finished going past. You build a floor with holes in it, and everybody gets in a hole and opens their mouth, and then you do the hard part, which is nothing. If you see one before the floor is ready, tap it. Quick. Tap it!',
+    goal: 'Take over 7 worlds', progress: (c) => [worlds(c), 7], offer: { trait: 'trap' }, walksIn: true,
+  },
+  {
+    id: 'termites', act: FOURTEEN, who: { name: 'Mr. Mound Senior', job: 'Termite, chairman, Mound & Sons', color: '#d8c09a', hat: 'termite' }, title: 'We were here first',
+    memo: 'Good morning. I represent Mound and Sons. We are builders. We were putting up towers with air conditioning when your lot were still wasps. We have had an understanding with the ants for a hundred million years, and the understanding is that you come in through the wall and eat my nephews. We moved out here for the QUIET. I see you have brought flags. Very well. My sons will be round. I have eleven million sons, and they have all got the day off.',
+    goal: 'Take over 10 worlds', progress: (c) => [worlds(c), 10],
+  },
+  {
+    id: 'queens', act: FOURTEEN, who: { name: 'Harper', job: 'Jumping ant, acting queen', color: '#a23b2a', hat: 'tiara' }, title: 'I won it in a fight',
+    memo: 'Do not tell HER I said this. One queen is not enough. It takes the post four hours to get to Neptune and by then the answer is wrong. In my family, when the job comes up, whoever wants it has a fight in the corridor, and it lasts about a month, and then you are the queen. You do get a bit stupider. They measured it. I used to do sums! But you would not believe how much people do for you. Put one of us on every world.',
+    goal: 'Take over 13 worlds', progress: (c) => [worlds(c), 13], offer: { trait: 'queens' }, walksIn: true,
+  },
+  {
+    id: 'plug', act: FOURTEEN, who: { name: 'Norman', job: 'Turtle ant, front door', color: '#3a3a42', hat: 'doorhead' }, title: 'No',
+    memo: 'No. Sorry, that is just what I say. I am a door. I have got the head for it, look, it is flat, it is exactly as big as the hole. Somebody comes along, I put my head in the hole, and then there is not a hole. They knock on it. I do not mind. If it is one of ours they tickle me a certain way and I back up. It is steady work. You have got sixteen front doors out here and nobody in any of them.',
+    goal: 'See off 5 visits', progress: (c) => [c.world.space?.repelled ?? 0, 5], offer: { trait: 'plug' }, walksIn: true,
+  },
+  {
+    id: 'thorns', act: FOURTEEN, who: { name: 'Barb', job: 'Spiny ant, catering', color: '#2a2a2e', hat: 'spikes' }, title: 'I have been eaten before',
+    memo: 'Twice. You get about a second of it. It goes dark, it goes warm, and then somebody makes a face, and there you are back on the leaf, a bit damp. It is all in the back. Hooks. Go on, feel, mind your fingers. I only bring it up because three of the stars have gone out. Over there, look, low down. They have not gone out. There is something long standing in front of them, and it is sniffing.',
+    goal: 'Take over 17 worlds', progress: (c) => [worlds(c), 17], offer: { trait: 'thorns' }, walksIn: true,
+  },
+  {
+    id: 'anteater', act: FOURTEEN, who: { name: 'The Great Anteater', job: 'The only one there is', color: '#8a8078', hat: 'anteater' }, title: 'Oh, there you are',
+    memo: 'Mm. Hello. Do not get up. I have been following the smell since you were a very small hole in a lawn. I thought, no, leave it, let it get bigger. There was a kitchen. There was a city. I was very good about it. I had a comet. And now look at you, all in one place, all the way out to Neptune, and standing up, so you do not catch in the throat. You have done so well. I am so proud. Hold still.',
+    goal: 'Take over 20 worlds', progress: (c) => [worlds(c), 20],
+  },
+  {
+    id: 'home', act: FOURTEEN, who: queen, title: 'I want to see all of it',
+    memo: 'It has gone. It spat out a moon and went off with its nose in the air. And that is seven planets, and there are no more, I had them check behind Neptune. So I said, take me back. Farther. I want to see all of it at once. And they took me back until the Sun was a dot, and then the dot was a crumb, and I looked at it for a long time. I know that crumb. There is a bootprint next to it. There is a step, and a door, and grass as high as anything. And there is somebody very big, bending down to look at us. Do you know, I think it is one of us? Wave.',
+    goal: 'Take all seven planets, and beat the Great Anteater', progress: (c) => [c.world.space ? Math.floor((c.world.space.planets / 7) * 50 + (c.world.bugs?.bossDown ?? 0) / 2) : 0, 100],
   },
 ];
 

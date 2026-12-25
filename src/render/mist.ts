@@ -25,6 +25,7 @@ export function resetMist(): void {
 export function updateMist(world: World, sky: THREE.Color, seconds: number): void {
   // Nothing drifts about up there. What has not been surveyed is only dark.
   if (world.moon) color.value.set('#23262f');
+  else if (world.space) color.value.set('#0b0d1f');
   else color.value.copy(sky).lerp(new THREE.Color('#ffffff'), 0.35);
   night.value.set(world.moon ? 1 : 0, ((world.time / MOON.day) % 1) * Math.PI * 2 + 1);
   let changed = false;

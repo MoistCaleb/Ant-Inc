@@ -67,7 +67,7 @@ export const CFG = {
   farRocks: 55,
 } as const;
 
-export type RegionId = 'yard' | 'kitchen' | 'pantry' | 'street' | 'city' | 'country' | 'earth' | 'campus' | 'moon';
+export type RegionId = 'yard' | 'kitchen' | 'pantry' | 'street' | 'city' | 'country' | 'earth' | 'campus' | 'moon' | 'space';
 interface Ring {
   piles: number;
   from: number;
@@ -129,6 +129,7 @@ export const REGIONS: Record<RegionId, Region> = {
   // The same Earth, carpeted.
   campus: { name: 'office', north: -292, south: 60, west: -296, east: 296, larder: [] },
   // It is made of what everybody hoped.
+  space: { name: 'Space', north: -238, south: 238, west: -304, east: 304, larder: [] },
   moon: { name: 'Moon', north: -238, south: 238, west: -304, east: 304, larder: [] },
 };
 /** Blocks 80 apart, with a park in the middle for head office. */
@@ -229,6 +230,32 @@ export const MOON = {
   lunch: 45,
   /** Lengths of launch rail. */
   rails: 8,
+};
+/** The planets, and everything round them, folded up small. */
+export const SPACE = {
+  radius: 12,
+  /** How many of us each suit speaks for. */
+  squad: 1e16,
+  near: 62,
+  step: 6.2,
+  wide: 1.3,
+  /** What it takes to land on a world, and how much more for each step farther out. */
+  door: 6500000,
+  farther: 85000,
+  /** Food a second from a middling world. Planets pay double. */
+  rent: 2500000000,
+  /** How far a crate can be thrown, and how far a queen can fly. */
+  range: 112,
+  farRange: 160,
+  /** Faster landings for each shipyard, and for each world with a queen of its own. */
+  yard: 0.12,
+  crew: 0.04,
+  /** How far a fort looks after its neighbours. */
+  cover: 95,
+  /** Seconds between comets, how long one takes to cross, and how many seconds of profit are in it. */
+  comet: 80,
+  pass: 22,
+  catch: 40,
 };
 /** Where things are on the Street. The road runs east to west, with a pavement on either side. */
 export const STREET = {

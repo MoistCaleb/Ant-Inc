@@ -10,7 +10,12 @@ const minutes = Number(process.argv[3] ?? 40);
 /** Optionally start from the end of act three, as the automatic player leaves it. */
 const KITCHEN = ['tandem', 'sun', 'crop', 'trunk', 'bivouac', 'team', 'counting', 'mob', 'acid', 'medics', 'snap', 'bomb', 'super', 'depot', 'marks', 'alarm', 'grip'];
 const ALL = [...KITCHEN, 'farm', 'sting', 'swarm', 'raft', 'propaganda'];
-const c = process.argv[4] === 'moon'
+const c = process.argv[4] === 'space'
+  ? Colony.load({
+      v: 4, seed, region: 'moon', dividend: 1e9, before: 2e13, ants: 4950, food: 2.1e13, soil: 1e6, earned: 2e14, housing: 20, crowd: 33, diggers: 0.1, soldiers: 0.2, foodRate: 5.1e10, chapter: beatIndex('depart'), offered: true, biscuit: 0, rail: 8, received: 25, bugs: { kills: 200, eaten: 0, evicted: true, depot: 0, surveys: 9 },
+      ranks: { queen: 10, jaws: 10, dig: 10, stride: 10, antennae: 10, soldier: 10, size: 5, neck: 8, scaffold: 6, honeydew: 6, freight: 8, assembly: 8, drill: 8 }, traits: [...ALL, 'links', 'budding', 'bridges', 'shorts', 'quorum', 'candidates', 'stitched', 'larder', 'union', 'gardens', 'drivers', 'bulldog', 'antifreeze', 'desk', 'reserve', 'email', 'naps', 'shredder', 'glide', 'bubble', 'hop', 'moonlight', 'armour', 'compass', 'squeak'], city: Array(24).fill(3),
+    })!
+  : process.argv[4] === 'moon'
   ? Colony.load({
       v: 4, seed, region: 'campus', dividend: 80000000, before: 4e11, ants: 4950, food: 2.1e12, soil: 1e6, earned: 2e13, housing: 18, crowd: 12, diggers: 0.1, soldiers: 0.2, foodRate: 9.1e9, chapter: beatIndex('launch'), offered: true, biscuit: 0, rocket: 1, bugs: { kills: 200, eaten: 0, evicted: true, depot: 0, surveys: 9 },
       ranks: { queen: 10, jaws: 10, dig: 10, stride: 10, antennae: 10, soldier: 10, size: 5, neck: 8, scaffold: 6, honeydew: 6, freight: 8, assembly: 8 }, traits: [...ALL, 'links', 'budding', 'bridges', 'shorts', 'quorum', 'candidates', 'stitched', 'larder', 'union', 'gardens', 'drivers', 'bulldog', 'antifreeze', 'desk', 'reserve', 'email', 'naps', 'shredder', 'glide'], city: Array(26).fill(3),

@@ -11,6 +11,7 @@ import { buildCampus } from './campus';
 import { misty } from './mist';
 import { buildMoon } from './moon';
 import { buildPantry } from './pantry';
+import { buildSpace } from './space';
 import { buildStreet } from './street';
 import { groundHeight } from './terrain';
 
@@ -22,6 +23,7 @@ const MAX_SOURCES = 110;
 export function buildScenery(world: World): THREE.Group {
   if (world.region === 'kitchen') return buildKitchen(world);
   if (world.region === 'moon') return buildMoon(world);
+  if (world.region === 'space') return buildSpace(world);
   if (world.region === 'campus') return buildCampus(world);
   if (world.region === 'earth') return buildEarth(world);
   if (world.region === 'country') return buildCountry(world);

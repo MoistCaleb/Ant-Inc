@@ -1,6 +1,6 @@
 # Game design: working title "Queen & Co."
 
-Status: second draft. Decided: corporate parody, about an hour before the first prestige, clean 3D,
+Status: second draft. Decided: corporate parody, no prestige (section 10), clean 3D,
 upgrades as a headline feature. Economy numbers come from a rough model and still need playtesting.
 
 ## 1. The game in one paragraph
@@ -38,7 +38,7 @@ Ours differs in three ways:
 | 1-3 minutes | Buy an upgrade or chamber, adjust quotas |
 | 5 minutes | A quarter ends: check the target, choose a perk |
 | 20 minutes | A year ends: face a boss |
-| About an hour | Finish a region, spin off a new colony (prestige) |
+| About an hour | Finish a region and move up to a bigger one |
 | About 8-10 hours | Acquire the House |
 
 ## 4. Economy
@@ -49,7 +49,6 @@ Ours differs in three ways:
 |---|---|---|
 | Food | Foraging, kills | Eggs, all upgrades |
 | Soil | Diggers | Chambers |
-| Shares | Prestige only | Permanent upgrades |
 
 Three is the limit. A new mechanic must use one of these.
 
@@ -152,15 +151,14 @@ Memos should give an attentive player roughly 25% more, never be mandatory.
 
 ## 6. Upgrades
 
-Upgrades are the main reward, so they come in five layers with different jobs.
+Upgrades are the main reward, so they come in four layers with different jobs.
 
-| Layer | Job | How many | Lost at prestige? |
+| Layer | Job | How many | Lost on moving up? |
 |---|---|---|---|
-| Ranks | Steady growth, always something to save for | 5 lines, 46 ranks; combat lines later | Yes |
-| Breakthroughs | Change how the swarm behaves | 6 built, about 12 planned | Yes |
-| Executive decisions | Pick one of two; defines the run | 5 | Yes |
-| Quarterly perks | Random draft of one from three (section 7) | About 30 | Yes |
-| Shares | Permanent head starts and new options | About 15 | No |
+| Ranks | Steady growth, always something to save for | 5 lines, 46 ranks; combat lines later | No |
+| Breakthroughs | Change how the swarm behaves | 6 built, about 12 planned | No |
+| Executive decisions | Pick one of two; defines the run | 5 | No |
+| Quarterly perks | Random draft of one from three (section 7) | About 30 | No |
 
 Rules for every upgrade:
 
@@ -227,15 +225,6 @@ Free once a department has enough breakthroughs. Choose one; the other is gone f
 
 Combinations should feel like company styles: Bulk freight + Franchise is a sprawling shipping
 giant; Just in time + Headquarters is a small, fierce local firm.
-
-### Shares (permanent)
-
-| Branch | Examples |
-|---|---|
-| Seed capital | Start with 20 ants; start with housing level 3; keep one rank line's first 3 ranks |
-| Automation | Auto-buy ranks; quotas set themselves; auto-hatch priorities |
-| Board seats | Fourth perk choice; reroll a perk; carry one perk into the next run |
-| Culture | New caste variants; take both options of one executive decision |
 
 ### Nest chambers
 
@@ -405,7 +394,7 @@ The game ends as an interplanetary ant empire. It gets there by repeating one st
 | 6 | Earth (built) | 10 million ants, up to 4 trillion | continents, one at a time | **the last continent** |
 | 7 | The Upgrade (built) | a manager in a suit, 4 trillion ants | meetings | the launch pad opens |
 | 8 | Orbit and the Moon (built) | 10 trillion ants in a spacesuit | cheese, and capsules from the station | the launch rail |
-| 9 | The planets | a world | worlds | whatever is out there |
+| 9 | The planets (built) | 10 quadrillion ants | worlds, and passing comets | **all seven planets** |
 
 **Growing up (built).** In the pantry the colony finds a spilled tub of MASS GAINER 5000. Each helping makes every ant bigger,
 to 2.5 times the size, and they carry, bite and survive to match. By the end the Human sees them and runs. From here on the ants are
@@ -437,7 +426,7 @@ Rules that keep it one game all the way up:
 - **Real ants still come first.** Fire ants link into rafts and cross floods. Argentine ants already hold a supercolony on
   several continents. Pavement ants, Tess's own species, were taken to the space station in 2014 and went on searching together in free fall, only not as well.
 - **You can look back.** Zooming out from a planet should end, somewhere, at the first hole.
-- Prestige (section 10) fits between tiers, so a second climb is faster and stranger than the first.
+- Nothing resets. The Org Chart (section 10) leads back down through every tier.
 
 ### The pantry (built)
 
@@ -543,16 +532,36 @@ share 538 votes, and 270 wins. Three new ideas, one decision each:
 - Real ants: mangrove ants' air pockets, zinc in leafcutter jaws, jumping ants, bull ants steering by moonlight, leafcutters
   with a crystal coat, desert ants' magnetic compass, and buried leafcutters squeaking for help.
 
-## 10. Prestige: the spin-off
+### The planets (built)
 
-A daughter queen leaves to found a new company. You lose food, soil, ants, chambers and perks.
-You keep Shares, unlocked regions and the permanent tree.
+- **The place.** Space was too big, so Legal folded it. 26 worlds lie round head office: seven planets, which pay double, and
+  their moons and neighbours. Staff can only land as far as a crate can be thrown, and half as far again with flying queens.
+- **The decision is what each world is for:** a mine (full pay), a shipyard (half pay, every landing 12% faster) or a fort (half
+  pay, and it and its neighbours hold out three times as long). It can be changed at any time.
+- **Comets** cross every 80 seconds. Tapping one is worth 40 seconds of profit. A trap catches them for whoever is away.
+- **Rivals:** Mound & Sons, a termite family firm on Titan, never stop coming. The Visitors stop when we hold Europa, and The
+  Other Delivery Company when we hold Ceres.
+- **The boss** is the Great Anteater, who has followed the smell since the lawn. It steps out into the dark to recover until it
+  swallows something spiky.
+- **The ending** pulls back until the whole of space is a crumb by the doorstep, with somebody very big bending down to look.
+  That is the way into the Org Chart (section 10).
+- Real ants: garden ant wedding flights, Fijian ants that plant their own houses, trap-building Allomerus, jumping ant duels,
+  door-headed turtle ants, and spiny ants that frogs spit out.
 
-    shares = floor( sqrt( food earned this run / 10,000 ) )
+## 10. The Org Chart (instead of prestige)
 
-A 700,000-food run pays 8 shares. The screen always shows what you would gain now and what the
-next share needs. Shares buy starting advantages (begin with 20 ants), automation (quotas set
-themselves) and new options (a fourth perk choice), more than flat multipliers.
+Nothing is ever reset. Each new place scales the last one up, so starting over would only take that away. After the planets the
+player goes back instead.
+
+- **Every place is a division.** From space you can go back down to any place already taken over, as far as the first hole. It is
+  kept as it was left, and goes on earning while nobody is looking.
+- **Managers.** People from the story run divisions, and their own real ant ability is the bonus.
+- **New problems at the new size.** Old places throw up trouble worth going back for. The rest carry on.
+- **Divisions supply each other**, which is the thing to plan.
+- **The next rung** is the giant ant at the doorstep. Her company wants to buy ours. A well-run chart buys hers, and each
+  buyout after that is one size bigger.
+
+Saves from before this never stored the old places, so those come back fully taken over.
 
 ## 11. First hour
 
@@ -566,7 +575,7 @@ themselves) and new options (a fourth perk choice), more than flat multipliers.
 | 15:00 | Memos; first beetle |
 | 20:00 | First boss |
 | 35:00 | Rival nest taken, first branch office |
-| 60:00 | The Auditor; prestige becomes available |
+| 60:00 | The Auditor |
 
 Interface panels appear only when they become relevant.
 
@@ -606,7 +615,7 @@ Interface panels appear only when they become relevant.
 | 2. Economy | Eggs, housing, five economic rank lines, first three breakthroughs, saving | You want to keep playing after 15 minutes |
 | 3. Decisions | Castes, quotas, memos, quarters, perks | Two runs feel different |
 | 4. Conflict | Beetle, spider, rival nest, branch office, one boss | Expansion feels earned |
-| 5. Full run | All breakthroughs, executive decisions, prestige and Shares, whole Backyard region | A second run is tempting |
+| 5. Full run | All breakthroughs, executive decisions, whole Backyard region | A second run is tempting |
 | 6. Content | Other regions, full tree, art and sound | Ready to release |
 
 Steps 1-5 make a complete small game. Everything else is optional until those are fun.
