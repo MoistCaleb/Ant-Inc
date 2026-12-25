@@ -275,6 +275,45 @@ const CARPET = `
           float rim = length(vPlace) - (16.0 + 1.0 * sin(turn * 5.0) + 0.8 * sin(turn * 11.0 + 1.0) + speck * 0.6);
           diffuseColor.rgb = mix(diffuseColor.rgb, rug, smoothstep(-0.6, 0.6, rim));`;
 
+/** Grey dust over cheese, and four and a half billion years of being hit. The ground past the edge of the map uses it too. */
+export const REGOLITH = `
+float luck(vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float drift(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(luck(i), luck(i + vec2(1.0, 0.0)), f.x), mix(luck(i + vec2(0.0, 1.0)), luck(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+// Light on one side, shade on the other, and a pale splash round it.
+float pit(vec2 p, float cell, float often) {
+  vec2 q = p / cell, id = floor(q);
+  float a = luck(id + 0.5), b = luck(id + 17.5), c = luck(id + 41.5);
+  if (c > often) return 0.0;
+  float r = 0.14 + 0.24 * a * b;
+  vec2 d = (fract(q) - 0.5 - vec2(a - 0.5, b - 0.5) * (0.96 - 2.5 * r)) / r;
+  float l = length(d);
+  if (l > 1.9) return 0.0;
+  float lean = dot(d / max(l, 0.001), vec2(0.83, -0.55));
+  float bowl = smoothstep(0.25, 0.85, l) * (1.0 - smoothstep(0.88, 1.0, l));
+  float lip = smoothstep(0.9, 1.0, l) * (1.0 - smoothstep(1.02, 1.34, l));
+  return lean * (bowl * 0.30 - lip * 0.22) - 0.07 * (1.0 - smoothstep(0.7, 1.0, l)) + 0.05 * smoothstep(0.95, 1.05, l) * (1.0 - smoothstep(1.05, 1.9, l));
+}
+vec3 regolith(vec2 p) {
+  float wide = drift(p * 0.013) * 0.6 + drift(p * 0.041) * 0.4;
+  float fine = drift(p * 0.37);
+  vec3 dust = mix(vec3(0.265, 0.258, 0.235), vec3(0.445, 0.418, 0.335), smoothstep(0.25, 0.75, wide));
+  // Where the dust is thin the cheese shows.
+  dust = mix(dust, vec3(0.56, 0.44, 0.20), 0.55 * smoothstep(0.63, 0.80, drift(p * 0.021 + 40.0) * 0.8 + fine * 0.2));
+  float near = 1.0 - smoothstep(0.15, 0.9, fwidth(p.x));
+  dust *= 0.95 + fine * 0.10 + (luck(floor(p * 2.5)) - 0.5) * 0.07 * near;
+  return dust * (1.0 + pit(p, 58.0, 0.55) + pit(p + 31.0, 23.0, 0.6) + pit(p + 7.0, 8.5, 0.5) + pit(p, 3.4, 0.45) * near);
+}`;
+/** Dug over near the way in, where it is all cheese. */
+const MOONSOIL = `
+          float turn = atan(vPlace.y, vPlace.x);
+          float rim = length(vPlace) - (13.0 + 1.6 * sin(turn * 5.0) + 1.2 * sin(turn * 11.0 + 1.0) + drift(vPlace * 0.6) * 4.0);
+          vec3 cheese0 = mix(vec3(0.78, 0.50, 0.12), vec3(0.92, 0.68, 0.24), drift(vPlace * 0.9)) * (0.9 + luck(floor(vPlace * 3.0)) * 0.16);
+          diffuseColor.rgb = mix(cheese0, regolith(vPlace), smoothstep(-2.5, 2.0, rim));`;
+
 export class Terrain {
   readonly mesh: THREE.Mesh;
   private readonly data: Uint8Array;
@@ -323,7 +362,7 @@ export class Terrain {
         const bald = THREE.MathUtils.smoothstep(Math.sin(x * 0.043 + 1) * Math.sin(z * 0.037 + 2) + Math.sin((x - z) * 0.021) * 0.5, 0.45, 0.8);
         const green = THREE.MathUtils.smoothstep(edge, 104, 120) * (1 - bald * 0.85);
         // Past the back door the floor stops.
-        pos.push(x, bed(x, z) - (region === 'country' ? THREE.MathUtils.smoothstep(shore(x, z), -2, 14) * 5 : indoors && z > REGIONS[region].south + 9 ? 3 : 0), z);
+        pos.push(x, bed(x, z) - (region === 'country' ? THREE.MathUtils.smoothstep(shore(x, z), -2, 14) * 5 : indoors && region !== 'moon' && z > REGIONS[region].south + 9 ? 3 : 0), z);
         uv.push(u, v);
         c.copy(dirt[Math.floor(hash(i, j) * 3)]);
         c.lerp(dug, 0.75 * Math.exp(-Math.pow(Math.max(0, Math.hypot(x, z) - 4) / 5, 2)));
@@ -363,11 +402,11 @@ export class Terrain {
         .replace('#include <common>', '#include <common>\nvarying vec2 vGround, vPlace;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGround = uv;\nvPlace = position.xz;');
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec2 vGround, vPlace;\nuniform sampler2D uTrail;\nuniform float uGlow, uTinted;\nuniform vec3 uTint, uDen;\nuniform sampler2D uPaper;\nuniform vec2 uSnow;')
+        .replace('#include <common>', '#include <common>\nvarying vec2 vGround, vPlace;\nuniform sampler2D uTrail;\nuniform float uGlow, uTinted;\nuniform vec3 uTint, uDen;\nuniform sampler2D uPaper;\nuniform vec2 uSnow;' + (region === 'moon' ? REGOLITH : ''))
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
-          ${region === 'earth' ? GLOBE : region === 'country' ? MAP : region === 'campus' ? CARPET : region === 'city' ? GRID : region === 'street' ? TARMAC : region === 'pantry' ? BOARDS : indoors ? TILES : `// Paving, with gaps.
+          ${region === 'moon' ? MOONSOIL : region === 'earth' ? GLOBE : region === 'country' ? MAP : region === 'campus' ? CARPET : region === 'city' ? GRID : region === 'street' ? TARMAC : region === 'pantry' ? BOARDS : indoors ? TILES : `// Paving, with gaps.
           vec2 edge = vec2(${CFG.patio.x.toFixed(1)} - abs(vPlace.x), min(vPlace.y - ${(CFG.patio.from - 40).toFixed(1)}, ${CFG.patio.to.toFixed(1)} - vPlace.y));
           if (min(edge.x, edge.y) > 0.0) {
             vec2 slab = vec2(vPlace.x + 14.0 * mod(floor((vPlace.y + 400.0) / 28.0), 2.0), vPlace.y + 400.0) / 28.0;
@@ -378,7 +417,7 @@ export class Terrain {
             diffuseColor.rgb = mix(vec3(0.10, 0.11, 0.05), stone, smoothstep(0.7, 1.1, min(gap.x, gap.y)));
           }`}
           vec2 trail = texture2D(uTrail, vGround).rg;
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.74, 0.53, 0.30), trail.g * 0.6);
+          diffuseColor.rgb = mix(diffuseColor.rgb, ${region === 'moon' ? 'vec3(0.80, 0.55, 0.17), trail.g * 0.7' : 'vec3(0.74, 0.53, 0.30), trail.g * 0.6'});
           diffuseColor.rgb = mix(diffuseColor.rgb, uTint, uTinted * (1.0 - trail.g * 0.6));
           // The way in: dark at the middle, crumbling at the rim.
           float in0 = length(vPlace) + 0.16 * sin(atan(vPlace.y, vPlace.x) * 5.0 + 1.0);

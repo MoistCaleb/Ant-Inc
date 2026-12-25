@@ -8,6 +8,7 @@ import { land } from './atlas';
 import { Country } from './country';
 import { Earth } from './earth';
 import { Campus } from './campus';
+import { Moon } from './moon';
 import { Rng } from './rng';
 import { State } from './state';
 import { Bugs, type Bug, type BugKind } from './bugs';
@@ -94,6 +95,14 @@ export interface Traits {
   naps: boolean;
   shredder: boolean;
   glide: boolean;
+  /** On the Moon: drilling, air, legs, the dark, armour, aim, and hearing. */
+  drill: number;
+  bubble: boolean;
+  hop: boolean;
+  moonlight: boolean;
+  armour: boolean;
+  compass: boolean;
+  squeak: boolean;
   /** Pace at sea, and what overseas pays. */
   freight: number;
   /** What a city pays. */
@@ -213,7 +222,7 @@ export class World {
   readonly rocks: Rock[] = [];
   readonly hauls: Haul[] = [];
   readonly traits: Traits = {
-    assembly: 1, reserve: false, email: false, naps: false, shredder: false, glide: false, carry: 1, speed: 1, dig: 1, smell: 1, washout: 1, value: 1, tandem: false, trunk: false, team: false, diggers: 0, soldiers: 0, power: 1, acid: false, snap: false, medics: false, bomb: false, mob: 1, counting: false, marks: false, alarm: false, grip: 1, sting: 1, size: 1, neck: 1, swarm: false, raft: false, propaganda: false, squad: 1, scaffold: 1, budding: false, shorts: false, quorum: false, candidates: false, stitched: false, links: false, union: false, gardens: false, drivers: false, antifreeze: false, freight: 1, honey: 1,
+    assembly: 1, reserve: false, email: false, naps: false, shredder: false, glide: false, drill: 1, bubble: false, hop: false, moonlight: false, armour: false, compass: false, squeak: false, carry: 1, speed: 1, dig: 1, smell: 1, washout: 1, value: 1, tandem: false, trunk: false, team: false, diggers: 0, soldiers: 0, power: 1, acid: false, snap: false, medics: false, bomb: false, mob: 1, counting: false, marks: false, alarm: false, grip: 1, sting: 1, size: 1, neck: 1, swarm: false, raft: false, propaganda: false, squad: 1, scaffold: 1, budding: false, shorts: false, quorum: false, candidates: false, stitched: false, links: false, union: false, gardens: false, drivers: false, antifreeze: false, freight: 1, honey: 1,
     moundRadius: 5,
     crowd: 1,
   };
@@ -286,6 +295,11 @@ export class World {
     return this.city instanceof Campus ? this.city : undefined;
   }
 
+  /** Or the Moon. */
+  get moon(): Moon | undefined {
+    return this.city instanceof Moon ? this.city : undefined;
+  }
+
   constructor(readonly seed: number, readonly region: RegionId = 'yard') {
     this.place = REGIONS[region];
     this.rng = new Rng(seed);
@@ -305,6 +319,7 @@ export class World {
     }
     else if (region === 'country') this.chartLand();
     else if (region === 'earth') this.chartEarth();
+    else if (region === 'moon') this.chartMoon();
     else this.placeRocks();
     this.reveal(0, 0, CFG.firstView);
     // A few crumbs by the door, so even a single ant finds something soon.
@@ -389,6 +404,23 @@ export class World {
       const y = south ? dice.range(-50, 82) : dice.range(-210, -174);
       if (dice.next() < 0.3) put(x, y, 5, 'tree');
       else put(x, y, dice.range(4, 7), 'bush');
+    }
+  }
+
+  /** Craters, with ridges and boulders between them. */
+  private chartMoon(): void {
+    const moon = new Moon(this);
+    this.city = moon;
+    for (const a of moon.list) this.rocks.push({ x: a.x, y: a.y, r: moon.radius, thing: 'building' });
+    const dice = new Rng(this.seed ^ 0x1007);
+    for (let tries = 0, left = 58; tries < 4000 && left > 0; tries++) {
+      const hill = left > 40;
+      const r = hill ? dice.range(7, 12) : dice.range(2, 5);
+      const x = dice.range(this.place.west, this.place.east);
+      const y = dice.range(this.place.north, this.place.south);
+      if (Math.hypot(x, y) < 46 + r || this.rocks.some((k) => Math.hypot(k.x - x, k.y - y) < k.r + r + (k.thing === 'building' ? 10 : 6))) continue;
+      this.rocks.push({ x, y, r, thing: hill ? 'mountain' : 'stone' });
+      left--;
     }
   }
 
@@ -1548,6 +1580,7 @@ export class World {
   }
 
   hurtAnt(i: number, damage: number): void {
+    if (this.traits.armour) damage /= 1.5;
     if (this.health[i] <= 0) return;
     const soldier = this.isSoldier(i);
     this.health[i] -= damage / this.traits.size / (soldier ? WAR.soldierHealth * this.traits.power : WAR.workerHealth);

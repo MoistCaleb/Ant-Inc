@@ -404,7 +404,7 @@ The game ends as an interplanetary ant empire. It gets there by repeating one st
 | 5 | Antmerica (built) | a colony of 100,000 | cities | the government |
 | 6 | Earth (built) | 10 million ants, up to 4 trillion | continents, one at a time | **the last continent** |
 | 7 | The Upgrade (built) | a manager in a suit, 4 trillion ants | meetings | the launch pad opens |
-| 8 | Orbit and the Moon | a rocket of staff | the whole Earth pays in | the first launch window |
+| 8 | Orbit and the Moon (built) | 10 trillion ants in a spacesuit | cheese, and capsules from the station | the launch rail |
 | 9 | The planets | a world | worlds | whatever is out there |
 
 **Growing up (built).** In the pantry the colony finds a spilled tub of MASS GAINER 5000. Each helping makes every ant bigger,
@@ -527,6 +527,21 @@ share 538 votes, and 270 wins. Three new ideas, one decision each:
 - It ends with the launch, and the Queen in the window seat. Orbit is next.
 - Real ants: desert ants' long legs, leafcutter assembly lines and rubbish teams, idle rock ants, fire ants that give up
   on a crowded tunnel and nap 250 times a day, and turtle ants that glide back to their tree.
+
+### Orbit and the Moon (built)
+
+- **The place.** The Moon is made of cheese. 24 craters lie all the way round head office, and staff can only go as far as one
+  breath from the nest or a crater of ours. Bubble helmets take them half as far again.
+- **Night** sweeps across the map every six minutes. Craters in the dark pay 40% and their crusts are harder, until the night shift.
+- **The decision is the manifest.** Our station passes overhead every 105 seconds and drops one capsule: staff (30% off the
+  crust of the next crater), lunch (45 seconds of profit) or a length of launch rail. There is only the one door.
+- **Craters worth having:** The Dairy (half as much again from everybody), The Ice Box (a quarter more drilling), and the Old
+  Dish and Long Stay Parking, which each switch off a machine.
+- **Visitors:** tardigrades from the 2019 crash, a rover and a dead satellite.
+- **The boss** is the Big Cheese, a cheese mite who tunnels, and is out of reach half the time until staff learn to listen.
+- It ends with eight lengths of rail and a crate thrown at the next planet. The planets are next.
+- Real ants: mangrove ants' air pockets, zinc in leafcutter jaws, jumping ants, bull ants steering by moonlight, leafcutters
+  with a crystal coat, desert ants' magnetic compass, and buried leafcutters squeaking for help.
 
 ## 10. Prestige: the spin-off
 

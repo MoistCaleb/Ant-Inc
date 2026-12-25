@@ -82,7 +82,7 @@ export class Country extends City {
   }
 
   /** Can we get there? Only from next door. */
-  reachable(a: Address): boolean {
+  override reachable(a: Address): boolean {
     return DOORSTEP.includes(a.id) || this.near[a.id].some((k) => this.list[k]?.state === 'ours');
   }
   get votes(): number {

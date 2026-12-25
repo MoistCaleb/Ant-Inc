@@ -104,7 +104,7 @@ export class Earth extends City {
     return this.world.traits.freight > 1 ? EARTH.farRange : EARTH.range;
   }
   /** Close enough to somewhere of ours to land. The ice needs a coat as well. */
-  reachable(a: Address): boolean {
+  override reachable(a: Address): boolean {
     if (this.on[a.id] === ICE && !this.world.traits.antifreeze) return false;
     const { range } = this;
     return Math.hypot(a.x, a.y) < range || this.list.some((k) => k.state === 'ours' && Math.hypot(a.x - k.x, a.y - k.y) < range);

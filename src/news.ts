@@ -3,6 +3,7 @@ import type { Colony } from './sim/colony';
 /** What kind of company this is by now. */
 export function stage(c: Colony): string {
   const n = c.world.count;
+  if (c.world.moon) return c.world.moon.fired !== undefined ? 'Shipping to all planets' : c.world.bugs?.evicted ? 'Landlord of the Moon' : c.world.moon.taken > 9 ? 'A dairy, technically' : 'Now with less gravity';
   if (c.world.campus) return c.world.campus.launched !== undefined ? 'Going up' : c.world.bugs?.evicted ? 'Management' : c.world.campus.taken > 9 ? 'A very large meeting' : 'Now standing up';
   if (c.world.earth) return c.world.bugs?.evicted ? 'The Earth' : c.world.earth.signed > 2 ? 'Most of the Earth' : 'Now in several languages';
   if (c.world.country) return c.world.bugs?.evicted ? 'The government' : c.world.country.votes > 150 ? 'The leading party' : 'Running for everything';
@@ -47,8 +48,20 @@ export function headline(c: Colony): string {
   if (w.banks?.built) real.push('Bridge opens downstream. Bridge is Gary', 'Staff asked to stop walking on staff, except where it saves time', `${w.banks.built} living ${w.banks.built === 1 ? 'bridge' : 'bridges'} built, no planning permission sought`);
   const { country } = w;
   const { earth } = w;
-  const { campus } = w;
-  if (campus) {
+  const { campus, moon } = w;
+  if (moon) {
+    const own = moon.list.filter((a) => a.state === 'ours');
+    const dark = own.filter((a) => moon.dark(a)).length;
+    real.push('Moon confirmed to be cheese. Scientists "need a minute"', 'Staff weigh a sixth of what they did, still file for the bigger chair', `${n} drops coffee, expects it back Thursday`, 'Tides on Earth now by appointment', 'Cow lands safely, declines interview');
+    if (own.length) real.push(`${pick(own).name} opens. Smell reported from orbit`, `${pick(own).name} voted best crater by the people in it`, 'Crackers up 900% on news of cheese');
+    if (dark && !w.traits.moonlight) real.push('Night falls. Staff lie down where they are');
+    if (w.traits.moonlight) real.push('Night shift finds its own way home, by the Moon, on the Moon');
+    if (moon.received) real.push(`${fmtish(moon.received)} ${moon.received === 1 ? 'capsule' : 'capsules'} received, none of them where they were meant to be`, 'Station passes over again, waves again');
+    if (moon.repelled) real.push('Tardigrades ask for quiet, ask again, slowly', 'Rover collects sample of staff, asked to put it back');
+    if (moon.rail && moon.fired === undefined) real.push(`Launch rail ${moon.rail} of 8 lengths long, points at Mars "roughly"`);
+    if (moon.fired !== undefined) real.push('Mars asked to sign for a parcel');
+    if (w.traits.hop) real.push('Staff asked to stop jumping over the boss');
+  } else if (campus) {
     const own = campus.list.filter((a) => a.state === 'ours');
     real.push('Earth carpeted. Birds "adjusting"', 'Trouser demand up twenty quadrillion pairs', `${n} asks which hand is for shaking, is told "yes"`, 'Dress code now: dressed', 'Ants and former managers "impossible to tell apart", say both');
     if (own.length) real.push(`${pick(own).name} restructured, then restructured back`, `${pick(own).name} wins award from ${pick(own).name}`);

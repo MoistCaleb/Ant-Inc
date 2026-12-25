@@ -1,10 +1,10 @@
 import type { World } from './world';
-import { CITY, COUNTRY, STREET } from './config';
+import { CITY, COUNTRY, MOON, STREET } from './config';
 import { BERTHS, BUOYS, LANES } from './atlas';
 import { CAPITAL } from './country';
 import { WAR } from './war';
 
-export type BugKind = 'headhunter' | 'hiddenfee' | 'auditor' | 'fasttrack' | 'identity' | 'consultant' | 'spy' | 'downsizer' | 'redtape' | 'landlord' | 'roach' | 'corner' | 'upward' | 'freelunch' | 'multitasker' | 'automation' | 'papertrail' | 'moonlighter' | 'vested' | 'handcuffs' | 'ratrace' | 'chairman' | 'commuter' | 'jogger' | 'courier' | 'neighbour' | 'gardener' | 'inspector' | 'agency' | 'rush' | 'bus' | 'riot' | 'engine' | 'copter' | 'security' | 'mayor' | 'holiday' | 'rig' | 'convoy' | 'tanks' | 'duster' | 'president' | 'cruise' | 'freighter' | 'hovercraft' | 'jets' | 'blimp' | 'summit' | 'trolley' | 'interns' | 'chairs' | 'lawyers' | 'printer' | 'drone' | 'chute';
+export type BugKind = 'headhunter' | 'hiddenfee' | 'auditor' | 'fasttrack' | 'identity' | 'consultant' | 'spy' | 'downsizer' | 'redtape' | 'landlord' | 'roach' | 'corner' | 'upward' | 'freelunch' | 'multitasker' | 'automation' | 'papertrail' | 'moonlighter' | 'vested' | 'handcuffs' | 'ratrace' | 'chairman' | 'commuter' | 'jogger' | 'courier' | 'neighbour' | 'gardener' | 'inspector' | 'agency' | 'rush' | 'bus' | 'riot' | 'engine' | 'copter' | 'security' | 'mayor' | 'holiday' | 'rig' | 'convoy' | 'tanks' | 'duster' | 'president' | 'cruise' | 'freighter' | 'hovercraft' | 'jets' | 'blimp' | 'summit' | 'trolley' | 'interns' | 'chairs' | 'lawyers' | 'printer' | 'drone' | 'chute' | 'cow' | 'tourists' | 'tenants' | 'rover' | 'satellite' | 'cheese';
 
 export interface BugType {
   id: BugKind;
@@ -27,7 +27,7 @@ export interface BugType {
   /** Closest it lives to the nest. */
   from: number;
   /** Lives here instead of the yard. */
-  region?: 'kitchen' | 'pantry' | 'street' | 'city' | 'country' | 'earth' | 'campus';
+  region?: 'kitchen' | 'pantry' | 'street' | 'city' | 'country' | 'earth' | 'campus' | 'moon';
   /** In the City: people going about their day, or a team sent to take an address back. */
   city?: 'prey' | 'team' | 'boss';
   /** A human. Runs, tires, hides indoors, and is carried home whole. Brave ones come at you instead. */
@@ -372,6 +372,42 @@ const list: BugType[] = [
     fact: 'Queen ants are the ones who arrive by air. Most land once, break off their own wings and never fly again.',
     hp: 28000000, bite: 18, every: 1.8, speed: 8, radius: 12, sight: 40, range: 999, food: 8000, from: 0, after: Infinity, many: 0, splash: 12, boss: { x: 0, y: -200 },
   },
+  {
+    id: 'cow', region: 'moon', city: 'prey', name: 'The Cow', species: 'Cow, went over once, came back',
+    how: 'She jumped over it, and then she thought, why not. Full of milk and regret.',
+    fact: 'Some ants keep aphids the way farmers keep cows. They guard the herd, move it to better leaves and stroke it for a drop of honeydew.',
+    hp: 2000000, bite: 0, every: 9, speed: 10, radius: 5, sight: 14, range: 999, food: 160, from: 0, after: 0, many: 4,
+  },
+  {
+    id: 'tourists', region: 'moon', city: 'prey', name: 'Space Tourists', species: 'Humans, very rich, one buggy',
+    how: 'They paid to get away from it all. They were in the air when it all changed hands, and nobody has told them.',
+    fact: 'When a colony outgrows its nest, many ants send scouts to look at new homes. They move only when enough scouts agree on one.',
+    hp: 3200000, bite: 0, every: 9, speed: 13, radius: 6, sight: 16, range: 999, food: 320, from: 0, after: 3, many: 3,
+  },
+  {
+    id: 'tenants', region: 'moon', city: 'team', name: 'The Old Tenants', species: 'Tardigrades, impossible to hurry',
+    how: 'They amble up to a crater and lean on it. Very hard to hurt, very easy to catch.',
+    fact: 'Dried-out tardigrades really were on a lander that crashed on the Moon in 2019. Nobody knows how they got on.',
+    hp: 2600000, bite: 9, every: 1.1, speed: 9, radius: 7, sight: 20, range: 999, food: 260, from: 0, after: Infinity, many: 0, splash: 7,
+  },
+  {
+    id: 'rover', region: 'moon', city: 'team', name: 'The Rover', species: 'Machine, still collecting samples',
+    how: 'It has one job, and today you are the sample. Take over Parking, Long Stay and you will find the keys.',
+    fact: 'Desert ants count their steps. Put on stilts, they walk straight past their own front door.',
+    hp: 2200000, bite: 10, every: 0.7, speed: 19, radius: 6, sight: 24, range: 999, food: 240, from: 0, after: Infinity, many: 0, splash: 6,
+  },
+  {
+    id: 'satellite', region: 'moon', city: 'team', name: 'The Dead Satellite', species: 'Machine, out of warranty',
+    how: 'Comes down off its orbit, sweeps the ground with a dish and goes back up. Bite it when it dips. Take over the Old Dish to hang up on it.',
+    fact: 'Ants talk by smell. One colony uses a dozen or more scents, each with a meaning of its own.',
+    hp: 1700000, bite: 9, every: 0.6, speed: 30, radius: 6, sight: 24, range: 999, food: 220, from: 0, after: Infinity, many: 0, splash: 6,
+  },
+  {
+    id: 'cheese', region: 'moon', city: 'boss', name: 'The Big Cheese', species: 'Cheese mite, the size of a church',
+    how: 'Tunnels from crater to crater and comes up underneath people. Half the time nobody can get at it. Staff with their ears to the ground can dig it out and keep it out.',
+    fact: 'Cheese mites are real. Some cheeses, such as Mimolette, are aged with live mites, which chew tiny holes in the rind.',
+    hp: 28000000, bite: 20, every: 1.7, speed: 12, radius: 12, sight: 40, range: 999, food: 9000, from: 0, after: Infinity, many: 0, splash: 13, boss: { x: 0, y: -120 },
+  },
 ];
 export const BUGS = Object.fromEntries(list.map((t) => [t.id, t])) as Record<BugKind, BugType>;
 
@@ -452,6 +488,12 @@ export class Bugs {
       b.node = b.next = k;
       return;
     }
+    if (w.moon) {
+      const a = w.random() * Math.PI * 2;
+      const b = this.add(t, Math.cos(a) * 290, Math.sin(a) * 225, 1);
+      this.roam(b);
+      return;
+    }
     if (t.city) {
       // In from the next district, along a street.
       const side = w.random() < 0.5 ? CITY.avenues[0] : CITY.avenues[CITY.avenues.length - 1];
@@ -498,6 +540,16 @@ export class Bugs {
     return b;
   }
 
+  /** Somewhere else on the Moon, between the craters. */
+  private roam(b: Bug): void {
+    const w = this.world;
+    const far = b.type.city === 'boss' ? 0.5 : 0.92;
+    for (let k = 0; k < 40; k++) {
+      b.hx = (w.random() * 2 - 1) * w.place.east * far;
+      b.hy = (w.random() * 2 - 1) * w.place.south * far;
+      if (Math.hypot(b.hx, b.hy) > 34 && w.clear(b.hx, b.hy, b.type.radius)) return;
+    }
+  }
   /** Any corner in the City will do, as long as it is a different one. */
   private reroute(b: Bug): void {
     const w = this.world;
@@ -580,6 +632,25 @@ export class Bugs {
     }
     return d < 1;
   }
+  /** Like sailing, but round whatever is in the way. */
+  private glide(b: Bug, x: number, y: number, pace: number): boolean {
+    let [tx, ty] = [x, y];
+    const d = Math.hypot(x - b.x, y - b.y);
+    if (b.type.city !== 'boss' && d > 1) {
+      const [ux, uy] = [(x - b.x) / d, (y - b.y) / d];
+      for (const a of this.world.city!.list) {
+        const keep = MOON.radius + 8;
+        const along = (a.x - b.x) * ux + (a.y - b.y) * uy;
+        const off = (a.x - b.x) * uy - (a.y - b.y) * ux;
+        if (along <= 0 || along > Math.min(d, 40) || Math.abs(off) >= keep) continue;
+        const side = off > 0 ? -1 : 1;
+        [tx, ty] = [a.x + uy * side * (keep + 3), a.y - ux * side * (keep + 3)];
+        break;
+      }
+    }
+    this.sail(b, tx, ty, pace);
+    return d < 1.5;
+  }
   /** Soaks or stamps on whoever is closest, and everybody round them. */
   private strikeOut(b: Bug): void {
     const w = this.world;
@@ -590,7 +661,7 @@ export class Bugs {
     if (Math.hypot(x - b.x, y - b.y) > t.sight) return;
     b.clock = 0;
     const bite = t.id === 'engine' && w.traits.raft ? 0 : t.bite;
-    w.effect(t.city === 'boss' || t.id === 'tanks' || t.id === 'riot' || t.id === 'security' || t.id === 'chairs' || t.id === 'lawyers' ? 'stomp' : 'spray', x, y);
+    w.effect(t.city === 'boss' || t.id === 'tanks' || t.id === 'riot' || t.id === 'security' || t.id === 'chairs' || t.id === 'lawyers' || t.id === 'tenants' || t.id === 'rover' ? 'stomp' : 'spray', x, y);
     if (t.city === 'boss') Object.assign(w.city!.boot, { x, y, at: w.time });
     if (!bite) return;
     const was = w.lost;
@@ -623,10 +694,16 @@ export class Bugs {
           const around = t.city !== 'boss' ? [...w.country.nodes.keys()] : b.node === CAPITAL ? w.country.neighbours(CAPITAL) : [CAPITAL];
           b.goal = around[Math.floor(w.random() * around.length)];
         }
+      } else if (w.moon) {
+        if (this.glide(b, b.hx, b.hy, pace)) this.roam(b);
       } else if (this.drive(b, b.hx, b.hy, pace)) this.reroute(b);
+      // Under the floor half the time, until somebody listens.
+      if (t.id === 'cheese') b.lift += ((!w.traits.squeak && w.time % 16 < 8 ? -16 : 0) - b.lift) * Math.min(1, dt * 1.6);
       // Up there out of reach half the time, until somebody learns to jump.
       if (t.id === 'chute') b.lift += ((!w.traits.glide && w.time % 14 < 7 ? 18 : 0.5) - b.lift) * Math.min(1, dt * 1.4);
-      if (t.city === 'boss') this.strikeOut(b);
+      if (t.city === 'boss') {
+        if (b.lift > -4) this.strikeOut(b);
+      }
       else if (b.calm < 0.5) {
         if (!b.scared) w.effect('scream', b.x, b.y);
         b.scared = 4;
@@ -643,8 +720,8 @@ export class Bugs {
     if (!a) return;
     // Helicopters take the short way, and come down low now and then.
     let there: boolean;
-    if (t.id === 'copter' || t.id === 'duster' || t.id === 'jets' || t.id === 'blimp' || t.id === 'drone') {
-      const [dx, dy] = [a.dx - b.x, a.dy + (w.country || w.earth ? 4 : 12) - b.y];
+    if (t.id === 'copter' || t.id === 'duster' || t.id === 'jets' || t.id === 'blimp' || t.id === 'drone' || t.id === 'satellite') {
+      const [dx, dy] = [a.dx - b.x, a.dy + (w.country || w.earth || w.moon ? 4 : 12) - b.y];
       const d = Math.hypot(dx, dy);
       there = d < 3;
       if (!there) {
@@ -657,6 +734,7 @@ export class Bugs {
       b.lift += (Math.max(high, there ? 0 : 24) - b.lift) * Math.min(1, dt * 1.6);
     } else if (w.earth) there = this.sail(b, a.dx, a.dy + 4, pace);
     else if (w.country) there = this.follow(b, a.id, pace);
+    else if (w.moon) there = this.glide(b, a.x + (b.id % 3) * 8 - 8, a.y + MOON.radius + 9, pace);
     else there = this.drive(b, a.x + (b.id % 3) * 7 - 7, a.y + 40, pace);
     if (there) city.press(a, dt);
   }
@@ -691,7 +769,7 @@ export class Bugs {
     let best: Bug | undefined;
     let bestD = range * range;
     for (const b of this.list) {
-      if (!(b.type.person || b.type.city) || b.hp <= 0 || b.lift > 0.8) continue;
+      if (!(b.type.person || b.type.city) || b.hp <= 0 || Math.abs(b.lift) > 0.8) continue;
       const d = (b.x - x) ** 2 + (b.y - y) ** 2;
       if (d < bestD) [best, bestD] = [b, d];
     }
@@ -788,7 +866,7 @@ export class Bugs {
       const { traits } = w;
       const acid = traits.acid ? reach + 3.5 : reach;
       // Out of jaw range, though not always out of acid range.
-      const flying = b.lift > 0.8;
+      const flying = Math.abs(b.lift) > 0.8;
       const ignored = !b.seen || t.id === 'consultant';
       const armour = t.id === 'auditor' && traits.mob === 1 ? 0.5 : 1;
       for (let i = 0; i < w.count; i++) {

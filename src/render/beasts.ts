@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { BugKind, Bugs } from '../sim/bugs';
 import type { World } from '../sim/world';
 import { AntBatch, antGeometry, part, stick } from './ants';
-import { chairs, drone, interns, lawyers, parachute, printer, trolley, bus, convoy, copter, crane, duster, engine, blimp, cruise, freighter, holiday, house, hovercraft, jets, rig, riot, rushHour, summit, tanks } from './fleet';
+import { cow, mite, rover, satellite, tenants, tourists, chairs, drone, interns, lawyers, parachute, printer, trolley, bus, convoy, copter, crane, duster, engine, blimp, cruise, freighter, holiday, house, hovercraft, jets, rig, riot, rushHour, summit, tanks } from './fleet';
 import { human } from './people';
 import { groundHeight } from './terrain';
 
@@ -260,6 +260,12 @@ const SHAPES: Record<BugKind, { size: number; build: () => THREE.BufferGeometry[
   printer: { size: 0.95, build: printer },
   drone: { size: 0.95, build: drone },
   chute: { size: 1, build: parachute },
+  cow: { size: 0.85, build: cow },
+  tourists: { size: 0.95, build: tourists },
+  tenants: { size: 0.95, build: tenants },
+  rover: { size: 0.9, build: rover },
+  satellite: { size: 1, build: satellite },
+  cheese: { size: 1, build: mite },
   ...(Object.fromEntries(PEOPLE.map((id) => [id, { size: 4.6, build: () => human(id, false) }])) as Record<Person, { size: number; build: () => THREE.BufferGeometry[] }>),
   agency: {
     size: 1,
@@ -380,8 +386,8 @@ export class Beasts {
         if (b.type.id !== id || (b.type.person && b.scared) || n >= batch.max || !world.isKnown(b.x, b.y)) continue;
         const x = b.px + (b.x - b.px) * alpha;
         const z = b.py + (b.y - b.py) * alpha;
-        const y = groundHeight(x, z) + b.lift;
-        const ahead = groundHeight(x + Math.cos(b.h) * 2, z + Math.sin(b.h) * 2) + b.lift - y;
+        const y = groundHeight(x, z) + (b.lift < 0 ? b.lift * 2.2 : b.lift);
+        const ahead = groundHeight(x + Math.cos(b.h) * 2, z + Math.sin(b.h) * 2) + (b.lift < 0 ? b.lift * 2.2 : b.lift) - y;
         const grown = 1 + (id === 'identity' ? Math.min(12, b.meals) * 0.05 : 0);
         // Curled up on the floor, breathing.
         const drop = b.asleep ? 9.5 + Math.sin(time * 1.6) * 0.35 : 0;

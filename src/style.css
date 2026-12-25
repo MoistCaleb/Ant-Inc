@@ -65,15 +65,18 @@ button:active { translate: 0 1px; }
 #crumbs { position: fixed; left: var(--l); bottom: calc(var(--b) + 76px); display: flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 8px; background: #142b5ccc; color: #fff; font-size: 14px; pointer-events: none; }
 p.continent { margin: 10px 0 4px; font-size: 13px; line-height: 1.35; color: #44506b; }
 p.continent.whole { color: var(--blue); font-weight: 700; }
-#approach, #duty { position: fixed; left: var(--l); bottom: calc(var(--b) + 114px); display: flex; gap: 3px; padding: 3px; border-radius: 10px; background: var(--blue); }
-#approach button, #duty button { min-height: 40px; padding: 4px 14px; background: none; color: #fff; border-radius: 8px; }
-#approach button[aria-pressed=true], #duty button[aria-pressed=true] { background: #fff; color: var(--blue); }
+#approach, #duty, #manifest { position: fixed; left: var(--l); bottom: calc(var(--b) + 114px); display: flex; gap: 3px; padding: 3px; border-radius: 10px; background: var(--blue); }
+#approach button, #duty button, #manifest button { min-height: 40px; padding: 4px 14px; background: none; color: #fff; border-radius: 8px; }
+#approach button[aria-pressed=true], #duty button[aria-pressed=true], #manifest button[aria-pressed=true] { background: #fff; color: var(--blue); }
 #crumbs span { margin-right: 4px; }
 #crumbs i { width: 11px; height: 11px; border-radius: 4px; background: #ffffff3d; }
 #crumbs i.on { background: #fff; }
 
 #sheet { position: fixed; left: var(--l); top: calc(108px + var(--t)); bottom: calc(var(--b) + 76px); height: max-content; max-height: calc(100% - 196px - var(--t)); margin-top: auto; width: 340px; overflow-y: auto; overscroll-behavior: contain; border-radius: 14px; background: var(--paper); box-shadow: 0 3px 0 #0b1a3a40; }
-body.open #crumbs, body.open #approach, body.open #duty { display: none; }
+#manifest { flex-wrap: wrap; width: min-content; min-width: 214px; }
+#manifest button { flex: 1; }
+#manifest small { flex-basis: 100%; padding: 3px 10px 1px; color: #fff; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+body.open #crumbs, body.open #approach, body.open #duty, body.open #manifest { display: none; }
 #sheetTop { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 6px 6px 6px 16px; background: var(--paper); }
 #sheetTop h2 { font-size: 26px; }
 #sheetClose { width: 44px; padding: 0; display: grid; place-items: center; background: none; }

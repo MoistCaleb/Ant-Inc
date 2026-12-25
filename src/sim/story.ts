@@ -1,13 +1,13 @@
 import type { RankId, TraitId } from './abilities';
 import type { Colony } from './colony';
-import { COUNTRY, TUB } from './config';
+import { COUNTRY, MOON, TUB } from './config';
 import { WAR } from './war';
 
 export type Weather = 'clear' | 'cold' | 'heat' | 'rain' | 'flood';
-export type Hat = 'crown' | 'letter' | 'hardhat' | 'shades' | 'chef' | 'helmet' | 'cap' | 'bandana' | 'scarf' | 'tie' | 'medic' | 'fuse' | 'big' | 'visor' | 'top' | 'robot' | 'leaf' | 'sweatband' | 'cat' | 'straw' | 'beret' | 'raft' | 'megaphone' | 'gasmask' | 'crane' | 'goggles' | 'keys' | 'bolt' | 'sash' | 'stetson' | 'poll' | 'flagtie' | 'rosette' | 'thimble' | 'jar' | 'container' | 'lemon' | 'headlamp' | 'cork' | 'earmuffs' | 'laurel' | 'trilby' | 'visorcap' | 'lanyard' | 'nightcap' | 'spacesuit' | 'gown' | 'shreds' | 'aviator' | 'goldtie' | 'none';
+export type Hat = 'crown' | 'letter' | 'hardhat' | 'shades' | 'chef' | 'helmet' | 'cap' | 'bandana' | 'scarf' | 'tie' | 'medic' | 'fuse' | 'big' | 'visor' | 'top' | 'robot' | 'leaf' | 'sweatband' | 'cat' | 'straw' | 'beret' | 'raft' | 'megaphone' | 'gasmask' | 'crane' | 'goggles' | 'keys' | 'bolt' | 'sash' | 'stetson' | 'poll' | 'flagtie' | 'rosette' | 'thimble' | 'jar' | 'container' | 'lemon' | 'headlamp' | 'cork' | 'earmuffs' | 'laurel' | 'trilby' | 'visorcap' | 'lanyard' | 'nightcap' | 'spacesuit' | 'gown' | 'shreds' | 'aviator' | 'goldtie' | 'bubble' | 'zinc' | 'headset' | 'springs' | 'tardigrade' | 'nightshades' | 'crystal' | 'compass' | 'stethoscope' | 'cheese' | 'none';
 
 /** Offers that move head office somewhere else. */
-export type Door = 'move' | 'enter' | 'outside' | 'commute' | 'nationwide' | 'worldwide' | 'upright';
+export type Door = 'move' | 'enter' | 'outside' | 'commute' | 'nationwide' | 'worldwide' | 'upright' | 'launch';
 
 export interface Person {
   name: string;
@@ -47,6 +47,8 @@ const NINE = 'Act nine: The City';
 const TEN = 'Act ten: Antmerica';
 const ELEVEN = 'Act eleven: The Earth';
 const TWELVE = 'Act twelve: The Upgrade';
+const THIRTEEN = 'Act thirteen: Orbit and the Moon';
+const holes = (c: Colony) => c.world.moon?.taken ?? 0;
 const depts = (c: Colony) => (c.world.campus ? c.world.campus.taken : 0);
 const built = (c: Colony) => Math.floor((c.world.campus?.rocket ?? 0) * 100);
 const lands = (c: Colony) => (c.world.earth ? c.world.earth.taken : 0);
@@ -510,6 +512,71 @@ export const BEATS: Beat[] = [
     id: 'liftoff', act: TWELVE, who: queen, title: 'I am not wearing a seat belt',
     memo: 'I went to look at a window and I could not tell which side of the glass was us. Everybody had a tie on. Everybody was saying they would circle back. Greg went past and I called him Kevin, and he answered. So I think that is enough of that. I have been under a lawn, a sink, a street, a city and a flag, and every time I have looked up there was a bit more. Dr. Nova says it goes on. I have packed one bag. Tell them to light it. I would like to be out of the building before the next meeting starts.',
     goal: 'Finish the rocket, and ground the Golden Parachute', progress: (c) => [c.world.campus ? Math.floor(built(c) / 2 + (c.world.bugs?.bossDown ?? 0) / 2) : 0, 100],
+  },
+  {
+    id: 'launch', act: THIRTEEN, who: queen, title: 'Wish you were here',
+    memo: 'I am writing this upside down, or you are. There is no telling up here. I have gone round the whole Earth eleven times since breakfast and I own it in every direction. It is very small. It has a carpet. Dr. Nova let go of the wall and paddled about and cried a bit, and we all looked at something else. Now. There is a big round pale thing out of the other window, and it is coming closer, and I do not wish to start a rumour, but I have opened the hatch a crack and it smells of cheese.',
+    goal: 'Hold 24 departments', progress: (c) => [c.world.campus ? c.world.campus.taken : 24, 24], offer: 'launch',
+  },
+  {
+    id: 'bubble', act: THIRTEEN, who: { name: 'Pearl', job: 'Mangrove ant, breathing', color: '#3a4a52', hat: 'bubble' }, title: 'In, and hold it',
+    memo: 'Don\'t breathe out! Sorry. Force of habit. Where I live the sea comes in twice a day and goes over the roof. Nobody minds. You shut the door, you sit in the good room, and you do not waste the air by talking about it. Then the sea goes away again. This is the same, except that the sea is nothing, and it does not go away. So you will want to carry the good room round with you. On your head is best.',
+    goal: 'Take over 1 crater', progress: (c) => [holes(c), 1], offer: { trait: 'bubble' }, walksIn: true,
+  },
+  {
+    id: 'drill', act: THIRTEEN, who: { name: 'Zadie Zinc', job: 'Leafcutter, dental', color: '#7a4a2a', hat: 'zinc' }, title: 'Open wide',
+    memo: 'Whoever left this cheese out should be ashamed. It has a rind on it you could park on. I have looked in a few mouths since we landed and I am not surprised you are struggling. That is a leaf mouth. That is a biscuit mouth. For this you want zinc. My mother had it, her mother had it, it goes all along the edge and it never needs doing twice. Sit back. You will feel nothing, and then you will feel a small moon.',
+    goal: 'Take over 3 craters', progress: (c) => [holes(c), 3], offer: { rank: 'drill' }, walksIn: true,
+  },
+  {
+    id: 'window', act: THIRTEEN, who: { name: 'Houston', job: 'Weaver ant, on the station', color: '#b5651d', hat: 'headset' }, title: 'You have a problem',
+    memo: 'Moon, this is the station. I am the bright dot going over your head. I will be the bright dot again shortly, and again after that, because I cannot stop. Each time I pass I have about a second and a half to drop something out of the door. It can be staff. It can be lunch. It cannot be both, there is only the one door. Tell me which before I get there. Over. I mean I am over. I am over you now. I was.',
+    goal: 'Take over 5 craters', progress: (c) => [holes(c), 5],
+  },
+  {
+    id: 'hop', act: THIRTEEN, who: { name: 'Skip', job: 'Jumping ant, couriers', color: '#a23b2a', hat: 'springs' }, title: 'One small step is a waste',
+    memo: 'I have been watching you all WALK. On the MOON. Left, right, left, right, like you are going to the shops. Do you know what you weigh up here? Neither do I, I have not come down long enough to check. Middle legs, back legs, both at once, go. That is it. That is the training. Do look where you are going to land, because you will have a lot of time to regret it.',
+    goal: 'Catch 3 capsules', progress: (c) => [c.world.moon?.received ?? 0, 3], offer: { trait: 'hop' }, walksIn: true,
+  },
+  {
+    id: 'tenants', act: THIRTEEN, who: { name: 'The Old Tenants', job: 'Tardigrades, since 2019', color: '#b89a86', hat: 'tardigrade' }, title: 'We were asleep',
+    memo: 'Hello. Something has been drilling. We came in 2019. We did not mean to. We were in a library, in a box, dried out, on a spaceship, and then the spaceship stopped very suddenly. We have been having a lie-down. You cannot boil us. You cannot freeze us. You cannot starve us. People have tried, for science. So we are not cross, but we are coming round to every one of your craters, slowly, on all eight legs, to ask you to keep it down. We have all the time there is.',
+    goal: 'Take over 8 craters', progress: (c) => [holes(c), 8],
+  },
+  {
+    id: 'moonlight', act: THIRTEEN, who: { name: 'Midas', job: 'Bull ant, nights', color: '#1d1a24', hat: 'nightshades' }, title: 'Oh, is it dark?',
+    memo: 'I notice you all stop when the sun goes in. Somebody lies down, somebody says "well, that is that". I thought it was a religious thing. You do know it is all still there? There is a pattern over the whole sky at night, it is as plain as a road sign, and it comes off the Moon. And you are standing ON it. It is like living in a lighthouse and going to bed because you cannot find the switch.',
+    goal: 'Take over 11 craters', progress: (c) => [holes(c), 11], offer: { trait: 'moonlight' }, walksIn: true,
+  },
+  {
+    id: 'armour', act: THIRTEEN, who: { name: 'Rocky', job: 'Leafcutter, door staff', color: '#c9b8a0', hat: 'crystal' }, title: 'Feel that. Go on.',
+    memo: 'Knock on me. Go on. That is not skin, that is ROCK. I grew it. You start off soft like everybody else, and then you get a bit bigger, and one morning you go to scratch and you cannot. My cousins get into fights all the time and it is always the ones with no coat on that do not come home. Those eight-legged gentlemen lean on a crater till it gives up. Fine. Let them lean on me.',
+    goal: 'See off 4 visits', progress: (c) => [c.world.moon?.repelled ?? 0, 4], offer: { trait: 'armour' }, walksIn: true,
+  },
+  {
+    id: 'track', act: THIRTEEN, who: { name: 'Dr. Nova', job: 'Pavement ant, has been up twice', color: '#4a2f28', hat: 'spacesuit' }, title: 'How to throw a sandwich at Mars',
+    memo: 'Do you know why the rocket was so big? It was mostly for getting away from the ground. This place has hardly any ground. If you laid a rail, a long one, and put a crate on it, and everybody pushed at once, the crate would simply leave. No engine. No fire. It would go on until it met something, and I have been looking through the telescope, and there are seven more somethings. Houston can bring the rail. Eight lengths. I have already painted an arrow on the floor.',
+    goal: 'Take over 14 craters', progress: (c) => [holes(c), 14], walksIn: true,
+  },
+  {
+    id: 'compass', act: THIRTEEN, who: { name: 'Sandy', job: 'Desert ant, bearings', color: '#c98a3a', hat: 'compass' }, title: 'Turn round and look at your house',
+    memo: 'Nobody told your station which way it is facing, and it shows. It has been going round looking for the door. When I was new I did not go anywhere for three days. I walked out a little, I turned round and I looked at my house. I walked out a little more, and I turned round and I looked at my house. The others laughed. The others are still out there. Let me have an afternoon with your Houston. I will bring string.',
+    goal: 'Lay 3 lengths of rail', progress: (c) => [c.world.moon?.rail ?? 0, 3], offer: { trait: 'compass' }, walksIn: true,
+  },
+  {
+    id: 'squeak', act: THIRTEEN, who: { name: 'Tremor', job: 'Leafcutter, rescues', color: '#8a3f22', hat: 'stethoscope' }, title: 'Shh',
+    memo: 'Shh. Feet still. There. Did you get that? In your knees? Most people listen with their heads and it does them no good at all. When the roof comes in on one of us we do not shout, there is nobody to hear it, we squeak, and it goes through the floor, and somebody comes and digs. I have dug out hundreds. So I know what one of ours sounds like under a floor. That is not one of ours. That is very big. And it is chewing.',
+    goal: 'Lay 5 lengths of rail', progress: (c) => [c.world.moon?.rail ?? 0, 5], offer: { trait: 'squeak' }, walksIn: true,
+  },
+  {
+    id: 'cheese', act: THIRTEEN, who: { name: 'The Big Cheese', job: 'Cheese mite, landlord of the Moon', color: '#e8c25a', hat: 'cheese' }, title: 'Who do you think made the holes?',
+    memo: 'So. You are the little people who have been eating my house. I have lived in this cheese for four billion years. I have eaten it from the inside, one tunnel at a time, and I had it just how I like it. Every crater you have got a flag in, I dug. I started the size of a full stop. I have not stopped since. You had a landlord once before, I am told, on a doorstep. I am not on a doorstep. I am underneath you. I will be up directly.',
+    goal: 'Take over 19 craters', progress: (c) => [holes(c), 19],
+  },
+  {
+    id: 'mooned', act: THIRTEEN, who: queen, title: 'I can see our house from here',
+    memo: 'I had them turn my chair round so I could look at it. You can put your thumb over it. The lawn is under there somewhere, and the first crumb. I counted, and I could not remember which of you was there. I think it was all of you. They want me to push the button on the rail, and I said nobody pushes a button when I am looking at something, and everyone was very quiet, and then Skip fell over. All right. There are seven more out there and they have nobody in them who knows what they are for. Stand back. Mind the crate. Push.',
+    goal: 'Finish the rail, and beat the Big Cheese', progress: (c) => [c.world.moon ? Math.floor((c.world.moon.rail / MOON.rails) * 50 + (c.world.bugs?.bossDown ?? 0) / 2) : 0, 100],
   },
 ];
 

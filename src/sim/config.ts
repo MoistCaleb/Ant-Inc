@@ -67,7 +67,7 @@ export const CFG = {
   farRocks: 55,
 } as const;
 
-export type RegionId = 'yard' | 'kitchen' | 'pantry' | 'street' | 'city' | 'country' | 'earth' | 'campus';
+export type RegionId = 'yard' | 'kitchen' | 'pantry' | 'street' | 'city' | 'country' | 'earth' | 'campus' | 'moon';
 interface Ring {
   piles: number;
   from: number;
@@ -128,6 +128,8 @@ export const REGIONS: Record<RegionId, Region> = {
   earth: { name: 'Earth', north: -134, south: 286, west: -308, east: 308, larder: [] },
   // The same Earth, carpeted.
   campus: { name: 'office', north: -292, south: 60, west: -296, east: 296, larder: [] },
+  // It is made of what everybody hoped.
+  moon: { name: 'Moon', north: -238, south: 238, west: -304, east: 304, larder: [] },
 };
 /** Blocks 80 apart, with a park in the middle for head office. */
 export const CITY = {
@@ -198,6 +200,35 @@ export const CAMPUS = {
   /** Seconds a meeting lasts, and how big the table is. */
   meeting: 75,
   table: 5.5,
+};
+/** The Moon: craters all the way round head office, half of them in the dark. */
+export const MOON = {
+  radius: 12,
+  /** How many of us each suit speaks for. Most of them came up after the first rocket. */
+  squad: 1e13,
+  /** How far out the first crater is, how much farther each one is, and how much wider than tall the map is. */
+  near: 62,
+  step: 6.6,
+  wide: 1.3,
+  /** What a crust can take, and how much more for each step farther out. */
+  door: 2200000,
+  farther: 26000,
+  /** Food a second from a middling crater. */
+  rent: 400000000,
+  /** How far staff can go on one breath, and with a bubble. */
+  range: 112,
+  farRange: 160,
+  /** Seconds from one sunrise to the next, and how far apart two sunrises are on the ground. */
+  day: 360,
+  wave: 900,
+  /** Seconds between passes of the station, and how long a capsule falls. */
+  gap: 105,
+  fall: 7,
+  /** What a capsule of staff takes off a crust, and seconds of profit in one of lunch. */
+  drop: 0.3,
+  lunch: 45,
+  /** Lengths of launch rail. */
+  rails: 8,
 };
 /** Where things are on the Street. The road runs east to west, with a pavement on either side. */
 export const STREET = {

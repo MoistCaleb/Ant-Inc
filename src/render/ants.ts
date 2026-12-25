@@ -3,9 +3,13 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { CFG } from '../sim/config';
 import { HATCH_SECONDS, type Colony } from '../sim/colony';
 import { State, type World } from '../sim/world';
+import { night, NIGHT } from './mist';
 import { groundHeight } from './terrain';
 
 export const FOOD_COLORS = ['#fff6e0', '#e9a23b', '#d8324a', '#8fae5a'].map((c) => new THREE.Color(c));
+
+/** What everything is on the Moon. */
+const CHEESE = new THREE.Color('#f7c948');
 
 /** Cargo number for soil. 1 to 4 are the food kinds. */
 export const SOIL = 5;
@@ -25,6 +29,8 @@ export interface Look {
   /** Overall colour, and how strongly it shows. */
   coat: { value: THREE.Color };
   coated: { value: number };
+  /** 1 on the Moon: dressed for it, and leaping. */
+  space: { value: number };
 }
 
 const BODY = new THREE.Color('#4a2016');
@@ -138,11 +144,11 @@ function caseGeometry(): THREE.BufferGeometry {
 }
 
 /** Moves geometry per ant on the graphics card. aT = x, y, z, heading. aS = walk phase, size, cargo, pitch. */
-function animate(mat: THREE.Material, kind: 'ant' | 'suit' | 'crumb' | 'shadow' | 'case' | 'person', look: Look, upright = false): void {
+function animate(mat: THREE.Material, kind: 'ant' | 'suit' | 'crumb' | 'shadow' | 'case' | 'person' | 'gear', look: Look, upright = false): void {
   const legs = kind === 'ant' || kind === 'suit';
   mat.customProgramCacheKey = () => `ants-${kind}-${upright}`;
   mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uCrop: look.crop, uSilver: look.silver, uLoad: look.load, uSwell: look.swell, uCoat: look.coat, uCoated: look.coated, uPeople: look.people });
+    Object.assign(s.uniforms, { uCrop: look.crop, uSilver: look.silver, uLoad: look.load, uSwell: look.swell, uCoat: look.coat, uCoated: look.coated, uPeople: look.people, uSpace: look.space, uNight: night });
     const body = {
       ant: `// Silver hairs grow on the back only.
             vColor.rgb = mix(vColor.rgb, vec3(0.72, 0.75, 0.80), uSilver * smoothstep(0.32, 0.46, position.y) * step(aLeg.y, 0.01));
@@ -201,6 +207,7 @@ function animate(mat: THREE.Material, kind: 'ant' | 'suit' | 'crumb' | 'shadow' 
         transformed = (transformed * 1.5 + ${upright ? 'vec3(0.05, 1.68, 0.0)' : 'vec3(0.62, 0.56, 0.0)'}) * (cargo > 0.5 && cargo < 4.5 ? aS.y : 0.0);
       }`,
       case: `${upright ? 'transformed += vec3(-0.72, 0.18, 0.36);' : ''} transformed *= cargo < 0.5 && role < 0.5 ? aS.y : 0.0;`,
+      gear: `transformed *= aS.y;`,
       shadow: `transformed *= aS.y;`,
     }[kind];
     s.vertexShader = s.vertexShader
@@ -209,7 +216,8 @@ function animate(mat: THREE.Material, kind: 'ant' | 'suit' | 'crumb' | 'shadow' 
         `#include <common>
         attribute vec4 aT;
         attribute vec4 aS;
-        uniform float uCrop, uSilver, uLoad, uSwell, uCoated, uPeople;
+        uniform float uCrop, uSilver, uLoad, uSwell, uCoated, uPeople, uSpace;
+        ${NIGHT}
         ${kind === 'person' ? 'varying vec3 vShirt;' : ''}
         uniform vec3 uCoat;
         ${legs ? 'attribute vec2 aLeg;' : ''}
@@ -221,7 +229,10 @@ function animate(mat: THREE.Material, kind: 'ant' | 'suit' | 'crumb' | 'shadow' 
         float role = floor(aS.z / 10.0 + 0.01);
         float cargo = aS.z - role * 10.0;
         ${body}
-        ${kind === 'crumb' ? 'vKind = cargo;' : ''}
+        ${kind === 'shadow' ? '' : `// One long leap where there used to be two steps.
+        transformed.y += uSpace * abs(sin(aS.x * 0.5)) * 0.62 * aS.y;`}
+        ${kind === 'suit' || kind === 'gear' || kind === 'case' ? 'vColor.rgb *= mix(vec3(1.0), vec3(0.34, 0.44, 0.70), nightAt(aT.x));' : ''}
+        ${kind === 'crumb' ? 'vKind = uSpace > 0.5 && cargo < 4.5 ? 9.0 : cargo;' : ''}
         float cp = cos(aS.w), sp = sin(aS.w);
         transformed.xy = vec2(transformed.x * cp - transformed.y * sp, transformed.x * sp + transformed.y * cp);
         float ch = cos(aT.w), sh = sin(aT.w);
@@ -235,7 +246,7 @@ function animate(mat: THREE.Material, kind: 'ant' | 'suit' | 'crumb' | 'shadow' 
         .replace('#include <common>', '#include <common>\nvarying float vKind;')
         .replace(
           '#include <color_fragment>',
-          `#include <color_fragment>\ndiffuseColor.rgb = vKind < 1.5 ? ${a} : (vKind < 2.5 ? ${b} : (vKind < 3.5 ? ${c} : (vKind < 4.5 ? ${d} : vec3(0.20, 0.09, 0.035))));`,
+          `#include <color_fragment>\ndiffuseColor.rgb = vKind > 8.5 ? vec3(0.95, 0.60, 0.07) : vKind < 1.5 ? ${a} : (vKind < 2.5 ? ${b} : (vKind < 3.5 ? ${c} : (vKind < 4.5 ? ${d} : vec3(0.20, 0.09, 0.035))));`,
         );
     }
   };
@@ -246,7 +257,7 @@ export class AntBatch {
   readonly group = new THREE.Group();
   readonly t: Float32Array;
   readonly s: Float32Array;
-  readonly look: Look = { crop: { value: 0 }, silver: { value: 0 }, load: { value: 1 }, swell: { value: 0 }, coat: { value: new THREE.Color() }, coated: { value: 0 }, people: { value: 0 } };
+  readonly look: Look = { crop: { value: 0 }, silver: { value: 0 }, load: { value: 1 }, swell: { value: 0 }, coat: { value: new THREE.Color() }, coated: { value: 0 }, people: { value: 0 }, space: { value: 0 } };
   private readonly at: THREE.InstancedBufferAttribute;
   private readonly as: THREE.InstancedBufferAttribute;
   private readonly geometries: THREE.InstancedBufferGeometry[] = [];
@@ -254,6 +265,7 @@ export class AntBatch {
   private readonly far: THREE.Mesh;
   private readonly cases?: THREE.Mesh;
   private crowd?: THREE.Mesh;
+  private gear?: THREE.Mesh[];
 
   /** Other creatures can use the same walk by bringing their own shape. */
   constructor(readonly max: number, shadows = true, shape?: THREE.BufferGeometry, private readonly upright = false) {
@@ -306,6 +318,28 @@ export class AntBatch {
     );
   }
 
+  /** A bowl of air each, and something to fill it from. */
+  set space(on: boolean) {
+    this.look.space.value = on ? 1 : 0;
+    if (!on && !this.gear) return;
+    if (!this.gear) {
+      const hard = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+      const glass = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.3, emissive: '#5f7f96', depthWrite: false });
+      for (const m of [hard, glass]) animate(m, 'gear', this.look, true);
+      const c = (hex: string) => new THREE.Color(hex);
+      const ring = part(new THREE.CylinderGeometry(0.2, 0.23, 0.07, 9).translate(0.05, 1.17, 0), c('#e8ebee'));
+      const pack = [
+        ring, part(new THREE.BoxGeometry(0.2, 0.46, 0.36).translate(-0.27, 1.0, 0), c('#e8ebee')), part(new THREE.BoxGeometry(0.03, 0.1, 0.3).translate(-0.385, 1.06, 0), c('#c4262e')),
+        ...[-1, 1].map((s) => part(new THREE.CylinderGeometry(0.075, 0.075, 0.42, 7).translate(-0.4, 0.94, s * 0.1), c('#ffc81f'))),
+        // The light it catches.
+        part(new THREE.SphereGeometry(0.352, 5, 3, 0.5, 0.7, 0.75, 0.42).translate(0.06, 1.44, 0), c('#ffffff')),
+      ];
+      this.gear = [this.add(mergeGeometries(pack.map((g) => (g.index ? g.toNonIndexed() : g)))!, hard), this.add(part(new THREE.SphereGeometry(0.345, 12, 9).translate(0.06, 1.44, 0), c('#cfe9ff')), glass)];
+      this.gear[1].renderOrder = 2;
+    }
+    for (const m of this.gear) m.visible = on;
+  }
+
   commit(count: number, detailed: boolean): void {
     for (const a of [this.at, this.as]) {
       a.clearUpdateRanges();
@@ -328,7 +362,7 @@ export function dress(look: Look, c: Colony): void {
 }
 
 /** How big to draw everybody. On a map of the whole Earth, staff are small and the sea is wide. */
-export const bodySize = (w: World): number => w.traits.size * (w.earth ? 0.46 : w.campus ? 0.8 : 1);
+export const bodySize = (w: World): number => w.traits.size * (w.earth ? 0.46 : w.moon ? 0.72 : w.campus ? 0.8 : 1);
 
 export class Ants {
   readonly group = new THREE.Group();
@@ -350,7 +384,8 @@ export class Ants {
 
   /** alpha blends between the last two simulation steps, so motion is smooth at any frame rate. */
   update(w: World, alpha: number, cameraDistance: number): void {
-    this.batch.people = !!w.city;
+    this.batch.people = !!w.city && !w.moon;
+    if (w.moon || this.batch.look.space.value) this.batch.space = !!w.moon;
     const { t, s } = this.batch;
     const size = bodySize(w);
     for (let i = 0; i < w.count; i++) {
@@ -361,7 +396,11 @@ export class Ants {
       const y = groundHeight(x, z);
       const ax = x + Math.cos(h) * 0.5;
       const az = z + Math.sin(h) * 0.5;
-      this.phase[i] = (this.phase[i] + Math.hypot(x - t[o], z - t[o + 2]) * 5.5 / size) % (Math.PI * 2);
+      const went = Math.hypot(x - t[o], z - t[o + 2]);
+      if (w.moon && went < 0.004) {
+        // Nobody stops in mid-air. They come down first.
+        if (this.phase[i] > 0) this.phase[i] = this.phase[i] > 6.1 ? 0 : this.phase[i] + 0.18;
+      } else this.phase[i] = (this.phase[i] + (went * (w.moon ? 2.7 : 5.5)) / size) % (Math.PI * 2);
       const st = w.state[i];
       t[o] = x;
       t[o + 1] = y;
@@ -371,7 +410,7 @@ export class Ants {
       s[o + 1] = st === State.Inside ? 0 : ((st === State.Patrol ? 1.55 : 1) + ((i * 37) % 17) * 0.012) * size;
       const role = st === State.Patrol ? ROLE.soldier : st === State.Survey ? ROLE.survey : w.isDigger(i) ? ROLE.digger : ROLE.office;
       s[o + 2] = role * 10 + (st === State.CarryHome ? w.cargo[i] + 1 : st === State.Dump && w.load[i] > 0 ? SOIL : 0);
-      s[o + 3] = w.campus ? 0 : Math.atan2(groundHeight(ax, az) - y, 0.5);
+      s[o + 3] = w.campus || w.moon ? 0 : Math.atan2(groundHeight(ax, az) - y, 0.5);
     }
     this.batch.commit(w.count, cameraDistance < 45);
   }
@@ -398,19 +437,19 @@ export class Chunks {
     this.mesh.count = 0;
   }
   update(w: World, alpha: number): void {
-    this.mesh.visible = !w.city;
-    this.bosses.visible = !!w.city;
+    this.mesh.visible = !w.city || !!w.moon;
+    this.bosses.visible = !this.mesh.visible;
     const d = new THREE.Object3D();
     const chunks = w.hauls.filter((g) => !g.who);
     chunks.forEach((g, n) => {
       const x = g.px + (g.x - g.px) * alpha;
       const z = g.py + (g.y - g.py) * alpha;
-      d.position.set(x, groundHeight(x, z) + (g.moving ? (w.campus ? 1.9 : 1.15) : 0.8) * bodySize(w), z);
+      d.position.set(x, groundHeight(x, z) + (g.moving ? (w.campus || w.moon ? 1.9 : 1.15) : 0.8) * bodySize(w), z);
       d.scale.setScalar(bodySize(w));
       d.rotation.set(0.4, -g.h, 0.2);
       d.updateMatrix();
       this.mesh.setMatrixAt(n, d.matrix);
-      this.mesh.setColorAt(n, FOOD_COLORS[g.kind]);
+      this.mesh.setColorAt(n, w.moon ? CHEESE : FOOD_COLORS[g.kind]);
       d.rotation.set(Math.sin(w.time * 9 + n) * 0.06, -g.h, Math.sin(w.time * 7 + n) * 0.08);
       d.updateMatrix();
       this.bosses.setMatrixAt(n, d.matrix);

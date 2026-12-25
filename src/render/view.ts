@@ -19,6 +19,7 @@ import { Nursery } from './nursery';
 import { Atlas } from './country';
 import { Globe, paintMap } from './earth';
 import { Floor } from './campus';
+import { Lunar, RAIL } from './moon';
 import type { Meeting } from '../sim/campus';
 import { CITY } from '../sim/config';
 import type { Address } from '../sim/city';
@@ -39,6 +40,8 @@ interface Mood {
 const INDOORS: Mood = { sky: '#f1dfbd', sun: '#ffe9c4', sunPower: 2.2, fill: 2.0, ground: '#ffffff', cover: 0 };
 /** One bulb, and the light from the door. */
 const DIM: Mood = { sky: '#8a6a48', sun: '#ffd79a', sunPower: 2.5, fill: 1.5, ground: '#ffffff', cover: 0 };
+/** No air, so no glow: hard sun, black everything else. */
+const AIRLESS: Mood = { sky: '#040509', sun: '#fff4dc', sunPower: 3.5, fill: 1.15, ground: '#ffffff', cover: 0 };
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const MOODS: Record<Weather, Mood> = {
   clear: { sky: SKY, sun: '#fff0d0', sunPower: 2.5, fill: 1.9, ground: '#ffffff', cover: 0 },
@@ -70,6 +73,8 @@ export class View {
   private readonly atlas = new Atlas();
   private readonly globe = new Globe();
   private readonly floor = new Floor();
+  private readonly lunar = new Lunar();
+  private airless = false;
   private readonly suited = new AntBatch(1, true, undefined, true);
   private indoors = false;
   private dim = false;
@@ -121,7 +126,7 @@ export class View {
     sc.left = sc.bottom = -125;
     sc.right = sc.top = 125;
     sc.far = 420;
-    this.scene.add(sun, this.sky, this.guest.group, this.biscuit.group, this.rain.lines, this.battle.group, this.beasts.group, this.shoes.group, this.paws.group, this.cars.group, this.skyline.group, this.atlas.group, this.globe.group, this.floor.group, this.suited.group, this.sun.target, this.ants.group, this.chunks.mesh, this.chunks.bosses, this.brood.mesh, this.nursery.group);
+    this.scene.add(sun, this.sky, this.guest.group, this.biscuit.group, this.rain.lines, this.battle.group, this.beasts.group, this.shoes.group, this.paws.group, this.cars.group, this.skyline.group, this.atlas.group, this.globe.group, this.floor.group, this.lunar.group, this.suited.group, this.sun.target, this.ants.group, this.chunks.mesh, this.chunks.bosses, this.brood.mesh, this.nursery.group);
     this.nest = new NestView(canvas);
 
     this.controls = new MapControls(this.camera, canvas);
@@ -149,7 +154,9 @@ export class View {
       return;
     }
     this.controls.target.set(0, 0, 0);
-    this.camera.position.set(8, 25, 52);
+    // Low enough on the Moon to see what is over the horizon.
+    if (this.airless) this.camera.position.set(6, 17, 60);
+    else this.camera.position.set(8, 25, 52);
     this.controls.update();
   }
 
@@ -170,10 +177,21 @@ export class View {
     }
     lay(world.banks);
     this.terrain = new Terrain(world.size, world.scentSize, world.region, world.earth && paintMap(world));
-    this.ants.stand(!!world.campus);
+    this.ants.stand(!!world.campus || !!world.moon);
     this.indoors = !!world.campus || world.region === 'kitchen' || world.region === 'pantry';
     this.dim = world.region === 'pantry';
-    this.sky.groundColor.set(this.indoors ? '#c9a77a' : '#a87f52');
+    if (this.airless !== !!world.moon) {
+      this.airless = !!world.moon;
+      // There is nothing in the way up there, right out to the edge.
+      const fog = this.scene.fog as THREE.Fog;
+      [fog.near, fog.far] = this.airless ? [1500, 4000] : [230, 1150];
+      // Night does not fall gently when you get out of a rocket.
+      if (this.airless) (this.scene.background as THREE.Color).set(AIRLESS.sky);
+      this.controls.maxPolarAngle = this.airless ? 1.47 : 1.36;
+      if (!this.inside) this.resetCamera();
+    }
+    this.sky.color.set(this.airless ? '#c9d4ea' : '#eaf6ff');
+    this.sky.groundColor.set(this.airless ? '#5b5a62' : this.indoors ? '#c9a77a' : '#a87f52');
     this.renderer.shadowMap.needsUpdate = true;
     this.terrain.showScent = this.scentOn;
     this.food = new FoodPiles();
@@ -181,8 +199,8 @@ export class View {
     this.office = new Office();
     this.creek = new Creek(world);
     // Closer in where everybody is smaller.
-    this.controls.minDistance = world.earth ? 2.5 : 7;
-    this.office.fit(world.earth ? 0.6 : 1);
+    this.controls.minDistance = world.earth ? 2.5 : world.moon ? 5 : 7;
+    this.office.fit(world.earth ? 0.6 : world.moon ? 0.8 : 1);
     this.site.add(this.creek.group, this.terrain.mesh, this.food.mesh, this.office.group);
     resetMist();
     this.scene.add(this.site);
@@ -216,7 +234,7 @@ export class View {
 
   /** Eases light, sky and ground toward the current weather. */
   private setMood(weather: Weather, seconds: number): void {
-    const m = this.dim ? DIM : this.indoors ? INDOORS : MOODS[weather];
+    const m = this.airless ? AIRLESS : this.dim ? DIM : this.indoors ? INDOORS : MOODS[weather];
     const k = 1 - Math.exp(-seconds * 1.2);
     const c = new THREE.Color();
     (this.scene.background as THREE.Color).lerp(c.set(m.sky), k);
@@ -241,6 +259,15 @@ export class View {
     this.followGuest = false;
     this.controls.target.set(CITY.hall.x, 30, CITY.hall.y + 6);
     this.camera.position.set(CITY.hall.x + 34, 22, CITY.hall.y + 128);
+    this.controls.update();
+  }
+
+  /** A good seat for the throwing. */
+  watchRail(): void {
+    this.follow = -1;
+    this.followGuest = false;
+    this.controls.target.set(RAIL.x + 4, 15, RAIL.from + 78);
+    this.camera.position.set(RAIL.x + 40, 19, RAIL.from - 24);
     this.controls.update();
   }
 
@@ -377,7 +404,8 @@ export class View {
     if (this.food.update(world)) this.renderer.shadowMap.needsUpdate = true;
     this.biscuit.update(colony.biscuit, colony.biscuitLeft, BISCUIT_CHUNKS, 8);
     this.rain.update(colony.weather === 'rain', t.x, t.z, frameSeconds);
-    const caller = world.campus ? this.suited : this.guest;
+    const upright = !!world.campus || !!world.moon;
+    const caller = upright ? this.suited : this.guest;
     this.guest.group.visible = this.suited.group.visible = false;
     caller.group.visible = !!guest;
     this.guestAt = undefined;
@@ -388,9 +416,10 @@ export class View {
       caller.look.coat.value.set(guest.beat.who.color);
       caller.look.coated.value = 0.85;
       caller.t.set([x, y, z, guest.angle + Math.PI]);
-      caller.s.set([(-guest.far * 2.6) / bodySize(world), (world.campus ? 1.7 : 2.3) * bodySize(world), 0, 0]);
+      caller.s.set([(-guest.far * 2.6) / bodySize(world), (upright ? 1.7 : 2.3) * bodySize(world), 0, 0]);
+      if (upright) caller.space = !!world.moon;
       caller.commit(1, true);
-      const p = new THREE.Vector3(x, y + (world.campus ? 3.4 : 2.6) * bodySize(world), z).project(this.camera);
+      const p = new THREE.Vector3(x, y + (upright ? 3.4 : 2.6) * bodySize(world), z).project(this.camera);
       if (guest.far > 3 && p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1) this.guestAt = { name: guest.beat.who.name, x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h };
     }
     this.office.update(colony, stage(colony), frameSeconds);
@@ -399,6 +428,7 @@ export class View {
     this.atlas.update(world, alpha, colony.played);
     this.globe.update(world, alpha, colony.played);
     this.floor.update(world, alpha, colony.played, this.camera.position.distanceTo(t) < 60);
+    if (this.lunar.update(world, alpha, colony.played, this.camera.position, this.camera.position.distanceTo(t) < 60)) this.renderer.shadowMap.needsUpdate = true;
     this.tables.length = 0;
     for (const m of world.campus?.meetings ?? []) {
       if (!world.isKnown(m.x, m.y)) continue;
@@ -410,7 +440,7 @@ export class View {
       if (!world.isKnown(a.dx, a.dy) || (a.state === 'ours' && !a.threat && !a.cut)) continue;
       const far = Math.hypot(a.x - t.x, a.y - t.z);
       if (far > 130 && a !== world.city!.target && !a.threat) continue;
-      const p = new THREE.Vector3(a.x, (world.country || world.earth ? 19 : world.campus ? 13 : Math.min(a.tall, 40) + 4), a.y).project(this.camera);
+      const p = new THREE.Vector3(a.x, (world.country || world.earth ? 19 : world.moon ? 14 : world.campus ? 13 : Math.min(a.tall, 40) + 4), a.y).project(this.camera);
       if (p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1) this.places.push({ a, x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h });
     }
     const { human } = world;

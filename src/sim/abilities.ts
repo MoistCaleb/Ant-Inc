@@ -1,7 +1,7 @@
 /** Everything the colony can evolve. Each one is a real ant trait. Data only: effects live in Colony.applyTraits. */
 
-export type RankId = 'jaws' | 'stride' | 'queen' | 'dig' | 'antennae' | 'soldier' | 'size' | 'neck' | 'scaffold' | 'honeydew' | 'freight' | 'assembly';
-export type TraitId = 'tandem' | 'sun' | 'crop' | 'trunk' | 'bivouac' | 'team' | 'acid' | 'medics' | 'snap' | 'bomb' | 'super' | 'counting' | 'mob' | 'depot' | 'marks' | 'alarm' | 'grip' | 'farm' | 'sting' | 'swarm' | 'raft' | 'propaganda' | 'budding' | 'bridges' | 'shorts' | 'quorum' | 'candidates' | 'stitched' | 'larder' | 'union' | 'gardens' | 'drivers' | 'bulldog' | 'antifreeze' | 'links' | 'desk' | 'reserve' | 'email' | 'naps' | 'shredder' | 'glide';
+export type RankId = 'jaws' | 'stride' | 'queen' | 'dig' | 'antennae' | 'soldier' | 'size' | 'neck' | 'scaffold' | 'honeydew' | 'freight' | 'assembly' | 'drill';
+export type TraitId = 'tandem' | 'sun' | 'crop' | 'trunk' | 'bivouac' | 'team' | 'acid' | 'medics' | 'snap' | 'bomb' | 'super' | 'counting' | 'mob' | 'depot' | 'marks' | 'alarm' | 'grip' | 'farm' | 'sting' | 'swarm' | 'raft' | 'propaganda' | 'budding' | 'bridges' | 'shorts' | 'quorum' | 'candidates' | 'stitched' | 'larder' | 'union' | 'gardens' | 'drivers' | 'bulldog' | 'antifreeze' | 'links' | 'desk' | 'reserve' | 'email' | 'naps' | 'shredder' | 'glide' | 'bubble' | 'hop' | 'moonlight' | 'armour' | 'compass' | 'squeak';
 
 export interface Rank {
   id: RankId;
@@ -39,6 +39,7 @@ export const HONEY = (r: number) => 1 + 0.25 * r;
 /** Pace at sea, and what overseas pays, with everybody hidden in the cargo. */
 export const FREIGHT = (r: number) => 1 + 0.25 * r;
 /** What a department gets done in a day. */
+export const DRILL = (r: number) => 1 + 0.25 * r;
 export const ASSEMBLY = (r: number) => 1 + 0.25 * r;
 /** What a human is worth once we can carry all of it. */
 export const NECK = (r: number) => 1 + 0.25 * r;
@@ -101,6 +102,11 @@ export const RANKS: Rank[] = [
     id: 'freight', name: 'Stowaways', species: 'Longhorn crazy ant, Paratrechina longicornis',
     fact: 'Longhorn crazy ants are among the most widespread ants on Earth. They got there by hiding in our ships.',
     cost: 3000000000, growth: 1.8, max: 6, effect: (r) => `${times(FREIGHT(r))} the pace at sea and ${times(FREIGHT(r))} the pay from every country overseas. The first helping also lands you half as far away again`,
+  },
+  {
+    id: 'drill', name: 'Zinc teeth', species: 'Leafcutter ant, Atta',
+    fact: 'Zinc is woven into the cutting edge of a leafcutter\'s jaws, as single atoms. It keeps them as sharp as a scalpel.',
+    cost: 400000000000, growth: 1.75, max: 8, effect: (r) => `${times(DRILL(r))} drilling on every crust`,
   },
   {
     id: 'assembly', name: 'Assembly line', species: 'Leafcutter ant, Atta',
@@ -314,5 +320,35 @@ export const TRAITS: Trait[] = [
     id: 'glide', name: 'Parachute course', species: 'Turtle ant, Cephalotes atratus',
     fact: 'Knock this ant out of a tree and it steers through the air, back end first, and lands on its own trunk about 85 times in 100.',
     cost: 1200000000000, effect: 'Staff jump off the filing cabinets and cut the strings. Nothing gets to hang about up there.',
+  },
+  {
+    id: 'bubble', name: 'Bubble helmets', species: 'Mangrove ant, Polyrhachis sokolova',
+    fact: 'This ant nests in mud that the tide covers. The colony sits out the flood in chambers full of trapped air.',
+    cost: 800000000000, effect: 'Everybody brings their own air. Staff can reach craters half as far away again.',
+  },
+  {
+    id: 'hop', name: 'Low gravity legs', species: 'Jumping ant, Harpegnathos saltator',
+    fact: 'It is under two centimetres long and can jump ten, by kicking with its middle and back legs at once.',
+    cost: 2000000000000, effect: 'Why walk? Everybody gets about 30% faster.',
+  },
+  {
+    id: 'moonlight', name: 'The night shift', species: 'Bull ant, Myrmecia midas',
+    fact: 'Moonlight makes a faint pattern across the night sky that humans cannot see. These ants steer home by it.',
+    cost: 3500000000000, effect: 'Craters work through the night at full pay, and crusts give way in the dark as well.',
+  },
+  {
+    id: 'armour', name: 'Stone suits', species: 'Leafcutter ant, Acromyrmex echinatior',
+    fact: 'Big workers of this leafcutter grow a coat of rock crystal over their skin. In fights with other ants, more of the coated ones live.',
+    cost: 5000000000000, effect: 'A crater under attack holds out twice as long, and staff are half as hard again to hurt.',
+  },
+  {
+    id: 'compass', name: 'Built-in compass', species: 'Desert ant, Cataglyphis nodus',
+    fact: 'Before its first real trip, a young desert ant walks little loops and turns to look back at home. It lines itself up by the magnetic field of the Earth.',
+    cost: 7000000000000, effect: 'The station knows which way is down. Capsules come half as often again.',
+  },
+  {
+    id: 'squeak', name: 'Ears to the ground', species: 'Leafcutter ant, Atta',
+    fact: 'A leafcutter buried in a cave-in rubs two parts of its body together and squeaks. The others feel it through the soil and dig.',
+    cost: 10000000000000, effect: 'Staff can hear what is under the floor, and dig it up. Nothing gets to hide down there.',
   },
 ];

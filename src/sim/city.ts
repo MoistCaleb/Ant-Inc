@@ -4,7 +4,7 @@ import { State } from './state';
 import type { Source, World } from './world';
 
 /** Some addresses matter more than others. */
-export type Trade = 'shop' | 'office' | 'fire' | 'police' | 'tv' | 'exchange' | 'hall' | 'town' | 'farm' | 'fort' | 'air' | 'land' | 'print' | 'accounts' | 'hr' | 'it' | 'legal' | 'research';
+export type Trade = 'shop' | 'office' | 'fire' | 'police' | 'tv' | 'exchange' | 'hall' | 'town' | 'farm' | 'fort' | 'air' | 'land' | 'print' | 'accounts' | 'hr' | 'it' | 'legal' | 'research' | 'cheese' | 'ice' | 'lander' | 'dish' | 'garage' | 'dairy';
 
 export interface Address {
   id: number;
@@ -105,7 +105,7 @@ export class City {
   }
 
   pick(a: Address): boolean {
-    if (a.state === 'ours') return false;
+    if (a.state === 'ours' || !this.reachable(a)) return false;
     this.target = a;
     this.picked = true;
     return true;
@@ -182,6 +182,10 @@ export class City {
     if (a.hold <= 0) this.lose(a);
   }
 
+  /** Whether anybody of ours can get there yet. */
+  reachable(_a: Address): boolean {
+    return true;
+  }
   /** How hard one of ours leans on a door. */
   protected push(_a: Address): number {
     return this.world.traits.scaffold;
@@ -199,13 +203,13 @@ export class City {
     for (let i = 0; i < w.count; i++) {
       if (w.state[i] !== State.Search && w.state[i] !== State.Strike) continue;
       const a = this.at(w.x[i], w.y[i]);
-      if (a?.state === 'shut' && Math.hypot(a.x - w.x[i], a.y - w.y[i]) < CITY.radius + 9) this.crowd[a.id]++;
+      if (a?.state === 'shut' && Math.hypot(a.x - w.x[i], a.y - w.y[i]) < this.radius + 9) this.crowd[a.id]++;
     }
     const enemies = w.bugs?.list ?? [];
     for (const a of this.list) {
       if (a.state === 'shut') {
         const n = this.crowd[a.id];
-        if (n) a.doorLeft -= n * this.push(a) * dt * 10;
+        if (n && this.reachable(a)) a.doorLeft -= n * this.push(a) * dt * 10;
         else a.doorLeft = Math.min(a.door, a.doorLeft + a.door * 0.004 * dt * 10);
         if (a.doorLeft <= 0) {
           this.open(a);
@@ -213,13 +217,13 @@ export class City {
           this.news = `The doors of ${a.name} are open.`;
         }
       } else if (a.state === 'ours') {
-        a.threat = enemies.some((b) => b.type.city === 'team' && b.goal === a.id && Math.hypot(b.x - a.x, b.y - a.y) < 46);
+        a.threat = enemies.some((b) => b.type.city === 'team' && b.goal === a.id && Math.hypot(b.x - a.x, b.y - a.y) < this.radius + 25);
         if (!a.threat) a.hold = Math.min(1, a.hold + dt * 0.4);
       }
     }
-    if (!this.target || this.target.state === 'ours') {
+    if (!this.target || this.target.state === 'ours' || !this.reachable(this.target)) {
       this.picked = false;
-      this.target = this.list.filter((a) => a.state !== 'ours' && w.isKnown(a.dx, a.dy)).sort((p, q) => Number(q.state === 'open') - Number(p.state === 'open') || Math.hypot(p.x, p.y) - Math.hypot(q.x, q.y))[0];
+      this.target = this.list.filter((a) => a.state !== 'ours' && this.reachable(a) && w.isKnown(a.dx, a.dy)).sort((p, q) => Number(q.state === 'open') - Number(p.state === 'open') || Math.hypot(p.x, p.y) - Math.hypot(q.x, q.y))[0];
     }
     this.respond();
   }

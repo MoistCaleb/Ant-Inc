@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CFG } from '../sim/config';
+import { CFG, MOON } from '../sim/config';
 import type { World } from '../sim/world';
 
 const N = Math.ceil(CFG.worldSize / CFG.mapCell);
@@ -9,6 +9,12 @@ const texture = new THREE.DataTexture(data, N, N, THREE.RedFormat, THREE.Unsigne
 texture.magFilter = texture.minFilter = THREE.LinearFilter;
 const color = { value: new THREE.Color('#d9e6e8') };
 let fresh = true;
+/** Night on the Moon: whether there is any, and how far round it has come. */
+export const night = { value: new THREE.Vector2() };
+/** How dark it is at x. The same sum as Moon.sun, with a soft edge. */
+export const NIGHT = `
+uniform vec2 uNight;
+float nightAt(float x) { return uNight.x * (1.0 - smoothstep(-0.14, 0.14, sin(uNight.y + x * ${((Math.PI * 2) / MOON.wave).toFixed(7)}) + 0.25)); }`;
 
 /** Forget what was shown, so a loaded map appears at once. */
 export function resetMist(): void {
@@ -17,7 +23,10 @@ export function resetMist(): void {
 
 /** Eases explored ground into view. */
 export function updateMist(world: World, sky: THREE.Color, seconds: number): void {
-  color.value.copy(sky).lerp(new THREE.Color('#ffffff'), 0.35);
+  // Nothing drifts about up there. What has not been surveyed is only dark.
+  if (world.moon) color.value.set('#23262f');
+  else color.value.copy(sky).lerp(new THREE.Color('#ffffff'), 0.35);
+  night.value.set(world.moon ? 1 : 0, ((world.time / MOON.day) % 1) * Math.PI * 2 + 1);
   let changed = false;
   for (let i = 0; i < shown.length; i++) {
     if (shown[i] === world.known[i]) continue;
@@ -37,6 +46,7 @@ export function misty<T extends THREE.Material>(mat: T, key = 'plain'): T {
     before.call(mat, s, r);
     s.uniforms.uMist = { value: texture };
     s.uniforms.uMistColor = color;
+    s.uniforms.uNight = night;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMist;').replace(
       '#include <project_vertex>',
       `#include <project_vertex>
@@ -46,9 +56,10 @@ export function misty<T extends THREE.Material>(mat: T, key = 'plain'): T {
       #endif
       vMist = (modelMatrix * mistAt).xyz;`,
     );
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vMist;\nuniform sampler2D uMist;\nuniform vec3 uMistColor;').replace(
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vMist;\nuniform sampler2D uMist;\nuniform vec3 uMistColor;${NIGHT}`).replace(
       '#include <opaque_fragment>',
-      `#include <opaque_fragment>
+      `outgoingLight = mix(outgoingLight, outgoingLight * vec3(0.20, 0.29, 0.52) + vec3(0.004, 0.007, 0.018), nightAt(vMist.x));
+      #include <opaque_fragment>
       {
         vec2 q = vMist.xz + vec2(sin(vMist.z * 0.21), sin(vMist.x * 0.19)) * 2.5;
         float hidden = 1.0 - texture2D(uMist, q / ${CFG.worldSize.toFixed(1)} + 0.5).r;

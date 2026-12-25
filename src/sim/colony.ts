@@ -1,24 +1,24 @@
 import { packBits, unpackBits } from './pack';
 import {
-  ASSEMBLY, FREIGHT, HONEY, NECK, SCAFFOLD, SIZE, CARRY, DIG, LAY, POWER, RANKS, SMELL, SPEED, TRAITS, VALUE, type RankId, type TraitId,
+  ASSEMBLY, DRILL, FREIGHT, HONEY, NECK, SCAFFOLD, SIZE, CARRY, DIG, LAY, POWER, RANKS, SMELL, SPEED, TRAITS, VALUE, type RankId, type TraitId,
 } from './abilities';
 import type { Bugs } from './bugs';
-import { CFG, type RegionId, REGIONS } from './config';
+import { CFG, type RegionId, REGIONS, MOON } from './config';
 import { ADDED_IN_3, ADDED_IN_4, BEATS, BISCUIT_CHUNKS, beatIndex, introducedBy, type Beat, type Door, type Weather } from './story';
 import { WAR, type War } from './war';
 import { World, type Source, type Crew } from './world';
 
 export const EGG_COST = 3;
 /** Bigger diggers and bigger squads shift more soil. */
-const DEEP: Record<RegionId, number> = { yard: 1, kitchen: 1, pantry: 1.5, street: 2, city: 3, country: 4, earth: 5, campus: 6 };
+const DEEP: Record<RegionId, number> = { yard: 1, kitchen: 1, pantry: 1.5, street: 2, city: 3, country: 4, earth: 5, campus: 6, moon: 7 };
 /** What a squad brings home, in single ants' loads. */
-const HAUL = { city: 60, country: 400, earth: 4000, campus: 40000 };
+const HAUL = { city: 60, country: 400, earth: 4000, campus: 40000, moon: 200000 };
 /** What it costs to move head office into each place. */
-export const MOVE_COST = { kitchen: 300000, pantry: 1500000, street: 12000000, city: 120000000, country: 1000000000, earth: 8000000000, campus: 100000000000 };
-const DOORS = { move: 'kitchen', enter: 'pantry', outside: 'street', commute: 'city', nationwide: 'country', worldwide: 'earth', upright: 'campus' } as const satisfies Record<Door, RegionId>;
+export const MOVE_COST = { kitchen: 300000, pantry: 1500000, street: 12000000, city: 120000000, country: 1000000000, earth: 8000000000, campus: 100000000000, moon: 2000000000000 };
+const DOORS = { move: 'kitchen', enter: 'pantry', outside: 'street', commute: 'city', nationwide: 'country', worldwide: 'earth', upright: 'campus', launch: 'moon' } as const satisfies Record<Door, RegionId>;
 export const isDoor = (offer: Beat['offer']): offer is Door => typeof offer === 'string' && offer !== 'digging';
 /** Who runs each place, and when they turn up. */
-const BOSS: Record<RegionId, string> = { yard: 'landlord', kitchen: 'automation', pantry: 'chairman', street: 'agency', city: 'mayor', country: 'president', earth: 'summit', campus: 'chute' };
+const BOSS: Record<RegionId, string> = { yard: 'landlord', kitchen: 'automation', pantry: 'chairman', street: 'agency', city: 'mayor', country: 'president', earth: 'summit', campus: 'chute', moon: 'cheese' };
 /** Share of the old income that a place still sends after head office has left it. */
 const DIVIDEND = 0.3;
 export const HATCH_SECONDS = 14;
@@ -71,6 +71,10 @@ export interface Save {
   /** In the office: how much of the rocket is built, and how much of the staff is on it. */
   rocket?: number;
   duty?: number;
+  /** On the Moon: rail laid, capsules received, and what the next one brings. */
+  rail?: number;
+  received?: number;
+  manifest?: number;
   /** Trails, worn paths, and where every ant was and what it was doing. */
   /** How many ants each one on the map stands for. */
   crowd?: number;
@@ -101,7 +105,7 @@ export class Colony {
   laying = true;
   /** Seconds until each egg hatches, oldest first. */
   eggs: number[] = [];
-  readonly ranks: Record<RankId, number> = { jaws: 0, stride: 0, queen: 0, dig: 0, antennae: 0, soldier: 0, size: 0, neck: 0, scaffold: 0, honeydew: 0, freight: 0, assembly: 0 };
+  readonly ranks: Record<RankId, number> = { jaws: 0, stride: 0, queen: 0, dig: 0, antennae: 0, soldier: 0, size: 0, neck: 0, scaffold: 0, honeydew: 0, freight: 0, assembly: 0, drill: 0 };
   readonly traits = new Set<TraitId>();
   crumbs = CRUMB_CHARGES;
   private crumbClock = 0;
@@ -391,7 +395,16 @@ export class Colony {
       campus.alarm = this.past('objection');
       if (this.past('liftoff') && campus.launched === undefined) campus.launched = this.world.time;
     }
-    t.squad = campus ? HAUL.campus : this.world.earth ? HAUL.earth : this.world.country ? HAUL.country : this.world.city ? HAUL.city : 1;
+    t.drill = DRILL(this.ranks.drill);
+    for (const k of ['bubble', 'hop', 'moonlight', 'armour', 'compass', 'squeak'] as const) t[k] = this.traits.has(k);
+    const { moon } = this.world;
+    if (moon) {
+      moon.shuttle = this.past('window');
+      moon.track = this.past('track');
+      moon.alarm = this.past('tenants');
+      if (this.past('mooned') && moon.fired === undefined) moon.fired = this.world.time;
+    }
+    t.squad = moon ? HAUL.moon : campus ? HAUL.campus : this.world.earth ? HAUL.earth : this.world.country ? HAUL.country : this.world.city ? HAUL.city : 1;
     t.scaffold = SCAFFOLD(this.ranks.scaffold);
     t.shorts = this.traits.has('shorts');
     t.honey = HONEY(this.ranks.honeydew);
@@ -404,12 +417,12 @@ export class Colony {
     t.gardens = this.traits.has('gardens');
     t.drivers = this.traits.has('drivers');
     t.antifreeze = this.traits.has('antifreeze');
-    const whole = this.world.earth?.whole ?? Array<boolean>(7).fill(!!campus);
+    const whole = this.world.earth?.whole ?? Array<boolean>(7).fill(!!campus || !!moon);
     t.budding = this.traits.has('budding');
     if (t.budding) this.world.city?.branchOut();
     t.sting = (this.traits.has('sting') ? 2 : 1) * (this.traits.has('bulldog') ? 2 : 1) * (whole[5] ? 1.5 : 1);
     t.carry = CARRY(this.ranks.jaws) * t.size * (this.traits.has('crop') ? 1.5 : 1) * (whole[1] ? 1.5 : 1);
-    t.speed = SPEED(this.ranks.stride) * (this.traits.has('bridges') ? 1.4 : 1) * (this.traits.has('links') ? 1.1 : 1) * (whole[0] ? 1.15 : 1) * (this.traits.has('desk') ? 1.25 : 1) * (this.weather === 'heat' ? 0.8 : 1);
+    t.speed = SPEED(this.ranks.stride) * (this.traits.has('bridges') ? 1.4 : 1) * (this.traits.has('links') ? 1.1 : 1) * (whole[0] ? 1.15 : 1) * (this.traits.has('desk') ? 1.25 : 1) * (this.traits.has('hop') ? 1.3 : 1) * (this.weather === 'heat' ? 0.8 : 1);
     t.marks = this.traits.has('marks');
     t.alarm = this.traits.has('alarm');
     t.grip = this.traits.has('grip') ? 2.5 : 1;
@@ -446,6 +459,12 @@ export class Colony {
     this.food += f;
     this.earned += f;
     this.soil += s;
+    if (w.moon?.bounty) {
+      // A treat, not income.
+      this.food += w.moon.bounty;
+      this.earned += w.moon.bounty;
+      w.moon.bounty = 0;
+    }
     if (w.earth?.changed) {
       w.earth.changed = false;
       this.applyTraits();
@@ -519,6 +538,7 @@ export class Colony {
       region: this.world.region, dividend: this.dividend, before: this.before, walks: this.world.traffic?.stopped ?? this.world.human?.walks ?? 0,
       city: this.world.city?.pack(), repelled: this.world.city?.repelled, approval: this.world.country?.approval, campaign: this.world.country && this.world.country.approach === 'campaign',
       rocket: this.world.campus?.rocket, duty: this.world.campus?.duty,
+      rail: this.world.moon?.rail, received: this.world.moon?.received, manifest: this.world.moon?.manifest,
       known: packBits(this.world.known),
       larder: this.world.larder,
       crowd: this.crowd,
@@ -541,16 +561,16 @@ export class Colony {
     const num = (v: unknown, lo: number, hi: number, or: number) =>
       typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : or;
     const c = new Colony(Math.floor(num(d.seed, 1, 2 ** 31, 7)), Math.floor(num(d.ants, 1, CFG.maxAnts, 1)), typeof d.region === 'string' && Object.hasOwn(REGIONS, d.region) ? d.region : 'yard');
-    c.dividend = num(d.dividend, 0, 1e13, 0);
-    c.before = num(d.before, 0, 1e18, 0);
-    c.food = num(d.food, 0, 1e18, 0);
+    c.dividend = num(d.dividend, 0, 1e18, 0);
+    c.before = num(d.before, 0, 1e24, 0);
+    c.food = num(d.food, 0, 1e24, 0);
     c.soil = num(d.soil, 0, 1e15, 0);
-    c.earned = num(d.earned, 0, 1e18, 0);
+    c.earned = num(d.earned, 0, 1e24, 0);
     c.housing = Math.floor(num(d.housing, 0, CFG.maxFloors, 0));
     c.crowd = num(d.crowd, 1, 1e6, 1);
     c.diggers = num(d.diggers, 0, 0.8, 0);
     c.laying = d.laying !== false;
-    c.foodRate = num(d.foodRate, 0, 1e13, 0);
+    c.foodRate = num(d.foodRate, 0, 1e18, 0);
     c.soilRate = num(d.soilRate, 0, 1e13, 0);
     c.played = num(d.played, 0, 1e12, 0);
     for (const r of RANKS) c.ranks[r.id] = Math.floor(num(d.ranks?.[r.id], 0, r.max, 0));
@@ -574,9 +594,14 @@ export class Colony {
       c.world.startTraffic(Math.floor(num(d.walks, 0, 1e9, 0)));
     }
     if (c.world.city) {
-      c.chapter = Math.max(c.chapter, beatIndex(c.world.campus ? 'upright' : c.world.earth ? 'worldwide' : c.world.country ? 'nationwide' : 'commute'));
+      c.chapter = Math.max(c.chapter, beatIndex(c.world.moon ? 'launch' : c.world.campus ? 'upright' : c.world.earth ? 'worldwide' : c.world.country ? 'nationwide' : 'commute'));
       c.world.city.unpack(d.city);
       c.world.city.repelled = Math.floor(num(d.repelled, 0, 1e9, 0));
+      if (c.world.moon) {
+        c.world.moon.rail = Math.floor(num(d.rail, 0, MOON.rails, 0));
+        c.world.moon.received = Math.floor(num(d.received, 0, 1e9, 0));
+        c.world.moon.manifest = Math.floor(num(d.manifest, 0, 2, 0));
+      }
       if (c.world.campus) {
         c.world.campus.rocket = num(d.rocket, 0, 1, 0);
         c.world.campus.duty = num(d.duty, 0, 1, 0);
@@ -606,7 +631,8 @@ export class Colony {
     const past = (id: string) => c.past(id);
     // It has long gone.
     if (c.world.campus && past('liftoff')) c.world.campus.launched = -1000;
-    if (c.world.city) c.world.city.alarm = past(c.world.campus ? 'objection' : c.world.earth ? 'letter' : c.world.country ? 'address' : 'notice');
+    if (c.world.moon && past('mooned')) c.world.moon.fired = -1000;
+    if (c.world.city) c.world.city.alarm = past(c.world.moon ? 'tenants' : c.world.campus ? 'objection' : c.world.earth ? 'letter' : c.world.country ? 'address' : 'notice');
     if (past('headhunters')) {
       const bugs = c.openYard();
       bugs.kills = Math.floor(num(d.bugs?.kills, 0, 1e9, 0));

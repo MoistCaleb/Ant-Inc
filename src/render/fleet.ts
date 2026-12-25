@@ -259,3 +259,156 @@ export function parachute(): THREE.BufferGeometry[] {
   }
   return out;
 }
+
+// ------------------------------------------------------------------ the Moon
+
+const blob = (r: number, sx: number, sy: number, sz: number, x: number, y: number, z: number, c: string, detail = 1) => part(new THREE.IcosahedronGeometry(r, detail).scale(sx, sy, sz).translate(x, y, z), col(c));
+/** A ring to put a head in: glass would hide it, so there is only the rim and a shine. */
+const bowl = (r: number, x: number, y: number, z: number) => [
+  part(new THREE.TorusGeometry(r, r * 0.09, 5, 18).translate(x, y, z), col('#dff4ff')), part(new THREE.TorusGeometry(r, r * 0.09, 5, 18).rotateY(Math.PI / 2).translate(x, y, z), col('#dff4ff')),
+  part(new THREE.TorusGeometry(r * 0.72, r * 0.16, 5, 16).rotateX(Math.PI / 2).translate(x, y - r * 0.72, z), col('#ffc81f')), blob(r * 0.16, 1, 1.6, 1, x + r * 0.62, y + r * 0.6, z + r * 0.4, '#ffffff', 0),
+];
+/** Short thick legs that step in turn. */
+const trotter = (x: number, z: number, high: number, r: number, phase: number, c: string, foot: string) => {
+  const step = (_x: number, y: number): [number, number] => [phase, Math.max(0, 1 - y / high) * 2.4];
+  return [part(new THREE.CylinderGeometry(r, r * 0.8, high, 7).translate(x, high / 2, z), col(c), step), part(new THREE.CylinderGeometry(r * 0.95, r, high * 0.22, 7).translate(x, high * 0.11, z), col(foot), step)];
+};
+
+/** She went over it once. Coming back is harder than it looks. */
+export function cow(): THREE.BufferGeometry[] {
+  const [white, black, pink] = ['#fbf7ee', '#1f1c1b', '#eda3a8'];
+  return [
+    blob(2.2, 1.6, 1, 1, 0, 4.2, 0, white, 2), blob(1.7, 1, 1, 1.02, -2.3, 4.4, 0, white, 2), blob(1.6, 1, 1.05, 1.05, 2.1, 4.4, 0, white, 2),
+    // Patches, no two the same.
+    ...[[0.4, 5.6, 1.1, 1.2, 0.6, 1.1], [-2.2, 5, -1.1, 1.3, 1, 0.8], [1.9, 4.2, 1.35, 0.9, 1.1, 0.45], [-1.5, 3.9, 1.6, 1.1, 0.9, 0.6], [0.7, 4.3, -1.85, 1.3, 1, 0.5], [2.7, 5.3, -0.7, 0.8, 0.7, 0.8]].map(([x, y, z, a, b, c]) => blob(1, a, b, c, x, y, z, black)),
+    blob(0.95, 1, 0.8, 1, -1.5, 2.3, 0, pink), ...[-1, 1].flatMap((s) => [blob(0.2, 1, 1.6, 1, -1.7, 1.6, s * 0.4, '#d9777f', 0), blob(0.2, 1, 1.6, 1, -1.1, 1.6, s * 0.4, '#d9777f', 0)]),
+    ...[[2.1, 1.05], [-2.4, 1.05]].flatMap(([x, z], k) => [...trotter(x, z, 3, 0.52, k ? Math.PI : 0, white, black), ...trotter(x, -z, 3, 0.52, k ? 0 : Math.PI, white, black)]),
+    part(stick(v(2.9, 5, 0), v(4.4, 6.5, 0), 0.75), col(white)), blob(1.1, 1.05, 1, 0.92, 4.8, 7, 0, white), blob(0.72, 1, 0.75, 1.15, 5.8, 6.6, 0, pink), ...[-1, 1].flatMap((s) => [blob(0.12, 1, 1, 1, 6.45, 6.75, s * 0.3, '#8a4a52', 0), blob(0.22, 0.7, 1.2, 1, 5.55, 7.45, s * 0.5, '#15110e', 1), blob(0.5, 0.5, 0.45, 1.2, 4.3, 7.4, s * 1.25, black), part(new THREE.ConeGeometry(0.2, 0.8, 6).translate(4.5, 8.2, s * 0.45), col('#e6d3a4'))]), blob(0.55, 1, 0.8, 0.8, 4.9, 7.8, 0.1, black),
+    ...bowl(2.15, 5.05, 7.1, 0),
+    part(new THREE.TorusGeometry(0.95, 0.16, 5, 12).rotateY(Math.PI / 2).rotateZ(0.7).translate(3.7, 5.5, 0), col('#c4262e')), part(new THREE.CylinderGeometry(0.25, 0.6, 0.9, 8).translate(4.15, 4.1, 0), col('#ffc81f')), blob(0.18, 1, 1, 1, 4.15, 3.55, 0, '#8a6a1a', 0),
+    part(stick(v(-3.8, 5, 0), v(-4.9, 3, 0.5), 0.13), col(white)), blob(0.35, 0.8, 1.5, 0.8, -5, 2.6, 0.5, black),
+    // Air. It is mostly for the look of the thing.
+    ...[-0.5, 0.5].map((z) => part(new THREE.CapsuleGeometry(0.45, 1.7, 3, 8).rotateZ(Math.PI / 2).translate(-0.4, 6.8, z), col('#c4262e'))), part(stick(v(0.8, 6.8, 0), v(3.6, 6, 0), 0.12), col('#33383d')),
+  ];
+}
+
+/** Everybody in this buggy has their own island. Had. */
+export function tourists(): THREE.BufferGeometry[] {
+  const [gold, dark] = ['#ffc81f', '#26292d'];
+  const rider = (x: number, z: number, hair: string) => [
+    part(new THREE.CylinderGeometry(0.72, 0.62, 1.9, 8).translate(x, 4.1, z), col(gold)), box(0.9, 0.5, 1, x + 0.7, 3.2, z, gold), box(0.1, 0.8, 0.5, x + 0.68, 4.3, z, '#ffffff'), blob(0.62, 1, 1, 1, x, 5.8, z, '#eab08e'), blob(0.66, 1, 0.6, 1, x - 0.12, 6.2, z, hair), box(0.12, 0.22, 0.95, x + 0.57, 5.92, z, '#111318'), box(0.1, 0.1, 0.5, x + 0.58, 5.45, z, '#ffffff'), ...bowl(1.05, x, 5.9, z),
+  ];
+  return [
+    box(9.6, 0.6, 4, 0, 2, 0, '#f4f1ea'), box(2.4, 1.2, 3.8, 4, 2.7, 0, '#f4f1ea'), box(0.2, 0.7, 3, 5.25, 2.7, 0, gold), ...[-1, 1].map((s) => blob(0.35, 0.6, 1, 1, 5.3, 3.1, s * 1.4, '#fff6cf')), ...[1.1, -2].flatMap((x) => [box(1.9, 0.5, 3.7, x, 2.6, 0, '#c4262e'), box(0.4, 1.8, 3.7, x - 1, 3.5, 0, '#c4262e')]),
+    ...[-3.4, 3.4].flatMap((x) => [-2.5, 2.5].flatMap((z) => [part(new THREE.TorusGeometry(1.05, 0.42, 7, 14).translate(x, 1.45, z), col('#b9c0c5')), part(new THREE.CylinderGeometry(0.75, 0.75, 0.3, 10).rotateX(Math.PI / 2).translate(x, 1.45, z), col(gold)), box(2.9, 0.25, 1.1, x, 3, z, '#f4f1ea')])),
+    part(new THREE.TorusGeometry(0.6, 0.1, 5, 12).rotateY(1.1).translate(2.4, 4, 0.95), col(dark)),
+    ...rider(1.1, 0.95, '#d8d2c8'), ...rider(1.1, -0.95, '#f0d070'), ...rider(-2, 0.95, '#1d1512'), ...rider(-2, -0.95, '#b2622a'),
+    // One arm up for the picture, one for the bottle.
+    part(stick(v(1.2, 4.6, -1.5), v(2.4, 5.6, -2.3), 0.22), col(gold)), part(stick(v(2.4, 5.6, -2.3), v(4.6, 8.6, -3), 0.09), col(dark)), part(new THREE.BoxGeometry(0.16, 1.4, 0.8).rotateZ(0.5).translate(4.7, 8.9, -3), col('#111318')), part(new THREE.BoxGeometry(0.05, 1.1, 0.6).rotateZ(0.5).translate(4.6, 8.88, -3), col('#9fd8ff')),
+    part(stick(v(-1.9, 4.6, 1.5), v(-1.3, 6.4, 2.3), 0.22), col(gold)), part(new THREE.CylinderGeometry(0.32, 0.32, 1.1, 8).translate(-1.2, 7.1, 2.35), col('#2f7f56')), part(new THREE.CylinderGeometry(0.11, 0.26, 0.7, 8).translate(-1.2, 7.95, 2.35), col(gold)), ...[0, 1, 2, 3, 4].map((k) => blob(0.17 + (k % 2) * 0.08, 1, 1, 1, -1.2 + Math.sin(k * 2.2) * 0.5, 8.5 + k * 0.35, 2.35 + Math.cos(k * 2.2) * 0.5, '#fff6cf', 0)),
+    part(stick(v(-4.6, 2, -1.6), v(-4.8, 8.4, -1.6), 0.09), col('#8b9197')), box(1.9, 1.2, 0.08, -5.7, 7.7, -1.6, gold), box(1.5, 1.5, 3, -4, 3, 0, '#7a4a2a'), box(1.55, 0.2, 3.05, -4, 3.1, 0, gold),
+  ];
+}
+
+/** One tardigrade: a bag on eight feet, facing +x, about three units tall. */
+function bear(x: number, z: number, size: number, skin: string, gown: string, phase: number): THREE.BufferGeometry[] {
+  const nose = '#8a6a58';
+  const out = [
+    ...[0, 1, 2, 3].map((k) => blob(1.45 - Math.abs(k - 1.4) * 0.12, 0.85, 1, 1.08, 1.7 - k * 1.25, 2.15 + Math.sin(k) * 0.08, 0, k === 0 ? skin : gown)), ...[0, 1, 2].map((k) => part(new THREE.TorusGeometry(1.28, 0.1, 4, 14).rotateY(Math.PI / 2).translate(1.08 - k * 1.25, 2.15, 0), col('#ffffff'))),
+    blob(1.05, 1, 0.95, 1, 2.75, 2.3, 0, skin), part(new THREE.CylinderGeometry(0.42, 0.62, 0.8, 9).rotateZ(-Math.PI / 2).translate(3.85, 2.15, 0), col(skin)), part(new THREE.TorusGeometry(0.36, 0.13, 5, 10).rotateY(Math.PI / 2).translate(4.25, 2.15, 0), col(nose)), part(new THREE.CylinderGeometry(0.28, 0.28, 0.1, 8).rotateZ(Math.PI / 2).translate(4.24, 2.15, 0), col('#3a2620')),
+    ...[-1, 1].map((s) => blob(0.17, 1, 1, 1, 3.35, 2.85, s * 0.55, '#15110e', 1)), box(0.2, 0.7, 0.12, 1.35, 2.9, 1.35, '#ffffff'),
+  ];
+  for (let k = 0; k < 4; k++) for (const s of [-1, 1]) {
+    const at = 1.9 - k * 1.25;
+    const ph = phase + (k + (s > 0 ? 1 : 0)) * Math.PI;
+    const step = (_x: number, y: number): [number, number] => [ph, Math.max(0, 1 - y / 1.5) * 1.6];
+    out.push(part(new THREE.CylinderGeometry(0.5, 0.36, 1.35, 7).translate(at, 0.75, s * 0.95), col(skin), step), ...[-1, 0, 1].map((c) => part(new THREE.ConeGeometry(0.09, 0.45, 4).rotateZ(-1.9).translate(at + 0.45, 0.16, s * 0.95 + c * 0.2), col('#3a2620'), step)));
+  }
+  return out.map((g) => g.scale(size, size, size).translate(x, 0, z));
+}
+
+/** The Old Tenants. They were having a lie-down. */
+export function tenants(): THREE.BufferGeometry[] {
+  return [
+    ...bear(3.4, 0.6, 1.25, '#d8b49c', '#7a3f58', 0), ...bear(-1.6, -4, 0.95, '#c9a48c', '#3f6b7a', 1), ...bear(-3.2, 3.8, 1.05, '#e0c0a8', '#5b7a3a', 2.2), ...bear(-7, -0.4, 0.8, '#d2ac94', '#b07a2a', 4),
+    // Reading glasses, a nightcap, a suitcase, and a cup of something.
+    ...[-1, 1].map((s) => part(new THREE.TorusGeometry(0.42, 0.09, 5, 12).rotateY(Math.PI / 2).translate(7.85, 3.6, s * 0.7 + 0.6), col('#26292d'))), part(new THREE.ConeGeometry(0.95, 2.2, 8).rotateZ(0.7).translate(0.4, 4, -4), col('#6b8fd6')), blob(0.32, 1, 1, 1, -0.5, 4.7, -4, '#ffffff'),
+    box(2.6, 1.9, 0.9, -3.2, 1.3, 6.4, '#7a4a2a'), box(2.7, 0.2, 1, -3.2, 1.6, 6.4, '#ffc81f'), box(0.9, 0.3, 0.2, -3.2, 2.45, 6.4, '#24160d'), box(0.6, 0.5, 0.05, -3.7, 1, 6.9, '#c4262e'), part(new THREE.CylinderGeometry(0.4, 0.3, 0.6, 9).translate(5.4, 4.8, 0.6), col('#ffffff')), part(new THREE.CylinderGeometry(0.34, 0.34, 0.05, 9).translate(5.4, 5.1, 0.6), col('#5b3018')),
+  ];
+}
+
+/** Still collecting. Nobody told it to stop, or that there was a stop. */
+export function rover(): THREE.BufferGeometry[] {
+  const [white, dark, steel] = ['#f0eee6', '#26292d', '#8b9197'];
+  return [
+    box(8, 1.8, 5, 0, 3.8, 0, white), box(8.6, 0.3, 5.8, -0.2, 4.85, 0, '#1b3876'), ...[-3.2, -1.1, 1, 3.1].map((x) => box(0.08, 0.32, 5.8, x, 4.87, 0, '#9fb6d8')), box(8.6, 0.33, 0.08, -0.2, 4.87, 0, '#9fb6d8'), box(0.2, 1, 3, 4.05, 3.9, 0, '#ffc81f'),
+    ...[-1, 1].flatMap((s) => [
+      ...[-4, 0, 4].flatMap((x) => [part(new THREE.CylinderGeometry(1.3, 1.3, 1.2, 12).rotateX(Math.PI / 2).translate(x, 1.3, s * 3.9), col(dark)), part(new THREE.CylinderGeometry(0.7, 0.7, 1.26, 8).rotateX(Math.PI / 2).translate(x, 1.3, s * 3.9), col(steel)), ...[0, 1, 2, 3].map((k) => part(new THREE.BoxGeometry(2.72, 0.22, 1.22).rotateZ((k * Math.PI) / 4).translate(x, 1.3, s * 3.9), col('#4b4f57')))]),
+      part(stick(v(-4, 1.6, s * 3.1), v(-2, 3.6, s * 2.8), 0.22), col(steel)), part(stick(v(-2, 3.6, s * 2.8), v(0, 1.6, s * 3.1), 0.22), col(steel)), part(stick(v(-2, 3.6, s * 2.8), v(4, 1.8, s * 3.1), 0.22), col(steel)),
+    ]),
+    // A neck, a wide head and one large interested eye.
+    part(stick(v(2.6, 4.8, 1.4), v(2.8, 8.4, 1.4), 0.32), col(white)), box(1.5, 1.4, 3, 2.9, 9, 1.4, white), part(new THREE.CylinderGeometry(0.62, 0.62, 0.4, 14).rotateZ(Math.PI / 2).translate(3.8, 9, 1.4), col(dark)), part(new THREE.CylinderGeometry(0.4, 0.4, 0.46, 12).rotateZ(Math.PI / 2).translate(3.82, 9, 1.4), col('#e0322b')), blob(0.13, 1, 1, 1, 4.08, 9.2, 1.6, '#ffffff', 0), ...[-1, 1].map((s) => box(0.3, 0.45, 0.45, 3.7, 9.1, 1.4 + s * 1.05, '#33383d')),
+    // The arm, with the bit that goes round.
+    part(stick(v(4, 3.8, -1.5), v(6, 5.6, -1.8), 0.32), col(white)), blob(0.5, 1, 1, 1, 6, 5.6, -1.8, steel), part(stick(v(6, 5.6, -1.8), v(7.8, 3.6, -1.6), 0.28), col(white)), box(1.2, 1, 1.2, 7.9, 3.2, -1.6, '#ffc81f'), part(new THREE.ConeGeometry(0.42, 2, 8).rotateZ(Math.PI).translate(8, 1.7, -1.6), col(steel)), ...[0, 1, 2].map((k) => part(new THREE.TorusGeometry(0.38 - k * 0.1, 0.08, 4, 10).rotateX(Math.PI / 2 + 0.3).translate(8, 2.4 - k * 0.5, -1.6), col(dark))),
+    // Samples. Somebody is in the third one.
+    box(1.4, 0.4, 4.4, -2.9, 5.2, 0, steel), ...[-1.7, -0.6, 0.5, 1.6].flatMap((z, k) => [part(new THREE.CylinderGeometry(0.42, 0.42, 1.7, 9).translate(-2.9, 6.2, z), col(['#b9b5a8', '#ffd24a', '#dff4ff', '#8a8478'][k])), part(new THREE.CylinderGeometry(0.46, 0.46, 0.3, 9).translate(-2.9, 7.2, z), col('#c4262e'))]), ...[0, 0.32, 0.6].map((y) => blob(0.24, 1, 0.8, 1, -2.45, 5.85 + y, 0.5, '#4a1f12', 0)),
+    part(new THREE.CylinderGeometry(1.1, 0.3, 0.5, 12).rotateZ(0.5).translate(-0.4, 6.4, -1.6), col(white)), part(stick(v(-0.3, 4.8, -1.6), v(-0.4, 6.3, -1.6), 0.1), col(steel)),
+  ];
+}
+
+/** Out of warranty, not out of ideas. Origin near the bottom of the dish. */
+export function satellite(): THREE.BufferGeometry[] {
+  const [gold, blue, steel] = ['#f0a81f', '#1b3876', '#8b9197'];
+  const wing = (s: number) => [
+    part(stick(v(0, 5.4, s * 2), v(0, 5.4, s * 3.4), 0.16), col(steel)), ...[0, 1, 2].flatMap((k) => {
+      // The last panel on one side is hanging off.
+      const bent = s > 0 && k === 2;
+      const at = (g: THREE.BufferGeometry) => (bent ? g.rotateX(0.55).translate(0, 4.75, s * 8.4) : g.translate(0, 5.4, s * (4.5 + k * 2.1)));
+      return [part(at(new THREE.BoxGeometry(3.6, 0.14, 1.95)), col(blue)), ...[-1.2, 0, 1.2].map((x) => part(at(new THREE.BoxGeometry(0.08, 0.2, 1.95).translate(x, 0, 0)), col('#7fa3e0'))), part(at(new THREE.BoxGeometry(3.6, 0.2, 0.08)), col('#7fa3e0'))];
+    }),
+  ];
+  return [
+    box(3.4, 3.4, 3.4, 0, 5.4, 0, gold), ...[[1.72, 5.9, 0.6, 0.4], [1.72, 4.7, -0.8, -0.5], [1.72, 6.2, -0.9, 0.9]].map(([x, y, z, a]) => part(new THREE.BoxGeometry(0.12, 1, 1.2).rotateX(a).translate(x, y, z), col('#ffd96a'))), ...[-1, 1].flatMap((s) => [part(new THREE.BoxGeometry(1.4, 1.2, 0.1).rotateZ(s * 0.5).translate(-0.4, 5.6, s * 1.72), col('#ffd96a')), ...wing(s)]), box(3.5, 0.3, 3.5, 0, 7.15, 0, steel), box(3.5, 0.3, 3.5, 0, 3.65, 0, steel),
+    // It sweeps the floor with this.
+    part(new THREE.CylinderGeometry(0.4, 2.7, 1.3, 18, 1, true).rotateZ(0.35).translate(1.3, 2.4, 0), col('#ffffff')), part(new THREE.CylinderGeometry(0.38, 2.6, 1.2, 18, 1, true).scale(-1, 1, 1).rotateZ(0.35).translate(1.32, 2.38, 0), col('#c9ced1')), part(stick(v(0.7, 3.4, 0), v(2, 0.6, 0), 0.12), col(steel)), blob(0.35, 1, 1, 1, 2.05, 0.5, 0, '#e0322b'),
+    // One red light, so you know it is thinking about you.
+    part(new THREE.CylinderGeometry(0.75, 0.75, 0.4, 14).rotateZ(Math.PI / 2).translate(1.85, 5.6, 0), col('#17181b')), blob(0.45, 0.5, 1, 1, 2.05, 5.6, 0, '#e0322b'), part(stick(v(-1, 7.2, 0.8), v(-2.4, 10, 1.4), 0.08), col(steel)), blob(0.2, 1, 1, 1, -2.4, 10, 1.4, '#ffffff', 0), part(stick(v(-0.8, 7.2, -0.8), v(-1.4, 9.4, -2), 0.08), col(steel)), box(1.4, 0.8, 0.06, 0.9, 6.5, 1.76, '#ffffff'), box(1, 0.16, 0.08, 0.9, 6.5, 1.77, '#c4262e'),
+  ];
+}
+
+/** Four billion years of cheese, and a waistcoat it no longer does up. */
+export function mite(): THREE.BufferGeometry[] {
+  const [cream, skin, brown, gold] = ['#f3dfae', '#e6c78a', '#8a5426', '#ffc81f'];
+  const out = [
+    blob(8.6, 1.22, 0.86, 1.02, -3, 9.4, 0, cream, 3), blob(6, 0.9, 0.85, 1.02, 5, 8.2, 0, skin, 2), blob(2.9, 1.15, 0.85, 1, 10.3, 7, 0, skin, 2),
+    // Jaws like a pair of pliers, and very small eyes.
+    ...[-1, 1].flatMap((s) => [part(stick(v(12, 6.6, s * 0.9), v(14.6, 6, s * 1.5), 0.62), col(brown)), part(stick(v(14.6, 6, s * 1.5), v(16.2, 5.4, s * 0.25), 0.45), col(brown)), part(stick(v(11.4, 6, s * 2), v(13.8, 3.8, s * 2.6), 0.34), col(brown)), blob(0.42, 1, 1, 1, 12.4, 8.5, s * 1.15, '#15110e', 1), part(new THREE.BoxGeometry(0.3, 0.35, 1.7).rotateX(s * -0.35).translate(12.5, 9.3, s * 1.2), col(brown))]),
+    // Monocle, on a chain.
+    part(new THREE.TorusGeometry(0.95, 0.17, 6, 18).rotateY(Math.PI / 2).translate(12.75, 8.5, 1.15), col(gold)), part(stick(v(12.7, 7.6, 1.6), v(9.6, 4.6, 4.2), 0.09), col(gold)),
+    // The waistcoat goes round the shoulders and stops there.
+    part(new THREE.CylinderGeometry(6.05, 6.5, 3.4, 26, 1, true).scale(0.88, 1, 1).rotateZ(Math.PI / 2).translate(3.7, 8.2, 0), col('#5a1f2c')), ...[-1, 1].map((s) => part(new THREE.TorusGeometry(6.1, 0.22, 5, 28).scale(1, 0.89, 1).rotateY(Math.PI / 2).translate(3.7 + s * 1.7, 8.2, 0), col(gold))), ...[0, 1, 2].map((k) => blob(0.42, 1, 1, 1, 2.8 + k * 0.9, 13.75 - k * 0.1, 0, gold)),
+    // Everybody's keys.
+    part(new THREE.TorusGeometry(1.3, 0.2, 5, 16).translate(3.4, 5, 6.6), col(gold)), ...[-0.7, 0, 0.7].flatMap((x, k) => [part(stick(v(3.4 + x, 3.9, 6.6), v(3.4 + x * 1.7, 1.7, 6.7), 0.17), col(['#c9ced1', gold, '#c9ced1'][k])), box(0.6, 0.25, 0.16, 3.7 + x * 1.7, 1.9, 6.7, ['#c9ced1', gold, '#c9ced1'][k])]),
+  ];
+  for (const s of [-1, 1]) [7.6, 5, -2.5, -6].forEach((x, k) => {
+    const phase = (k + (s > 0 ? 1 : 0)) % 2 ? Math.PI : 0;
+    const lean = [4.4, 1.6, -2.4, -5][k];
+    const step = (_x: number, y: number, z: number): [number, number] => [phase, Math.max(0, (Math.abs(z) - 4) / 8) * Math.max(0.3, 1 - y / 9) * 3.4];
+    const [hip, knee, foot] = [v(x, 5.4, s * 4.4), v(x + lean * 0.55, 6.4, s * 9.4), v(x + lean, 0.3, s * 12)];
+    out.push(part(stick(hip, knee, 1), col(brown), step), part(stick(knee, foot, 0.72), col('#a86a34'), step), part(new THREE.IcosahedronGeometry(1.02, 1).translate(knee.x, knee.y, knee.z), col('#a86a34'), step), part(new THREE.ConeGeometry(0.5, 1.6, 5).rotateZ(-1.3).translate(foot.x + 0.7, 0.4, foot.z), col('#3a2010'), step));
+  });
+  // Long hair, everywhere it should not be.
+  for (let k = 0; k < 34; k++) {
+    const a = k * 2.4;
+    const up = 0.98 - (k / 34) * 0.88;
+    const r = Math.sqrt(1 - up * up);
+    const n = v(Math.cos(a) * r, up, Math.sin(a) * r);
+    const root = v(-3 + n.x * 10.2, 9.4 + n.y * 7.2, n.z * 8.5);
+    const mid = root.clone().add(v(n.x * 2.6 - 1.2, n.y * 2.8, n.z * 2.6));
+    out.push(part(stick(root, mid, 0.14), col('#fff8e4')), part(stick(mid, mid.clone().add(v(n.x * 1.6 - 2.6, n.y * 1 - 0.4, n.z * 1.8)), 0.09), col('#fff8e4')));
+  }
+  // Lunch, and what is left of the last one.
+  const wedge = (x: number, y: number, z: number, size: number, turn: number) => part(new THREE.CylinderGeometry(size, size, size * 0.7, 3).rotateY(turn).translate(x, y, z), col('#ffc53a'));
+  out.push(wedge(-4, 17, 1.4, 2.1, 0.4), wedge(-7.6, 15.6, -2.4, 1.4, 1.5), wedge(-1, 16.5, -3, 1.1, 2.4), ...[[-3.2, 17.8, 2.6], [-4.8, 17.8, 1], [-7.2, 16.2, -2]].map(([x, y, z]) => blob(0.42, 1, 0.5, 1, x, y, z, '#c98a1f')));
+  return out;
+}

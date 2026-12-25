@@ -33,6 +33,16 @@ function explore(c: Colony): void {
     const go = earth.list.filter((a) => a.state === 'shut' && earth.reachable(a) && w.isKnown(a.dx, a.dy) && !earth.cold(a.y) && earth.members(earth.on[a.id]).filter((k) => k.state !== 'ours').length === 1)[0];
     if (go) earth.pick(go);
   }
+  if (w.moon) {
+    // Rail whenever there is any left to lay, otherwise staff for the crust, as a person in a hurry would.
+    const { moon } = w;
+    if (!process.env.IDLE) moon.manifest = moon.track && moon.rail < 8 ? 2 : moon.target?.state === 'shut' ? 0 : 1;
+    else if (moon.track) moon.manifest = 2;
+    if (!moon.picked) {
+      const key = moon.list.find((a) => a.state !== 'ours' && ['dairy', 'ice', 'dish', 'garage'].includes(a.trade) && moon.reachable(a) && w.isKnown(a.dx, a.dy));
+      if (key) moon.pick(key);
+    }
+  }
   if (w.campus) {
     // Profit first, then half and half once there is a pad. A tap on a table every so often, as a person would.
     const { campus } = w;
