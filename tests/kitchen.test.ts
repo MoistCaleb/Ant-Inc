@@ -30,7 +30,7 @@ describe('the move', () => {
     c.onMove = () => told++;
     expect(c.move()).toBe(true);
     expect(told).toBe(1);
-    expect(c.food).toBeCloseTo(4e5 - MOVE_COST);
+    expect(c.food).toBeCloseTo(4e5 - MOVE_COST.kitchen);
     expect(c.world.region).toBe('kitchen');
     expect(c.world.count).toBe(1500);
     expect(c.world.bases).toHaveLength(1);
@@ -40,7 +40,7 @@ describe('the move', () => {
   });
   it('cannot happen early or on credit', () => {
     expect(new Colony(1).move()).toBe(false);
-    expect(packed({ food: MOVE_COST - 1 }).move()).toBe(false);
+    expect(packed({ food: MOVE_COST.kitchen - 1 }).move()).toBe(false);
     expect(packed({ chapter: beatIndex('landlord') }).move()).toBe(false);
   });
   it('is remembered by a save, income and all', () => {

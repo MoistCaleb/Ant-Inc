@@ -95,7 +95,7 @@ function boot(): void {
       openDept('');
       view.load(c);
       view.resetCamera();
-      say('Welcome to the kitchen. Mind the gap.', 7000);
+      say(c.world.region === 'pantry' ? 'Welcome to the pantry. Something smells of vanilla.' : 'Welcome to the kitchen. Mind the gap.', 7000);
     };
     closeMemo();
     openDept('');
@@ -137,14 +137,14 @@ function boot(): void {
   const paintYard = () => {
     const w = colony.world;
     $('chartedOf').textContent = `of the ${w.place.name} charted`;
-    $('yardName').textContent = w.region === 'yard' ? 'Yard' : 'Kitchen';
+    $('yardName').textContent = w.place.name[0].toUpperCase() + w.place.name.slice(1);
     $('dividend').hidden = !colony.dividend;
-    $('dividend').textContent = `Linda's yard division sends ${fmt(colony.dividend)} food every second.`;
+    $('dividend').textContent = `${w.region === 'pantry' ? 'The yard and the kitchen send' : "Linda's yard division sends"} ${fmt(colony.dividend)} food every second.`;
     $('charted').textContent = `${Math.floor(w.explored * 100)}%`;
     $('surveyNews').textContent = w.survey ? 'A survey party is out in the mist.' : 'Tap any misty ground to send a survey party. Food never grows back, and the big piles are far out.';
     const { bugs, strike } = w;
     $('strikeNews').textContent = strike
-      ? `Strike team is after ${strike.type.boss ? strike.type.name : `the ${strike.type.name}`}: ${Math.max(0, Math.ceil((strike.hp / strike.max) * 100))}% left.`
+      ? `Strike team is after ${strike.type.boss ? strike.type.name : strike.type.name.replace(/^The |^/, 'the ')}: ${Math.max(0, Math.ceil((strike.hp / strike.max) * 100))}% left.`
       : bugs ? `Tap a bug to send a strike team. ${fmt(bugs.kills)} brought down, ${fmt(bugs.eaten)} staff eaten.` : '';
     $('callOff').hidden = !strike;
     const met = wanted.filter((k) => bugs?.met.has(k.t.id) || bugs?.evicted && k.t.boss && (k.t.region ?? 'yard') === w.region || bugs?.list.some((b) => b.type === k.t));
@@ -161,7 +161,9 @@ function boot(): void {
   const deal = (b: Beat) => {
     if (!b.offer || b.offer === 'digging') return undefined;
     if (b.offer === 'move')
-      return { name: 'Move indoors', fact: 'Whole ant colonies move house, carrying their eggs and young. Some species do it several times a year.', effect: 'Everyone moves into the kitchen. The yard keeps running and sends you a share for good.', cost: MOVE_COST, buy: () => colony.move(), owned: () => colony.world.region === 'kitchen' };
+      return { name: 'Move indoors', fact: 'Whole ant colonies move house, carrying their eggs and young. Some species do it several times a year.', effect: 'Everyone moves into the kitchen. The yard keeps running and sends you a share for good.', cost: MOVE_COST.kitchen, buy: () => colony.move('move'), owned: () => colony.world.region !== 'yard' };
+    if (b.offer === 'enter')
+      return { name: 'Move into the pantry', fact: 'Army ants never settle for long. In their marching weeks the whole colony moves to a new camp almost every night.', effect: 'Everyone moves into the pantry. The kitchen keeps running and sends you a share for good, on top of the yard.', cost: MOVE_COST.pantry, buy: () => colony.move('enter'), owned: () => colony.world.region === 'pantry' };
     if ('rank' in b.offer) {
       const { rank } = b.offer;
       const r = RANKS.find((k) => k.id === rank)!;
@@ -199,7 +201,7 @@ function boot(): void {
     const d = b && deal(b);
     if (!d || !d.buy()) return;
     closeMemo();
-    if (b.offer !== 'move') say(`${b.who.name} is on the payroll.`);
+    if (b.offer !== 'move' && b.offer !== 'enter') say(`${b.who.name} is on the payroll.`);
     paint();
     save();
   };
@@ -236,11 +238,11 @@ function boot(): void {
       $('nowFace').dataset.who = face?.name ?? '';
       $('nowFace').innerHTML = face ? portrait(face) : '';
     }
-    $('act').textContent = b ? b.act : 'End of act six';
+    $('act').textContent = b ? b.act : 'End of act seven';
     const steps = !!c.world.human?.walking;
-    if (steps && !footsteps && !reading) say('Footsteps. The Human is on its way to the fridge.');
+    if (steps && !footsteps && !reading) say(c.world.human?.paw ? 'The purring has stopped.' : 'Footsteps. The Human is on its way to the fridge.');
     footsteps = steps;
-    $('trouble').textContent = steps ? 'The Human is walking. Watch for shadows.' : c.weather !== 'clear' && b?.trouble ? b.trouble
+    $('trouble').textContent = steps ? c.world.human?.paw ? 'A paw is feeling about under the shelf. Watch for shadows.' : 'The Human is walking. Watch for shadows.' : c.weather !== 'clear' && b?.trouble ? b.trouble
       : c.world.foodInSight > 1 ? ''
       : c.unlocked('counting') ? `Food nearby is running out. Chart new ground${c.world.bugs ? ' or hunt a bug' : ''}.`
       : 'Food nearby is running out. Scouts are looking farther out.';
@@ -248,8 +250,8 @@ function boot(): void {
     $('nowMore').hidden = !(open || v);
     let share = -1;
     if (!b) {
-      $('nowTitle').textContent = 'The pantry is next';
-      $('nowText').textContent = 'That is the story so far. Keep growing: you will need everyone.';
+      $('nowTitle').textContent = 'The street is next';
+      $('nowText').textContent = 'The Human got away. There are plenty more outside, and they look delicious. That is the story so far.';
     } else if (v) {
       $('nowTitle').textContent = 'Someone is coming';
       $('nowText').textContent = 'A stranger is walking up to the nest.';
@@ -555,7 +557,7 @@ function boot(): void {
     const hit = bug && bug.d < 34 ? bug.t.bug : p && w.bugs?.list.find((b) => b.seen && w.isKnown(b.x, b.y) && Math.hypot(b.x - p.x, b.y - p.y) < b.type.radius + 2);
     if (hit) {
       const n = w.sendStrike(hit);
-      const name = hit.type.boss ? hit.type.name : `the ${hit.type.name}`;
+      const name = hit.type.boss ? hit.type.name : hit.type.name.replace(/^The |^/, 'the ');
       say(`${n} staff${colony.soldiers ? ' and every guard' : ''} sent after ${name}.`);
       paint();
       return;
@@ -599,13 +601,20 @@ function boot(): void {
         view.camera.position.set(20, 45, 75);
         setTimeout(() => (speed = 0), 500);
       },
+      __cat: (asleep: boolean) => {
+        const b = colony.world.bugs!.list.find((k) => k.type.id === 'chairman')!;
+        Object.assign(b, { x: 40, y: -40, px: 40, py: -40, h: 0.9, asleep });
+        speed = 0;
+        view.controls.target.set(40, 8, -38);
+        view.camera.position.set(62, 38, 45);
+      },
       __zoo: () => {
         const list = colony.world.bugs!.list;
         list.length = 0;
         Object.values(BUGS).filter((t) => (t.region ?? 'yard') === colony.world.region).forEach((type, k) => {
           const x = type.boss ? -4 : (k % 5) * 9 - 26;
           const y = type.boss ? 8 : 34 + Math.floor(k / 5) * 9;
-          list.push({ id: 900 + k, type, x, y, px: x, py: y, hx: x, hy: y, h: 0.5, hp: 1e9, max: 1e9, clock: 0, goal: 0, calm: 0, seen: true, meals: 3, lift: type.id === 'downsizer' ? 1.5 : 0 });
+          list.push({ id: 900 + k, type, x, y, px: x, py: y, hx: x, hy: y, clock2: 0, asleep: false, h: 0.5, hp: 1e9, max: 1e9, clock: 0, goal: 0, calm: 0, seen: true, meals: 3, lift: type.id === 'downsizer' ? 1.5 : 0 });
         });
         speed = 0;
         view.controls.target.set(-6, 0, 30);
@@ -665,7 +674,8 @@ function boot(): void {
       h.hidden = !t || view.inside;
       if (!t) return;
       const [name, bar] = el.children as unknown as HTMLElement[];
-      if (name.textContent !== t.bug.type.name) name.textContent = t.bug.type.name;
+      const called = t.bug.asleep ? `${t.bug.type.name} (asleep)` : t.bug.type.name;
+      if (name.textContent !== called) name.textContent = called;
       bar.style.setProperty('--p', String(Math.max(0, t.bug.hp / t.bug.max)));
       h.classList.toggle('target', colony.world.strike === t.bug);
       h.style.transform = `translate(${t.x}px, ${t.y}px) translate(-50%, -100%)`;

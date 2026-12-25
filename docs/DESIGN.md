@@ -259,6 +259,7 @@ ability. The full script lives in `src/sim/story.ts`.
 | Four: Hostile takeover | Linda, Heddie, Rufus again, Dr Mabel, Jax, Boomer, Linda again, the Queen | A branch office, and a patio in the way |
 | Five: The doorstep | Tess, the Landlord, the Queen | A gap under the kitchen door |
 | Six: The kitchen | the Queen, Nefer, Linda, Posy, Silka, Automation, the Queen | The pantry door, and something purring behind it |
+| Seven: The pantry | the Queen, Magnus, Linda, Flora, Paz, the Chairman, the Queen | Giant ants, and a street full of humans |
 
 Rules: one new thing at a time, a new arrival every few minutes, and the problem always comes before
 its answer. Every future ability needs a character, a reason to turn up and a true fact.
@@ -384,16 +385,36 @@ The automatic player finishes act six about 18 minutes after the move.
 The game ends as an interplanetary ant empire. It gets there by repeating one step that the kitchen already uses:
 **outgrow a place, move head office up, and the old place becomes a division that pays for good.**
 
-| Tier | Head office | One dot on screen is | Divisions paying in | Ends with buying |
+| Tier | Head office | One dot on screen is | What they live on | Ends with |
 |---|---|---|---|---|
-| 1 | The Yard (built) | an ant | none | the House's doorstep |
-| 2 | The House, room by room (kitchen built) | an ant | the Yard, then each room | the deeds |
-| 3 | The Street | a squad | houses | the city council |
-| 4 | The City | a colony | streets | the airport |
-| 5 | Antmerica | a city | cities | the government |
-| 6 | The Planet | a country | countries | the space agency |
-| 7 | Orbit and the Moon | a rocket of ants | the whole Earth | the first launch window |
-| 8 | The planets | a world | worlds | whatever is out there |
+| 1 | The Yard (built) | an ant | crumbs and bugs | the House's doorstep |
+| 2 | The House: kitchen and pantry (built) | an ant, up to 2.5 times the size | piles, then the tub | the Human running away |
+| 3 | The Street | a giant ant | **humans**, not piles or bugs | the whole block |
+| 4 | The City | a squad | crowds, offices, buses | city hall |
+| 5 | Antmerica | a colony | cities | the government |
+| 6 | Earth | a country | continents, one at a time | **the last continent** |
+| 7 | The Upgrade | a manager in a suit | meetings | the launch pad opens |
+| 8 | Orbit and the Moon | a rocket of staff | the whole Earth pays in | the first launch window |
+| 9 | The planets | a world | worlds | whatever is out there |
+
+**Growing up (built).** In the pantry the colony finds a spilled tub of MASS GAINER 5000. Each helping makes every ant bigger,
+to 2.5 times the size, and they carry, bite and survive to match. By the end the Human sees them and runs. From here on the ants are
+the big ones.
+
+**The Street: the hunt.** The food rule flips. Nothing lies around in piles: the food walks, and it runs when it sees you. Mist hides
+houses instead of ground. Humans go about their day, notice ants, panic, warn each other and lock doors, so the player plans
+ambushes, herds them with trails and opens doors with teams. They fight back with slippers, then hoses, then vans marked PEST
+CONTROL. Cartoon tone: a caught human is carried home overhead, shouting, still holding a phone.
+
+**Earth before space.** The launch pad stays shut until every continent is ours. No shortcut and no paying past it.
+
+**The Upgrade.** The day Earth signs, the staff are handed one suit each and stand up on their back legs. Four arms: briefcase,
+coffee, phone, handshake. They commute, hold meetings about meetings and ask for a corner office. By the last memo nobody can tell
+the ants from the old management. Space is what they do to get out of the meeting.
+
+**Time.** The first hour is quick. After that each act may take longer than the last, and the whole climb may take several days of
+playing and leaving it alone. Something should still be worth buying or deciding every few minutes while playing, and up to 24
+hours away count for income.
 
 Rules that keep it one game all the way up:
 
@@ -407,6 +428,15 @@ Rules that keep it one game all the way up:
   several continents. Pavement ants, Tess's own species, were taken to the space station in 2014 and went on searching together in free fall, only not as well.
 - **You can look back.** Zooming out from a planet should end, somewhere, at the first hole.
 - Prestige (section 10) fits between tiers, so a second climb is faster and stranger than the first.
+
+### The pantry (built)
+
+- 400 by 298 ant-lengths, 1.5 million food to get in. Nefer runs the kitchen, which now pays in along with the yard.
+- **Find the tub**, then buy up to five helpings. The price doubles each time.
+- **The paw.** A cat reaches under the shelf and swats at whoever is about, six times a visit. Ants of 2.2 times the size get up again.
+- **Abilities.** Mass gainer (big-headed ant), Company farm (leafcutter ant), Exit interview (bullet ant).
+- **Locals.** Paper Trail (silverfish), Moonlighter (Indian meal moth), Vested Interest (grain weevil), Golden Handcuffs
+  (mousetrap), Rat Race (house mouse). **Boss:** the Chairman, a cat that naps on the job.
 
 ## 10. Prestige: the spin-off
 
@@ -460,7 +490,7 @@ Interface panels appear only when they become relevant.
   laptop. Past that, one drawn ant can stand for several.
 - Upgrades are defined as data, so adding or repricing one does not mean new code unless it
   changes behaviour.
-- Offline progress uses the recently measured income at 50%, up to 8 hours.
+- Offline progress uses the recently measured income at 50%, up to 24 hours.
 - Local versioned saves, with export and import.
 
 ## 14. Build order

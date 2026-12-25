@@ -1,5 +1,5 @@
 import { packBytes, packGrid, unpackBytes, unpackGrid } from './pack';
-import { CFG, REGIONS, type Region, type RegionId } from './config';
+import { CFG, REGIONS, TUB, type Region, type RegionId } from './config';
 import { Human } from './human';
 import { Rng } from './rng';
 import { Bugs, type Bug } from './bugs';
@@ -63,6 +63,10 @@ export interface Traits {
   alarm: boolean;
   /** How much harder a strike team bites, thanks to better footing. */
   grip: number;
+  /** The same, for venom. */
+  sting: number;
+  /** How big an ant is. An ordinary one is 1. */
+  size: number;
   moundRadius: number;
 }
 
@@ -105,7 +109,7 @@ export interface Crew {
 /** Bytes per saved ant. */
 const ANT_BYTES = 16;
 
-export type Thing = 'stone' | 'table' | 'chair' | 'bowl' | 'grape' | 'cap' | 'brick' | 'coin' | 'pea';
+export type Thing = 'stone' | 'table' | 'chair' | 'bowl' | 'grape' | 'cap' | 'brick' | 'coin' | 'pea' | 'shelf' | 'can' | 'jar' | 'box' | 'sack' | 'potato' | 'tub';
 export interface Rock {
   /** What it looks like. Stones, unless it says otherwise. */
   thing?: Thing;
@@ -172,7 +176,7 @@ export class World {
   readonly rocks: Rock[] = [];
   readonly hauls: Haul[] = [];
   readonly traits: Traits = {
-    carry: 1, speed: 1, dig: 1, smell: 1, washout: 1, value: 1, tandem: false, trunk: false, team: false, diggers: 0, soldiers: 0, power: 1, acid: false, snap: false, medics: false, bomb: false, mob: 1, counting: false, marks: false, alarm: false, grip: 1,
+    carry: 1, speed: 1, dig: 1, smell: 1, washout: 1, value: 1, tandem: false, trunk: false, team: false, diggers: 0, soldiers: 0, power: 1, acid: false, snap: false, medics: false, bomb: false, mob: 1, counting: false, marks: false, alarm: false, grip: 1, sting: 1, size: 1,
     moundRadius: 5,
   };
   /** How worn the ground is, 0 to 1, on the scent grid. */
@@ -239,6 +243,7 @@ export class World {
     this.lastInCell = new Int32Array(cells);
     this.rockNear = new Uint8Array(cells);
     if (region === 'kitchen') this.furnish();
+    else if (region === 'pantry') this.shelve();
     else this.placeRocks();
     this.reveal(0, 0, CFG.firstView);
     // A few crumbs by the door, so even a single ant finds something soon.
@@ -275,6 +280,21 @@ export class World {
       if (Math.hypot(x, y) < 122 || this.onPatio(x, y, r + 4)) continue;
       if (this.rocks.some((k) => Math.hypot(k.x - x, k.y - y) < k.r + r + 6)) continue;
       this.rocks.push({ x, y, r });
+    }
+  }
+
+  /** Shelf posts, sacks, tins and jars, and one tub on its side. */
+  private shelve(): void {
+    this.rocks.push({ ...TUB, thing: 'tub' });
+    for (const x of [-150, -50, 50, 150]) for (const y of [-206, -90]) this.rocks.push({ x, y, r: 4, thing: 'shelf' });
+    const dice = new Rng(this.seed ^ 0x7a4);
+    const things: [Thing, number][] = [['can', 9], ['jar', 8], ['box', 12], ['sack', 14], ['potato', 7], ['can', 9]];
+    for (let tries = 0; tries < 3000 && this.rocks.length < 36; tries++) {
+      const [thing, r] = things[dice.int(things.length)];
+      const x = dice.range(this.place.west + 20, this.place.east - 20);
+      const y = dice.range(this.place.north + 20, this.place.south - 18);
+      if (Math.hypot(x, y) < 50 || this.rocks.some((k) => Math.hypot(k.x - x, k.y - y) < k.r + r + 15)) continue;
+      this.rocks.push({ x, y, r, thing });
     }
   }
 
@@ -456,9 +476,9 @@ export class World {
     this.bugs ??= new Bugs(this);
     return this.bugs;
   }
-  /** The Human starts using the kitchen. */
+  /** The Human starts using the kitchen, or a paw starts reaching into the pantry. */
   startHuman(walks = 0): void {
-    this.human ??= new Human(this);
+    this.human ??= new Human(this, this.region === 'pantry');
     this.human.walks = walks;
   }
   /** Something eats from the nearest pile. Returns which way it is, or undefined once there is none. */
@@ -1238,7 +1258,7 @@ export class World {
   hurtAnt(i: number, damage: number): void {
     if (this.health[i] <= 0) return;
     const soldier = this.isSoldier(i);
-    this.health[i] -= damage / (soldier ? WAR.soldierHealth * this.traits.power : WAR.workerHealth);
+    this.health[i] -= damage / this.traits.size / (soldier ? WAR.soldierHealth * this.traits.power : WAR.workerHealth);
     if (this.health[i] > 0) return;
     // War never finishes a colony off.
     const spared = this.count - this.dead.size <= 10;

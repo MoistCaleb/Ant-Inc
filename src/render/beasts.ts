@@ -184,7 +184,77 @@ const SHAPES: Record<BugKind, { size: number; build: () => THREE.BufferGeometry[
       ];
     },
   },
+  papertrail: {
+    size: 1.7,
+    build: () => [
+      ...Array.from({ length: 9 }, (_, k) => ball(0.62 - k * 0.055, 0.8, 0.5, 1.15, 1 - k * 0.42, 0.45, 0, k % 2 ? '#aebcc6' : '#cfdae0')), ball(0.42, 0.8, 0.7, 1.1, 1.42, 0.45, 0, '#8fa1ad'), ...eyes(1.62, 0.55, 0.28, 0.08),
+      ...[-1, 1].map((s) => part(stick(v(1.6, 0.5, s * 0.2), v(3.8, 0.8, s * 1.4), 0.03), col('#8fa1ad'))), ...[-1, 0, 1].map((s) => part(stick(v(-2.5, 0.4, s * 0.08), v(-4.4, 0.5, s * 1), 0.03), col('#8fa1ad'))),
+      ...legs([0.9, 0.5, 0.1], 0.95, 0.4, 0.7, 0.05, '#8fa1ad', 0.25), box(1.1, 0.03, 0.8, -1, 0.82, 0, '#fffdf2'),
+    ],
+  },
+  moonlighter: {
+    size: 1.7,
+    build: () => [
+      ball(0.36, 2.6, 0.8, 0.8, -0.2, 0.6, 0, '#8d7258'), ball(0.3, 1, 0.9, 1, 0.95, 0.68, 0, '#b69a7a'), ...eyes(1.1, 0.75, 0.2, 0.1),
+      ...[-1, 1].flatMap((s) => [[0.15, '#d8c7a6'], [-0.95, '#a04e2c']].map(([x, c]) => part(new THREE.CircleGeometry(0.85, 7).scale(0.95, 1.05, 1).rotateX(-Math.PI / 2).translate(x as number, 0.95, s * 0.85), col(c as string), (_x, _y, z) => [7, Math.abs(z) * 0.75]))),
+      ...[-1, 1].map((s) => part(stick(v(1.1, 0.8, s * 0.1), v(2, 1.3, s * 0.7), 0.03), col('#6d563f'))), ...legs([0.4, 0.2, 0], 0.7, 0.35, 0.6, 0.03, '#6d563f', 0.35),
+    ],
+  },
+  vested: {
+    size: 1.7,
+    build: () => [
+      ball(0.9, 1.45, 0.85, 0.95, -0.7, 0.85, 0, '#6d2f1c'), ...[-0.4, -0.13, 0.13, 0.4].map((z) => box(2, 0.05, 0.06, -0.7, 1.6 - Math.abs(z) * 0.3, z, '#3c170c')), ball(0.55, 1.1, 0.85, 1, 0.75, 0.8, 0, '#552312'), ball(0.32, 1, 1, 1, 1.35, 0.8, 0, '#3c170c'),
+      part(stick(v(1.5, 0.8, 0), v(2.5, 0.35, 0), 0.11), col('#3c170c')), ...[-1, 1].map((s) => part(stick(v(2, 0.6, s * 0.08), v(2.5, 1, s * 0.55), 0.04), col('#3c170c'))), ...eyes(1.5, 0.98, 0.24, 0.08, '#f2c84b'), ...legs([0.7, 0, -0.8], 1.45, 0.75, 1.5, 0.1, '#3c170c', 0.35),
+      // The vest.
+      box(0.7, 0.75, 1.22, 0.75, 0.86, 0, '#1f4e8c'), box(0.72, 0.6, 0.1, 0.76, 0.95, 0, '#ffffff'),
+    ],
+  },
+  handcuffs: {
+    size: 1,
+    build: () => [
+      box(13, 0.9, 7, 0, 0.45, 0, '#d9b17a'), box(0.35, 0.35, 5.6, -4.8, 1.5, 0, '#c2c8cc'), ...[-1, 1].map((s) => box(5.2, 0.35, 0.35, -2.3, 1.5, s * 2.7, '#c2c8cc')),
+      ...[-1, 1].map((s) => part(new THREE.CylinderGeometry(0.75, 0.75, 1.7, 9).rotateX(Math.PI / 2).translate(0.2, 1.3, s * 1.9), col('#9aa2a8'))), box(2.4, 0.3, 2.2, 3, 1.1, 0, '#b98f35'),
+      part(new THREE.CylinderGeometry(1.4, 1.4, 1.2, 3).translate(3, 1.8, 0), col('#ffc93d')), box(2.6, 0.06, 4.6, -5, 0.94, 0, '#c4262e'), part(stick(v(-4.8, 1.6, 0), v(2, 1.7, 0), 0.12), col('#9aa2a8')),
+    ],
+  },
+  ratrace: {
+    size: 1,
+    build: () => [
+      ball(4, 1.6, 0.95, 1, -2, 4, 0, '#8e8a88'), ball(2.6, 1.35, 0.95, 0.95, 4.6, 4, 0, '#9a9694'), ball(0.6, 1, 1, 1, 8.1, 3.6, 0, '#e39aa0'), ...eyes(6.4, 5, 1.6, 0.5),
+      ...[-1, 1].flatMap((s) => [part(new THREE.CylinderGeometry(1.7, 1.7, 0.4, 14).rotateZ(Math.PI / 2).translate(3.4, 7, s * 2), col('#8e8a88')), part(new THREE.CylinderGeometry(1.2, 1.2, 0.45, 14).rotateZ(Math.PI / 2).translate(3.45, 7, s * 2), col('#e39aa0'))]),
+      ...[-1, 1].flatMap((s) => [-0.3, 0, 0.3].map((a) => part(stick(v(7.6, 3.5, s * 0.5), v(8, 3.7 + a * 2, s * 4), 0.05), col('#f4f1ee')))),
+      ...[0, 1, 2, 3, 4, 5].map((k) => part(stick(v(-7.8 - k * 1.7, 2 - k * 0.25, Math.sin(k) * 1.2), v(-9.5 - k * 1.7, 1.75 - k * 0.25, Math.sin(k + 1) * 1.2), 0.4 - k * 0.05), col('#e39aa0'))), ...legs([3.6, -4.4], 3, 1.8, 2.4, 0.7, '#e39aa0', 2),
+      // Running number.
+      box(4, 2.6, 0.2, -2, 4.6, 4, '#ffffff'), box(4, 2.6, 0.2, -2, 4.6, -4, '#ffffff'), box(1.2, 1.5, 0.25, -2, 4.5, 4.05, '#c4262e'), box(1.2, 1.5, 0.25, -2, 4.5, -4.05, '#c4262e'),
+    ],
+  },
+  chairman: { size: 1, build: () => cat() },
 };
+/** Big, orange, and in charge. */
+function cat(asleep = false): THREE.BufferGeometry[] {
+  const [fur, dark, pale] = ['#d98a3a', '#b2622a', '#fff0dc'];
+  const smooth = (r: number, sx: number, sy: number, sz: number, x: number, y: number, z: number, c: string) => part(new THREE.IcosahedronGeometry(r, 2).scale(sx, sy, sz).translate(x, y, z), col(c));
+  return [
+    smooth(9, 2, 0.95, 0.92, -3, 17, 0, fur), smooth(7, 1.5, 0.75, 0.85, -2, 13.5, 0, pale), ...[-13, -7, -1, 5].map((x) => part(new THREE.TorusGeometry(8.1 - Math.abs(x + 3) * 0.1, 1, 5, 18, Math.PI).rotateY(Math.PI / 2).translate(x, 17.4, 0), col(dark))),
+    smooth(7.2, 1, 0.92, 1.05, 17, 25, 0, fur), smooth(3.6, 1, 0.75, 1.2, 22.4, 22.6, 0, pale), smooth(0.9, 0.8, 0.7, 1.2, 25.8, 23.9, 0, '#e08a8a'),
+    ...[-1, 1].flatMap((s) => [
+      part(new THREE.ConeGeometry(2.9, 6, 4).rotateX(s * 0.18).translate(16, 33, s * 4.6), col(fur)), part(new THREE.ConeGeometry(1.7, 4, 4).rotateX(s * 0.18).translate(16.8, 32.4, s * 4.6), col('#e8a59a')),
+      ...(asleep ? [smooth(1.6, 0.6, 1.1, 1, 23, 27, s * 3, fur), box(0.4, 0.45, 2.9, 24, 26.5, s * 3, '#15110e')] : [smooth(1.6, 0.6, 1.1, 1, 23, 27, s * 3, '#d9e86a'), smooth(0.95, 0.5, 1.45, 0.5, 23.7, 27, s * 3, '#15110e')]),
+      ...[-0.5, 0, 0.5].map((a) => part(stick(v(24, 22.6, s * 2.4), v(24.5, 22.8 + a * 5, s * 12), 0.1), col('#ffffff'))),
+      box(4, 0.7, 0.8, 15, 32 - 0.4, s * 1.8, dark),
+    ]),
+    // Legs that walk, in white socks.
+    ...[8, -13].flatMap((x, k) => [-1, 1].flatMap((s) => {
+      const swing = (_x: number, y: number): [number, number] => [(k + (s > 0 ? 1 : 0)) % 2 ? Math.PI : 0, Math.max(0, 1 - y / 13)];
+      return [part(new THREE.CylinderGeometry(3.3, 2.4, 12, 10).translate(x, 9, s * 4.6), col(fur), swing), part(new THREE.IcosahedronGeometry(2.8, 1).scale(1.35, 0.75, 1).translate(x + 1, 2, s * 4.6), col(pale), swing)];
+    })),
+    // A tail with an opinion.
+    ...[0, 1, 2, 3, 4, 5, 6].map((k) => part(stick(v(-19 - k * 2.2, 19 + k * k * 0.42, Math.sin(k * 0.7) * 2), v(-21.2 - k * 2.2, 19 + (k + 1) ** 2 * 0.42, Math.sin((k + 1) * 0.7) * 2), 1.7 - k * 0.08), col(k % 2 ? dark : fur))),
+    // Collar and tie.
+    part(new THREE.TorusGeometry(5.6, 0.9, 6, 20).rotateY(Math.PI / 2).rotateZ(-0.5).translate(12.4, 20.4, 0), col('#ffffff')), part(new THREE.ConeGeometry(2, 9, 4).rotateX(Math.PI).rotateZ(0.25).translate(18.2, 14.4, 0), col('#1f3b73')),
+  ];
+}
+
 /** Threads strung from post to post, all the way round. */
 function web(): THREE.BufferGeometry[] {
   const out: THREE.BufferGeometry[] = [];
@@ -214,7 +284,12 @@ export class Beasts {
   readonly group = new THREE.Group();
   private readonly batches = new Map<BugKind, AntBatch>();
 
+  /** The Chairman with its eyes shut. */
+  private readonly nap = new AntBatch(1, true, mergeGeometries(cat(true))!);
+
   constructor() {
+    this.group.add(this.nap.group);
+    this.nap.group.visible = false;
     for (const [id, shape] of Object.entries(SHAPES) as [BugKind, (typeof SHAPES)[BugKind]][]) {
       const b = new AntBatch(6, id !== 'hiddenfee' && id !== 'corner', mergeGeometries(shape.build())!);
       this.batches.set(id, b);
@@ -223,7 +298,11 @@ export class Beasts {
   }
 
   update(world: World, bugs: Bugs | undefined, alpha: number, time: number): void {
-    for (const [id, batch] of this.batches) {
+    this.nap.group.visible = false;
+    for (const [id, awake] of this.batches) {
+      const asleep = id === 'chairman' && !!bugs?.list.some((b) => b.asleep);
+      const batch = asleep ? this.nap : awake;
+      if (asleep) awake.group.visible = false;
       let n = 0;
       for (const b of bugs?.list ?? []) {
         if (b.type.id !== id || n >= batch.max || !world.isKnown(b.x, b.y)) continue;
@@ -232,8 +311,10 @@ export class Beasts {
         const y = groundHeight(x, z) + b.lift;
         const ahead = groundHeight(x + Math.cos(b.h) * 2, z + Math.sin(b.h) * 2) + b.lift - y;
         const grown = 1 + (id === 'identity' ? Math.min(12, b.meals) * 0.05 : 0);
-        batch.t.set([x, y, z, id === 'freelunch' ? 0.4 : b.h], n * 4);
-        const phase = id === 'downsizer' ? time * 70 : id === 'hiddenfee' ? 0 : (batch.s[n * 4] + (Math.hypot(b.x - b.px, b.y - b.py) * 2.6) / SHAPES[id].size) % (Math.PI * 200);
+        // Curled up on the floor, breathing.
+        const drop = b.asleep ? 9.5 + Math.sin(time * 1.6) * 0.35 : 0;
+        batch.t.set([x, y - drop, z, id === 'freelunch' ? 0.4 : b.h], n * 4);
+        const phase = id === 'downsizer' || (id === 'moonlighter' && b.lift > 0.6) ? time * 70 : id === 'hiddenfee' ? 0 : (batch.s[n * 4] + (Math.hypot(b.x - b.px, b.y - b.py) * 2.6) / SHAPES[id].size) % (Math.PI * 200);
         batch.s.set([phase, SHAPES[id].size * grown, 0, Math.atan2(ahead, 2)], n * 4);
         n++;
       }

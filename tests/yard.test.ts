@@ -41,7 +41,7 @@ function hunt(kind: BugKind, ants: number, traits: Partial<Traits> = {}, seconds
   steps(w, 0.1);
   bugs.list.length = 0;
   const type = BUGS[kind];
-  const bug = { id: 1, type, x: 45, y: 10, px: 45, py: 10, hx: 45, hy: 10, h: 0, hp: type.hp, max: type.hp, clock: 0, goal: 0, calm: 9, seen: true, meals: 0, lift: 0 };
+  const bug = { id: 1, type, x: 45, y: 10, px: 45, py: 10, hx: 45, hy: 10, h: 0, hp: type.hp, max: type.hp, clock: 0, goal: 0, calm: 9, seen: true, meals: 0, lift: 0, clock2: 0, asleep: false };
   bugs.list.push(bug);
   const strike = () => w.strike || bug.hp <= 0 || w.sendStrike(bug);
   let took = 0;

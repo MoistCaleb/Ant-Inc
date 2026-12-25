@@ -3,6 +3,7 @@ import type { Colony } from './sim/colony';
 /** What kind of company this is by now. */
 export function stage(c: Colony): string {
   const n = c.world.count;
+  if (c.world.region === 'pantry') return c.ranks.size > 3 ? 'Too big to fail' : 'Head office, Pantry';
   if (c.world.region === 'kitchen') return c.world.bugs?.evicted ? 'A household name' : 'Head office, Kitchen';
   if (c.world.bugs?.evicted) return 'An Antmerican institution';
   if (n < 14) return 'A startup in a hole';
@@ -40,8 +41,11 @@ export function headline(c: Colony): string {
   if (w.bugs?.kills) real.push(`Hostile acquisition number ${w.bugs.kills.toLocaleString()} closes, described as "delicious"`);
   if (w.survey) real.push('Market research team enters the mist, expenses pending');
   if (w.surveys > 2) real.push(`${Math.round(w.explored * 100)}% of the ${w.place.name} now charted, 100% of it claimed`);
-  if (w.human) real.push('Large shoe described as "a market correction"', 'Human opens fridge, sees nothing, closes fridge');
-  if (w.human?.crushed) real.push(`${n} flattened in latest restructuring, now fits under any door`, `Shoe-related absences reach ${w.human.crushed.toLocaleString()}`);
+  if (w.region === 'pantry') real.push('Tins found to contain soup, more tins ordered', 'Nefer reports kitchen "running itself", asks nobody to check', 'Best-before dates described as "a suggestion"');
+  if (c.ranks.size) real.push(`Average employee now ${w.traits.size.toFixed(1)} times the size, chairs being replaced`, `${n} unable to fit through own office door`, 'Human doctors advise against vanilla. Ant doctors do not');
+  if (w.human?.paw) real.push('Purring heard in boardroom', 'Large paw "just checking in" with staff');
+  if (w.human && !w.human.paw) real.push('Large shoe described as "a market correction"', 'Human opens fridge, sees nothing, closes fridge');
+  if (w.human?.crushed && !w.human.paw) real.push(`${n} flattened in latest restructuring, now fits under any door`, `Shoe-related absences reach ${w.human.crushed.toLocaleString()}`);
   if (w.region === 'kitchen') real.push('Yard division reports record quarter, Linda reports it twice', 'Floor "suspiciously clean", say experts', 'Middle Manager seen eating department budget');
   if (w.region === 'kitchen' && w.bugs?.evicted) real.push('Automation automated: robot now a break room');
   if (c.weather === 'cold') real.push('Cold snap hits hatchery, analysts blame weather');

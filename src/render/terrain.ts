@@ -64,6 +64,26 @@ const TILES = `
           diffuseColor.rgb = mix(diffuseColor.rgb, floor0, smoothstep(-0.15, 0.1, rim));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.61, 0.48, 0.28), step(${(REGIONS.kitchen.south + 9).toFixed(1)}, vPlace.y));`;
 
+/** Old floorboards, with a rotten one. */
+const BOARDS = `
+          float row = floor((vPlace.y + 400.0) / 20.0);
+          float across = mod(vPlace.y + 400.0, 20.0);
+          float along = vPlace.x + 400.0 + row * 57.0;
+          float board = floor(along / 150.0);
+          float tone = fract(sin(dot(vec2(board, row), vec2(12.99, 78.23))) * 43758.5);
+          vec3 wood = mix(vec3(0.50, 0.32, 0.19), vec3(0.62, 0.42, 0.25), tone);
+          float grain = sin(across * 2.1 + sin(along * 0.05 + tone * 20.0) * 2.4) * 0.5 + sin(across * 5.3 + sin(along * 0.09) * 3.0) * 0.3;
+          wood *= 1.0 + grain * 0.045;
+          float gap = min(min(across, 20.0 - across), min(mod(along, 150.0), 150.0 - mod(along, 150.0)));
+          wood *= 0.9 + 0.1 * smoothstep(0.6, 2.0, gap);
+          wood = mix(vec3(0.13, 0.08, 0.05), wood, smoothstep(0.25, 0.6, gap));
+          float turn = atan(vPlace.y, vPlace.x);
+          float rim = length(vPlace * vec2(0.8, 1.1)) - (14.0 + 1.5 * sin(turn * 5.0 + 1.0) + 1.4 * sin(turn * 11.0) + 0.9 * sin(turn * 23.0));
+          // Splintered, pale at the edge.
+          wood = mix(vec3(0.83, 0.65, 0.42), wood, smoothstep(0.6, 1.1, rim));
+          diffuseColor.rgb = mix(diffuseColor.rgb, wood, smoothstep(-0.15, 0.1, rim));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.15, 0.09, 0.05), step(${(REGIONS.pantry.south + 9).toFixed(1)}, vPlace.y));`;
+
 export class Terrain {
   readonly mesh: THREE.Mesh;
   private readonly data: Uint8Array;
@@ -77,7 +97,7 @@ export class Terrain {
   private readonly den = { value: new THREE.Vector3() };
 
   constructor(size: number, scentSize: number, region: RegionId = 'yard') {
-    indoors = region === 'kitchen';
+    indoors = region !== 'yard';
     const cells = scentSize * scentSize;
     this.data = new Uint8Array(cells * 2);
     this.texture = new THREE.DataTexture(this.data, scentSize, scentSize, THREE.RGFormat, THREE.UnsignedByteType);
@@ -108,7 +128,7 @@ export class Terrain {
         const bald = THREE.MathUtils.smoothstep(Math.sin(x * 0.043 + 1) * Math.sin(z * 0.037 + 2) + Math.sin((x - z) * 0.021) * 0.5, 0.45, 0.8);
         const green = THREE.MathUtils.smoothstep(edge, 104, 120) * (1 - bald * 0.85);
         // Past the back door the floor stops.
-        pos.push(x, groundHeight(x, z) - (indoors && z > REGIONS.kitchen.south + 9 ? 3 : 0), z);
+        pos.push(x, groundHeight(x, z) - (indoors && z > REGIONS[region].south + 9 ? 3 : 0), z);
         uv.push(u, v);
         c.copy(dirt[Math.floor(hash(i, j) * 3)]);
         c.lerp(dug, 0.75 * Math.exp(-Math.pow(Math.max(0, Math.hypot(x, z) - 4) / 5, 2)));
@@ -143,7 +163,7 @@ export class Terrain {
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
-          ${indoors ? TILES : `// Paving, with gaps.
+          ${region === 'pantry' ? BOARDS : indoors ? TILES : `// Paving, with gaps.
           vec2 edge = vec2(${CFG.patio.x.toFixed(1)} - abs(vPlace.x), min(vPlace.y - ${(CFG.patio.from - 40).toFixed(1)}, ${CFG.patio.to.toFixed(1)} - vPlace.y));
           if (min(edge.x, edge.y) > 0.0) {
             vec2 slab = vec2(vPlace.x + 14.0 * mod(floor((vPlace.y + 400.0) / 28.0), 2.0), vPlace.y + 400.0) / 28.0;

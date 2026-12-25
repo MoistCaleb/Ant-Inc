@@ -1,7 +1,7 @@
 import type { World } from './world';
 import { WAR } from './war';
 
-export type BugKind = 'headhunter' | 'hiddenfee' | 'auditor' | 'fasttrack' | 'identity' | 'consultant' | 'spy' | 'downsizer' | 'redtape' | 'landlord' | 'roach' | 'corner' | 'upward' | 'freelunch' | 'multitasker' | 'automation';
+export type BugKind = 'headhunter' | 'hiddenfee' | 'auditor' | 'fasttrack' | 'identity' | 'consultant' | 'spy' | 'downsizer' | 'redtape' | 'landlord' | 'roach' | 'corner' | 'upward' | 'freelunch' | 'multitasker' | 'automation' | 'papertrail' | 'moonlighter' | 'vested' | 'handcuffs' | 'ratrace' | 'chairman';
 
 export interface BugType {
   id: BugKind;
@@ -24,7 +24,7 @@ export interface BugType {
   /** Closest it lives to the nest. */
   from: number;
   /** Lives here instead of the yard. */
-  region?: 'kitchen';
+  region?: 'kitchen' | 'pantry';
   /** Runs the place. There is only ever one, and it never comes back. */
   boss?: { x: number; y: number };
   /** Bugs beaten before the first of these turns up, and how many there are. */
@@ -129,6 +129,42 @@ const list: BugType[] = [
     fact: 'Early robot vacuums did not map the room at all. They bumped into things, turned, and tried again.',
     hp: 90000, bite: 1, every: 1, speed: 15, radius: 11, sight: 13, range: 999, food: 3000, from: 0, after: Infinity, many: 0, boss: { x: 262, y: -120 },
   },
+  {
+    id: 'papertrail', region: 'pantry', name: 'Paper Trail', species: 'Silverfish',
+    how: 'Came for the glue in the boxes and stayed for our food. Stop it before it finishes a pile.',
+    fact: 'Silverfish live on starch. They scrape the paste out of book bindings and from behind wallpaper.',
+    hp: 9000, bite: 0, every: 9, speed: 24, radius: 4, sight: 9, range: 999, food: 420, from: 90, after: 0, many: 3,
+  },
+  {
+    id: 'moonlighter', region: 'pantry', name: 'Moonlighter', species: 'Indian meal moth',
+    how: 'Flutters from pile to pile leaving hungry children behind. Get it while it sits.',
+    fact: 'The adult moths do not eat your flour. Their caterpillars do that, and leave silk all over it.',
+    hp: 7000, bite: 0, every: 9, speed: 28, radius: 3.5, sight: 9, range: 999, food: 380, from: 100, after: 2, many: 2,
+  },
+  {
+    id: 'vested', region: 'pantry', name: 'Vested Interest', species: 'Grain weevil',
+    how: 'Slow, thick-skinned and always in the way.',
+    fact: 'A mother grain weevil chews a hole in a kernel, lays one egg inside and seals it up. The child eats its way out.',
+    hp: 26000, bite: 9, every: 0.5, speed: 11, radius: 4, sight: 18, range: 50, food: 700, from: 90, after: 3, many: 3,
+  },
+  {
+    id: 'handcuffs', region: 'pantry', name: 'Golden Handcuffs', species: 'Mousetrap',
+    how: 'Generous cheese, sudden terms. It needs a moment to reset, so go in numbers.',
+    fact: 'The wooden snap trap was patented in the 1890s and has hardly changed since.',
+    hp: 22000, bite: 60, every: 1.1, speed: 0, radius: 6.5, sight: 14, range: 0, food: 260, from: 80, after: 0, many: 3,
+  },
+  {
+    id: 'ratrace', region: 'pantry', name: 'Rat Race', species: 'House mouse',
+    how: 'Fast, warm and enormous. Grow first.',
+    fact: 'A house mouse can squeeze through a gap about as wide as a pencil.',
+    hp: 60000, bite: 12, every: 0.28, speed: 30, radius: 8, sight: 26, range: 90, food: 1600, from: 130, after: 8, many: 2,
+  },
+  {
+    id: 'chairman', region: 'pantry', name: 'The Chairman', species: 'Domestic cat',
+    how: 'Sleeps on the job. Everyone in while its eyes are closed, and hold on when they open.',
+    fact: 'Cats sleep for around half the day or more, mostly in short naps they can wake from in a moment.',
+    hp: 380000, bite: 14, every: 0.16, speed: 21, radius: 15, sight: 40, range: 95, food: 9000, from: 0, after: Infinity, many: 0, boss: { x: 105, y: -140 },
+  },
 ];
 export const BUGS = Object.fromEntries(list.map((t) => [t.id, t])) as Record<BugKind, BugType>;
 
@@ -154,6 +190,9 @@ export interface Bug {
   meals: number;
   /** Height off the ground. */
   lift: number;
+  /** Naps, for those who take them. */
+  clock2: number;
+  asleep: boolean;
 }
 
 const RESPAWN = 45;
@@ -214,7 +253,7 @@ export class Bugs {
 
   private add(type: BugType, x: number, y: number, tough: number): Bug {
     const hp = type.hp * tough;
-    const b: Bug = { id: this.nextId++, type, x, y, px: x, py: y, hx: x, hy: y, h: this.world.random() * 6.28, hp, max: hp, clock: 0, goal: 0, calm: 99, seen: type.id !== 'spy', meals: 0, lift: 0 };
+    const b: Bug = { id: this.nextId++, type, x, y, px: x, py: y, hx: x, hy: y, h: this.world.random() * 6.28, hp, max: hp, clock: 0, goal: 0, calm: 99, seen: type.id !== 'spy', meals: 0, lift: 0, clock2: 0, asleep: false };
     this.list.push(b);
     return b;
   }
@@ -306,7 +345,7 @@ export class Bugs {
       this.target.set(b.id, best);
       if (hurt) {
         // Only so many jaws fit around one bug, so even an army needs a few seconds.
-        b.hp -= Math.min(hurt * dt * 3, (b.max / 6) * dt * 3);
+        b.hp -= Math.min(hurt * traits.size * traits.sting * dt * 3, (b.max / 6) * dt * 3);
         b.calm = 0;
         b.seen = true;
       }
@@ -320,9 +359,16 @@ export class Bugs {
       this.stepVacuum(b, dt);
       return;
     }
-    if (t.id === 'roach') {
+    if (t.id === 'chairman') {
+      // Awake for a while, then asleep where it stands.
+      b.asleep = b.clock2 > 16;
+      b.clock2 = (b.clock2 + dt) % 26;
+      if (b.asleep) return;
+    }
+    if (t.id === 'roach' || t.id === 'papertrail' || t.id === 'moonlighter') {
       const to = w.graze(b.x, b.y, 45 * dt);
       const pace = t.speed * (traitsSlow(w, b) ? 0.4 : 1) * (to?.eating ? 0 : 1);
+      if (t.id === 'moonlighter') b.lift += ((to?.eating ? 0.2 : 5) - b.lift) * Math.min(1, dt * 3);
       this.move(b, to ? Math.atan2(to.y - b.y, to.x - b.x) + Math.sin(w.time * 3 + b.id) * 0.3 : b.h + 0.5, pace * dt, 6 * dt);
       return;
     }

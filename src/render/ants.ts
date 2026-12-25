@@ -242,6 +242,7 @@ export class Ants {
   /** alpha blends between the last two simulation steps, so motion is smooth at any frame rate. */
   update(w: World, alpha: number, cameraDistance: number): void {
     const { t, s } = this.batch;
+    const { size } = w.traits;
     for (let i = 0; i < w.count; i++) {
       const o = i * 4;
       const x = w.px[i] + (w.x[i] - w.px[i]) * alpha;
@@ -250,14 +251,14 @@ export class Ants {
       const y = groundHeight(x, z);
       const ax = x + Math.cos(h) * 0.5;
       const az = z + Math.sin(h) * 0.5;
-      this.phase[i] = (this.phase[i] + Math.hypot(x - t[o], z - t[o + 2]) * 5.5) % (Math.PI * 2);
+      this.phase[i] = (this.phase[i] + Math.hypot(x - t[o], z - t[o + 2]) * 5.5 / size) % (Math.PI * 2);
       const st = w.state[i];
       t[o] = x;
       t[o + 1] = y;
       t[o + 2] = z;
       t[o + 3] = h;
       s[o] = this.phase[i];
-      s[o + 1] = st === State.Inside ? 0 : (st === State.Patrol ? 1.55 : 1) + ((i * 37) % 17) * 0.012;
+      s[o + 1] = st === State.Inside ? 0 : ((st === State.Patrol ? 1.55 : 1) + ((i * 37) % 17) * 0.012) * size;
       const role = st === State.Patrol ? ROLE.soldier : st === State.Survey ? ROLE.survey : w.isDigger(i) ? ROLE.digger : ROLE.office;
       s[o + 2] = role * 10 + (st === State.CarryHome ? w.cargo[i] + 1 : st === State.Dump && w.load[i] > 0 ? SOIL : 0);
       s[o + 3] = Math.atan2(groundHeight(ax, az) - y, 0.5);
@@ -279,7 +280,8 @@ export class Chunks {
     w.hauls.forEach((g, n) => {
       const x = g.px + (g.x - g.px) * alpha;
       const z = g.py + (g.y - g.py) * alpha;
-      d.position.set(x, groundHeight(x, z) + (g.moving ? 1.15 : 0.8), z);
+      d.position.set(x, groundHeight(x, z) + (g.moving ? 1.15 : 0.8) * w.traits.size, z);
+      d.scale.setScalar(w.traits.size);
       d.rotation.set(0.4, -g.h, 0.2);
       d.updateMatrix();
       this.mesh.setMatrixAt(n, d.matrix);

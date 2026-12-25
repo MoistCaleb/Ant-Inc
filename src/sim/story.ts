@@ -1,9 +1,10 @@
 import type { RankId, TraitId } from './abilities';
 import type { Colony } from './colony';
+import { TUB } from './config';
 import { WAR } from './war';
 
 export type Weather = 'clear' | 'cold' | 'heat' | 'rain' | 'flood';
-export type Hat = 'crown' | 'letter' | 'hardhat' | 'shades' | 'chef' | 'helmet' | 'cap' | 'bandana' | 'scarf' | 'tie' | 'medic' | 'fuse' | 'big' | 'visor' | 'top' | 'robot' | 'leaf' | 'none';
+export type Hat = 'crown' | 'letter' | 'hardhat' | 'shades' | 'chef' | 'helmet' | 'cap' | 'bandana' | 'scarf' | 'tie' | 'medic' | 'fuse' | 'big' | 'visor' | 'top' | 'robot' | 'leaf' | 'sweatband' | 'cat' | 'straw' | 'none';
 
 export interface Person {
   name: string;
@@ -22,7 +23,7 @@ export interface Beat {
   goal: string;
   progress(c: Colony): [have: number, need: number];
   /** What the visitor offers. The story moves on once it is taken up. */
-  offer?: { rank: RankId } | { trait: TraitId } | 'digging' | 'move';
+  offer?: { rank: RankId } | { trait: TraitId } | 'digging' | 'move' | 'enter';
   /** Walks in from the edge of the map. Others arrive by memo. */
   walksIn?: boolean;
   /** Trouble that lasts until the offer is taken. */
@@ -37,6 +38,7 @@ const THREE = 'Act three: The biscuit';
 const FOUR = 'Act four: Hostile takeover';
 const FIVE = 'Act five: The doorstep';
 const SIX = 'Act six: The kitchen';
+const SEVEN = 'Act seven: The pantry';
 const linda: Person = { name: 'Linda', job: 'Argentine ant, Consolidated Colonies', color: '#c4210f', hat: 'tie' };
 
 /** The story, in order. One beat at a time. */
@@ -220,6 +222,41 @@ export const BEATS: Beat[] = [
     memo: 'They have found what was inside it. Eleven years of crumbs. I wept. Now, behind where it used to park there is a second door, and the draught under it smells of flour, sugar, honey and jam, all in one room. They call it a pantry. Something on the other side is purring. Start stretching.',
     goal: 'Switch off Automation', progress: (c) => [c.world.region === 'kitchen' ? (c.world.bugs?.bossDown ?? 0) : 0, 100],
   },
+  {
+    id: 'larder', act: SEVEN, who: queen, title: 'One more door',
+    memo: 'I have decided I do not like crumbs. Crumbs are what is left when somebody else has eaten. In there it is all still in the packet. Nefer keeps the kitchen running and sends us a share. The rest of you, pick up your desks. And tread softly. The purring stops whenever we do.',
+    goal: 'Grow to 2,500 ants', progress: (c) => [c.world.count, 2500], offer: 'enter',
+  },
+  {
+    id: 'magnus', act: SEVEN, who: { name: 'Magnus', job: 'Big-headed ant, personal trainer', color: '#a8432a', hat: 'sweatband' }, title: 'You found my tub',
+    memo: 'MASS GAINER 5000. Vanilla. The Human bought it in January and never opened it. Listen to me. Every one of us has a giant asleep inside. Feed the children this and it wakes up. Today you carry crumbs. Tomorrow you carry the packet. After that? Doors. Cars. I do not see a ceiling, and I have looked.',
+    goal: 'Find what smells of vanilla', progress: (c) => [c.world.region === 'pantry' && c.world.isKnown(TUB.x, TUB.y) ? 1 : 0, 1], offer: { rank: 'size' }, walksIn: true,
+  },
+  {
+    id: 'paw', act: SEVEN, who: { ...linda, job: 'Vice president, two divisions' }, title: 'Re: Re: The purring',
+    memo: 'It is a cat. It cannot fit under the shelf, so it puts an arm in and feels about for staff. It is not even hungry. It just enjoys the work. We have all had a manager like that. Magnus says anyone big enough simply gets up again. I would get big enough.',
+    goal: 'Take 2 helpings of Mass gainer', progress: (c) => [c.ranks.size, 2],
+  },
+  {
+    id: 'flora', act: SEVEN, who: { name: 'Flora', job: 'Leafcutter ant, agriculture', color: '#b5552b', hat: 'straw' }, title: 'You are eating it wrong',
+    memo: 'Your lot carry food home and just eat it. My family has not done that for millions of years. Find a damp corner. Chew everything up. Plant it. Wait. Now you have a farm, and nobody can tell you that the pile ran out. Yes, it is mould. No, we do not call it that in front of clients.',
+    goal: 'Beat 8 of the locals', progress: (c) => [c.world.region === 'pantry' ? (c.world.bugs?.kills ?? 0) : 0, 8], offer: { trait: 'farm' }, walksIn: true,
+  },
+  {
+    id: 'paz', act: SEVEN, who: { name: 'Paz', job: 'Bullet ant, human resources', color: '#231a17', hat: 'shades' }, title: 'About your exit interviews',
+    memo: 'I handle departures. One question, one sting, a day and a half to think about the answer. Nobody has ever asked for a second meeting. There is an animal outside that thinks we are toys. I would like to schedule something with it.',
+    goal: 'Live through 3 visits from the paw', progress: (c) => [c.world.region === 'pantry' ? (c.world.human?.walks ?? 0) : 0, 3], offer: { trait: 'sting' }, walksIn: true,
+  },
+  {
+    id: 'chairman', act: SEVEN, who: { name: 'The Chairman', job: 'Cat, chair', color: '#d98a3a', hat: 'cat' }, title: 'A word from the chair',
+    memo: 'I have been in this chair for nine years. I was in it before you, and I will be in it after you. I see that you have become larger. Good. The small ones were hardly worth getting up for. The door is open now. I am coming in. First, a nap.',
+    goal: 'Take 4 helpings of Mass gainer', progress: (c) => [c.ranks.size, 4],
+  },
+  {
+    id: 'outgrown', act: SEVEN, who: queen, title: 'It looked down',
+    memo: 'This morning the Human opened the pantry door, looked down, and for the first time in its life it SAW us. It screamed. It dropped its toast. Then it ran out of its own house, and nobody even went for the toast. We watched it go down the Street. There are more of them out there. Hundreds. Slow, soft and full of lunch. Everyone, finish your shake. We are done with crumbs.',
+    goal: 'Unseat the Chairman', progress: (c) => [c.world.region === 'pantry' ? (c.world.bugs?.bossDown ?? 0) : 0, 100],
+  },
 ];
 
 /** Beats that older saves have never heard of, in order. */
@@ -227,6 +264,6 @@ export const ADDED_IN_3 = ['stella', 'headhunters', 'vic'];
 export const BISCUIT_CHUNKS = 80;
 export const beatIndex = (id: string) => BEATS.findIndex((b) => b.id === id);
 /** The beat that introduces something, or -1. */
-export function introducedBy(id: RankId | TraitId | 'digging' | 'move'): number {
+export function introducedBy(id: RankId | TraitId | 'digging' | 'move' | 'enter'): number {
   return BEATS.findIndex((b) => b.offer && (b.offer === id || (typeof b.offer === 'object' && Object.values(b.offer)[0] === id)));
 }

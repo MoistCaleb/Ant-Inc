@@ -1,7 +1,7 @@
 /** Everything the colony can evolve. Each one is a real ant trait. Data only: effects live in Colony.applyTraits. */
 
-export type RankId = 'jaws' | 'stride' | 'queen' | 'dig' | 'antennae' | 'soldier';
-export type TraitId = 'tandem' | 'sun' | 'crop' | 'trunk' | 'bivouac' | 'team' | 'acid' | 'medics' | 'snap' | 'bomb' | 'super' | 'counting' | 'mob' | 'depot' | 'marks' | 'alarm' | 'grip';
+export type RankId = 'jaws' | 'stride' | 'queen' | 'dig' | 'antennae' | 'soldier' | 'size';
+export type TraitId = 'tandem' | 'sun' | 'crop' | 'trunk' | 'bivouac' | 'team' | 'acid' | 'medics' | 'snap' | 'bomb' | 'super' | 'counting' | 'mob' | 'depot' | 'marks' | 'alarm' | 'grip' | 'farm' | 'sting';
 
 export interface Rank {
   id: RankId;
@@ -30,6 +30,8 @@ export const LAY = (r: number) => 1 + 0.25 * r;
 export const DIG = (r: number) => 1 + 0.25 * r;
 export const VALUE = (r: number) => 1 + 0.08 * r;
 export const POWER = (r: number) => 1 + 0.2 * (r - 1);
+/** Length of an ant, next to an ordinary one. */
+export const SIZE = (r: number) => 1 + 0.3 * r;
 export const SMELL = (r: number) => 1 + 0.35 * r;
 
 const times = (n: number) => `${n.toFixed(2).replace(/0$/, '')}×`;
@@ -64,6 +66,11 @@ export const RANKS: Rank[] = [
     id: 'soldier', name: 'Big-headed soldiers', species: 'Big-headed ant, Pheidole',
     fact: 'Their soldiers have huge heads packed with jaw muscle. Faced with fierce rivals, colonies raise bigger ones.',
     cost: 30000, growth: 1.7, max: 10, effect: (r) => `${times(POWER(r))} soldier strength`,
+  },
+  {
+    id: 'size', name: 'Mass gainer', species: 'Big-headed ant, Pheidole',
+    fact: 'Big-headed ants all carry an old, sleeping plan for giant "supersoldiers". Scientists woke it up with one hormone, and very well-fed colonies sometimes do it by themselves.',
+    cost: 700000, growth: 2, max: 5, effect: (r) => `${times(SIZE(r))} the size, with carrying, biting and toughness to match`,
   },
 ];
 
@@ -152,5 +159,15 @@ export const TRAITS: Trait[] = [
     id: 'grip', name: 'Sticky feet', species: 'Weaver ant, Oecophylla smaragdina',
     fact: 'A weaver ant can hang upside down from glass while holding more than a hundred times its own weight.',
     cost: 420000, effect: 'Strike teams climb on and hold tight. Trained workers bite two and a half times as hard.',
+  },
+  {
+    id: 'farm', name: 'Company farm', species: 'Leafcutter ant, Atta',
+    fact: 'Leafcutter ants do not eat the leaves they cut. They feed them to a fungus garden, and eat the fungus.',
+    cost: 2500000, effect: 'Scraps go to the fungus garden first. Everything brought home is worth 30% more.',
+  },
+  {
+    id: 'sting', name: 'Exit interview', species: 'Bullet ant, Paraponera clavata',
+    fact: 'The bullet ant has the most painful sting on the Schmidt index. It hurts for 12 to 36 hours.',
+    cost: 4000000, effect: 'Every bite comes with a sting. All staff do double damage.',
   },
 ];

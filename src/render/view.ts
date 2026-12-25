@@ -27,6 +27,8 @@ interface Mood {
 }
 /** Lamplight and warm walls. */
 const INDOORS: Mood = { sky: '#f1dfbd', sun: '#ffe9c4', sunPower: 2.2, fill: 2.0, ground: '#ffffff', cover: 0 };
+/** One bulb, and the light from the door. */
+const DIM: Mood = { sky: '#8a6a48', sun: '#ffd79a', sunPower: 2.5, fill: 1.5, ground: '#ffffff', cover: 0 };
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const MOODS: Record<Weather, Mood> = {
   clear: { sky: SKY, sun: '#fff0d0', sunPower: 2.5, fill: 1.9, ground: '#ffffff', cover: 0 },
@@ -51,7 +53,9 @@ export class View {
   private readonly battle = new Battle();
   private readonly beasts = new Beasts();
   private readonly shoes = new Shoes();
+  private readonly paws = new Shoes(true);
   private indoors = false;
+  private dim = false;
   private office!: Office;
   /** Bugs on screen, with where their name tags go in pixels. */
   readonly tags: { bug: Bug; x: number; y: number }[] = [];
@@ -96,7 +100,7 @@ export class View {
     sc.left = sc.bottom = -125;
     sc.right = sc.top = 125;
     sc.far = 420;
-    this.scene.add(sun, this.sky, this.guest.group, this.biscuit.group, this.rain.lines, this.battle.group, this.beasts.group, this.shoes.group, this.sun.target, this.ants.batch.group, this.chunks.mesh, this.brood.mesh);
+    this.scene.add(sun, this.sky, this.guest.group, this.biscuit.group, this.rain.lines, this.battle.group, this.beasts.group, this.shoes.group, this.paws.group, this.sun.target, this.ants.batch.group, this.chunks.mesh, this.brood.mesh);
     this.nest = new NestView(canvas);
 
     this.controls = new MapControls(this.camera, canvas);
@@ -144,7 +148,8 @@ export class View {
       });
     }
     this.terrain = new Terrain(world.size, world.scentSize, world.region);
-    this.indoors = world.region === 'kitchen';
+    this.indoors = world.region !== 'yard';
+    this.dim = world.region === 'pantry';
     this.sky.groundColor.set(this.indoors ? '#c9a77a' : '#a87f52');
     this.renderer.shadowMap.needsUpdate = true;
     this.terrain.showScent = this.scentOn;
@@ -182,7 +187,7 @@ export class View {
 
   /** Eases light, sky and ground toward the current weather. */
   private setMood(weather: Weather, seconds: number): void {
-    const m = this.indoors ? INDOORS : MOODS[weather];
+    const m = this.dim ? DIM : this.indoors ? INDOORS : MOODS[weather];
     const k = 1 - Math.exp(-seconds * 1.2);
     const c = new THREE.Color();
     (this.scene.background as THREE.Color).lerp(c.set(m.sky), k);
@@ -321,13 +326,15 @@ export class View {
       this.guest.look.coat.value.set(guest.beat.who.color);
       this.guest.look.coated.value = 0.85;
       this.guest.t.set([x, y, z, guest.angle + Math.PI]);
-      this.guest.s.set([-guest.far * 2.6, 2.3, 0, 0]);
+      this.guest.s.set([(-guest.far * 2.6) / world.traits.size, 2.3 * world.traits.size, 0, 0]);
       this.guest.commit(1, true);
-      const p = new THREE.Vector3(x, y + 2.6, z).project(this.camera);
+      const p = new THREE.Vector3(x, y + 2.6 * world.traits.size, z).project(this.camera);
       if (guest.far > 3 && p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1) this.guestAt = { name: guest.beat.who.name, x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h };
     }
     this.office.update(colony, stage(colony), frameSeconds);
-    this.shoes.update(world.human?.steps ?? [], world.time + (alpha - 1) / 30);
+    const { human } = world;
+    const feet = human?.paw ? this.paws : this.shoes;
+    for (const f of [this.shoes, this.paws]) f.update(f === feet ? (human?.steps ?? []) : [], world.time + (alpha - 1) / 30);
     this.beasts.update(world, world.bugs, alpha, colony.played);
     this.tags.length = 0;
     for (const bug of world.bugs?.list ?? []) {
@@ -350,7 +357,7 @@ export class View {
     });
     // Footfalls shake the picture, never the name tags' idea of where things are.
     const near = world.human?.steps.find((s) => s.landed);
-    const jolt = calm.matches || !near ? 0 : this.shoes.shake ** 2 * Math.max(0, 1 - Math.hypot(near.x - t.x, near.y - t.z) / 260);
+    const jolt = calm.matches || !near ? 0 : (feet.shake * (human?.paw ? 0.6 : 1)) ** 2 * Math.max(0, 1 - Math.hypot(near.x - t.x, near.y - t.z) / 260);
     const hop = Math.sin(colony.played * 70) * jolt * this.camera.position.distanceTo(t) * 0.012;
     this.camera.position.y += hop;
     this.renderer.render(this.scene, this.camera);

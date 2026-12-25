@@ -65,7 +65,7 @@ export const CFG = {
   farRocks: 55,
 } as const;
 
-export type RegionId = 'yard' | 'kitchen';
+export type RegionId = 'yard' | 'kitchen' | 'pantry';
 interface Ring {
   piles: number;
   from: number;
@@ -107,4 +107,15 @@ export const REGIONS: Record<RegionId, Region> = {
       { piles: 12, from: 270, to: 400, least: 20000, most: 36000 },
     ],
   },
+  // Small, dark and very well stocked.
+  pantry: {
+    name: 'pantry', north: -236, south: 62, west: -200, east: 200,
+    larder: [
+      { piles: 6, from: 32, to: 70, least: 5000, most: 9000 },
+      { piles: 14, from: 70, to: 150, least: 14000, most: 26000 },
+      { piles: 18, from: 150, to: 290, least: 30000, most: 60000 },
+    ],
+  },
 };
+/** Where the tub that changes everything has been knocked over. */
+export const TUB = { x: -112, y: -146, r: 19 };
