@@ -22,7 +22,7 @@ const QUEEN = 0;
 const NURSERY = 1;
 const FIRST_HOME = 2;
 const COLUMNS = [-11.5, 11.5, -29, 29];
-const CROWD = 700;
+const CROWD = 1400;
 
 /** Queen, nursery, then one room per housing level, four to a row. */
 function chamber(i: number): Chamber {
@@ -274,7 +274,7 @@ export class NestView {
     // Everyone else mills about at home. A room looks full when the nest is.
     const homes = this.rooms - FIRST_HOME;
     const fill = Math.min(1, total / c.places);
-    const each = Math.min(34, Math.floor((CROWD - 120) / homes), Math.ceil((total * 0.8) / homes), Math.ceil(fill * 34));
+    const each = Math.min(34, Math.floor((CROWD - 90) / homes) - 21, Math.ceil((total * 0.8) / homes), Math.ceil(fill * 34));
     const mill = (r: Chamber, count: number, seed: number) => {
       for (let k = 0; k < count; k++) {
         const id = seed * 101 + k;
