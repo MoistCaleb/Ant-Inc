@@ -391,7 +391,7 @@ export class Colony {
     const yard = this.world.region === 'yard';
     if (yard && this.traits.has('super')) this.world.openBranch();
     if (yard && this.traits.has('depot')) this.world.openDepot();
-    t.moundRadius = 5 + this.housing * 0.35;
+    t.moundRadius = (5 + this.housing * 0.35) * (this.world.earth ? 0.6 : 1);
   }
 
   // ----------------------------------------------------------------- step

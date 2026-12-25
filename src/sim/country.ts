@@ -1,7 +1,8 @@
 import type { BugKind } from './bugs';
 import { City, type Address, type Trade } from './city';
 import { COUNTRY } from './config';
-import { State, type World } from './world';
+import { State } from './state';
+import type { World } from './world';
 
 /** Name, what it is known for, where, and how many votes it has. There are 538, and nobody remembers why. */
 const PLACES: [string, Trade, number, number, number][] = [

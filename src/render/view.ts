@@ -9,7 +9,7 @@ import { Battle, placeRival } from './battle';
 import { Beasts } from './beasts';
 import { resetMist, updateMist } from './mist';
 import { Office } from './office';
-import { AntBatch, Ants, Chunks, dress, Eggs } from './ants';
+import { AntBatch, Ants, bodySize, Chunks, dress, Eggs } from './ants';
 import { NestView } from './nest';
 import { Biscuit, buildScenery, FoodPiles, Rain } from './scenery';
 import { Shoes } from './kitchen';
@@ -172,6 +172,9 @@ export class View {
     this.site = buildScenery(world);
     this.office = new Office();
     this.creek = new Creek(world);
+    // Closer in where everybody is smaller.
+    this.controls.minDistance = world.earth ? 2.5 : 7;
+    this.office.fit(world.earth ? 0.6 : 1);
     this.site.add(this.creek.group, this.terrain.mesh, this.food.mesh, this.office.group);
     resetMist();
     this.scene.add(this.site);
@@ -337,7 +340,7 @@ export class View {
       this.camera.position.x += dx;
       this.camera.position.z += dz;
     }
-    const floor = groundHeight(this.camera.position.x, this.camera.position.z) + 1.5;
+    const floor = groundHeight(this.camera.position.x, this.camera.position.z) + (world.earth ? 0.7 : 1.5);
     if (this.camera.position.y < floor) this.camera.position.y = floor;
     // Name tags are placed with this frame's camera, not the last one's, or they shake.
     this.camera.updateMatrixWorld();
@@ -351,7 +354,7 @@ export class View {
     const level = colony.moundLevel;
     if (placeRival(world.war) || this.moundLevel < 0 || level > this.moundLevel + 0.04) {
       this.moundLevel = Math.max(level, this.moundLevel);
-      this.nursery.settle(this.terrain.setMound(this.moundLevel));
+      this.nursery.settle(this.terrain.setMound(this.moundLevel * (world.earth ? 0.35 : 1)));
       this.renderer.shadowMap.needsUpdate = true;
     }
     if (this.food.update(world)) this.renderer.shadowMap.needsUpdate = true;
@@ -366,9 +369,9 @@ export class View {
       this.guest.look.coat.value.set(guest.beat.who.color);
       this.guest.look.coated.value = 0.85;
       this.guest.t.set([x, y, z, guest.angle + Math.PI]);
-      this.guest.s.set([(-guest.far * 2.6) / world.traits.size, 2.3 * world.traits.size, 0, 0]);
+      this.guest.s.set([(-guest.far * 2.6) / bodySize(world), 2.3 * bodySize(world), 0, 0]);
       this.guest.commit(1, true);
-      const p = new THREE.Vector3(x, y + 2.6 * world.traits.size, z).project(this.camera);
+      const p = new THREE.Vector3(x, y + 2.6 * bodySize(world), z).project(this.camera);
       if (guest.far > 3 && p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1) this.guestAt = { name: guest.beat.who.name, x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h };
     }
     this.office.update(colony, stage(colony), frameSeconds);

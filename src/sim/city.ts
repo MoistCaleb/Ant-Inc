@@ -1,6 +1,7 @@
 import type { BugKind } from './bugs';
 import { CITY, CFG } from './config';
-import { State, type Source, type World } from './world';
+import { State } from './state';
+import type { Source, World } from './world';
 
 /** Some addresses matter more than others. */
 export type Trade = 'shop' | 'office' | 'fire' | 'police' | 'tv' | 'exchange' | 'hall' | 'town' | 'farm' | 'fort' | 'air' | 'land';

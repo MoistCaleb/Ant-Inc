@@ -262,6 +262,9 @@ export function dress(look: Look, c: Colony): void {
   look.load.value = 1 + c.ranks.jaws * 0.08;
 }
 
+/** How big to draw everybody. On a map of the whole Earth, staff are small and the sea is wide. */
+export const bodySize = (w: World): number => w.traits.size * (w.earth ? 0.46 : 1);
+
 export class Ants {
   readonly batch = new AntBatch(CFG.maxAnts);
   private readonly phase = new Float32Array(CFG.maxAnts);
@@ -270,7 +273,7 @@ export class Ants {
   update(w: World, alpha: number, cameraDistance: number): void {
     this.batch.people = !!w.city;
     const { t, s } = this.batch;
-    const { size } = w.traits;
+    const size = bodySize(w);
     for (let i = 0; i < w.count; i++) {
       const o = i * 4;
       const x = w.px[i] + (w.x[i] - w.px[i]) * alpha;
@@ -323,8 +326,8 @@ export class Chunks {
     chunks.forEach((g, n) => {
       const x = g.px + (g.x - g.px) * alpha;
       const z = g.py + (g.y - g.py) * alpha;
-      d.position.set(x, groundHeight(x, z) + (g.moving ? 1.15 : 0.8) * w.traits.size, z);
-      d.scale.setScalar(w.traits.size);
+      d.position.set(x, groundHeight(x, z) + (g.moving ? 1.15 : 0.8) * bodySize(w), z);
+      d.scale.setScalar(bodySize(w));
       d.rotation.set(0.4, -g.h, 0.2);
       d.updateMatrix();
       this.mesh.setMatrixAt(n, d.matrix);

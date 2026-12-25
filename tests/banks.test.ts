@@ -58,6 +58,32 @@ describe('streams and cliffs', () => {
       expect(after.w.banks!.built).toBeGreaterThan(0);
       expect(after.w.delivered).toBeGreaterThan(before.w.delivered * 1.2);
     });
+  for (const kind of ['stream', 'cliff'] as const)
+    it(`lets nothing worth eating lie in the ${kind}, where everybody would stand and stare at it`, () => {
+      const w = new World(6);
+      const f = w.banks!.list.find((k) => k.kind === kind)!;
+      const raw = w as unknown as { addSource(x: number, y: number, n: number): void; memX: Float32Array; memY: Float32Array };
+      const y = 12;
+      const wet = Math.fround(f.at(y) + 0.3);
+      w.sources.length = 0;
+      raw.addSource(wet, y, 90);
+      const s = w.sources[0];
+      expect(w.banks!.blocks(s.x, s.y)).toBe(false);
+      w.reveal(s.x, s.y, 40);
+      w.setPopulation(60);
+      // Everyone still has the old spot in mind, as they would in a save from before.
+      for (let i = 0; i < w.count; i++) {
+        w.remembers[i] = 1;
+        raw.memX[i] = wet;
+        raw.memY[i] = y;
+      }
+      for (let t = 0; t < 240 * 30 && w.sources.length; t++) w.step();
+      expect(w.sources.length).toBe(0);
+      for (let t = 0; t < 60 * 30; t++) w.step();
+      let crowd = 0;
+      for (let i = 0; i < w.count; i++) if (Math.hypot(w.x[i] - s.x, w.y[i] - s.y) < 9) crowd++;
+      expect(crowd).toBeLessThan(12);
+    });
   it('gets up again once nobody is using it', () => {
     const { w } = across('stream', true, 120);
     const living = () => w.banks!.list.flatMap((f) => f.spans).filter((s) => s.kind === 'ants').length;

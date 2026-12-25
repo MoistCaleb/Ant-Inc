@@ -8,25 +8,12 @@ import { land } from './atlas';
 import { Country } from './country';
 import { Earth } from './earth';
 import { Rng } from './rng';
+import { State } from './state';
 import { Bugs, type Bug, type BugKind } from './bugs';
 import { War, WAR } from './war';
 
-export const enum State {
-  Search = 0,
-  CarryHome = 1,
-  EmptyHome = 2,
-  Inside = 3,
-  /** Carrying soil out to the mound. */
-  Dump = 4,
-  /** Part of a team haul: position is set by the haul. */
-  Haul = 5,
-  /** A soldier on duty. */
-  Patrol = 6,
-  /** Mapping new ground. */
-  Survey = 7,
-  /** Out to bring down a bug. */
-  Strike = 8,
-}
+
+export { State };
 
 /** Something worth drawing that happened in a fight. */
 export interface Effect {
@@ -851,6 +838,11 @@ export class World {
 
   private addSource(x: number, y: number, amount: number, kind = this.rng.int(3)): void {
     const radius = Math.min(9, 1.8 + Math.sqrt(amount) / 11);
+    // Things die in awkward places. Whatever lands in a stream or on a cliff rolls out on our side.
+    if (this.banks && this.banks.near(x, y) < 2) {
+      const f = this.banks.list.reduce((p, q) => (Math.abs(p.away(x, y)) < Math.abs(q.away(x, y)) ? p : q));
+      for (let k = 0; k < 30 && this.banks.near(x, y) < 2; k++) x -= f.side;
+    }
     // Ants remember places in single precision, so piles have to match it exactly.
     x = Math.fround(x);
     y = Math.fround(y);
@@ -920,7 +912,8 @@ export class World {
       const d = this.rng.range(42, 72);
       x = Math.cos(a) * d;
       y = Math.sin(a) * d;
-      if (this.isFree(x, y, 11)) break;
+      // On the level: not on the slope up to a ramp.
+      if (this.isFree(x, y, 11) && !this.banks?.list.some((f) => Math.abs(f.away(x, y)) < 38 && f.spans.some((s) => s.kind === 'ramp' && Math.abs(s.y - y) < 20))) break;
     }
     this.addSource(x, y, amount);
     const s = this.sources[this.sources.length - 1];
@@ -1197,7 +1190,7 @@ export class World {
           }
           return;
         }
-        if (dx * dx + dy * dy < 4) {
+        if (dx * dx + dy * dy < 4 || this.banks?.blocks(this.memX[i], this.memY[i])) {
           // The pile is gone. Search nearby instead.
           this.remembers[i] = 0;
           this.clock[i] = CFG.patience * 0.6;

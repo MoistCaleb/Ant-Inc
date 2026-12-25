@@ -167,13 +167,15 @@ export class FoodPiles {
     let n = 0;
     world.sources.filter((s) => !s.giant && s.address === undefined).slice(0, MAX_SOURCES).forEach((s, si) => {
       const rng = new Rng(s.id * 7919 + 1);
+      // It sinks as it is eaten, or the last piece would hang where the top used to be.
+      const low = Math.max(0, (left[si] - 5) / (PIECES - 5));
       for (let k = 0; k < PIECES; k++) {
         // Low, central pieces come first, so the pile shrinks from the top and edges.
         const f = k / PIECES;
         const a = k * 2.399963;
         const r = Math.sqrt(f) * s.radius * 0.9;
         const size = s.radius * rng.range(0.17, 0.3);
-        const lift = (1 - Math.sqrt(f)) * s.radius * 0.55 * rng.range(0.2, 1);
+        const lift = (1 - Math.sqrt(f)) * s.radius * 0.55 * rng.range(0.2, 1) * low;
         const tint = rng.range(0.82, 1.05);
         d.rotation.set(rng.range(0, 3), rng.range(0, 3), 0);
         if (k >= left[si]) continue;

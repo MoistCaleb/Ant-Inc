@@ -2,7 +2,8 @@ import { land } from './atlas';
 import type { BugKind } from './bugs';
 import { City, type Address } from './city';
 import { CITY, EARTH } from './config';
-import { State, type World } from './world';
+import { State } from './state';
+import type { World } from './world';
 
 /** What comes with a whole continent, besides its ants. */
 export const CONTINENTS = [
@@ -46,7 +47,7 @@ export class Earth extends City {
   constructor(world: World) {
     super(world, true);
     PLACES.forEach(([name, , x, y, votes], id) => {
-      const door = 200000 + votes * 24000;
+      const door = 340000 + votes * 42000;
       this.list.push({
         id, name, trade: 'land', x, y, votes, tall: 14, dx: Math.fround(x), dy: Math.fround(y + EARTH.radius + 3), staff: 2000 + votes * 200, door, doorLeft: door,
         rent: votes * EARTH.tax, state: 'shut', hold: 1, threat: false, poll: 0, grudge: 0, cut: false,
@@ -75,7 +76,7 @@ export class Earth extends City {
   /** How well the going is: wading, sailing or skating. */
   going(x: number, y: number): number {
     const t = this.world.traits;
-    return (land(x, y) ? 1 : EARTH.wade * t.freight) * (!t.antifreeze && this.cold(y) ? 0.6 : 1);
+    return EARTH.pace * (land(x, y) ? 1 : EARTH.wade * t.freight) * (!t.antifreeze && this.cold(y) ? 0.6 : 1);
   }
 
   // ------------------------------------------------------------ countries

@@ -166,11 +166,18 @@ export class Office {
     for (const x of [-2, 2]) add(easel, new THREE.BoxGeometry(0.25, 5.6, 0.25), wood, x, 2.7, -0.4);
   }
 
+  private size = 1;
+  /** Smaller furniture for smaller staff. */
+  fit(size: number): void {
+    this.size = size;
+    this.group.scale.setScalar(size);
+  }
+
   update(c: Colony, stage: string, seconds: number): void {
     const n = Math.max(c.world.count, c.chapter > 4 ? 14 : 0);
     for (const e of this.extras) {
       e.o.visible = n >= e.at;
-      e.o.position.y = groundHeight(e.o.position.x, e.o.position.z);
+      e.o.position.y = groundHeight(e.o.position.x * this.size, e.o.position.z * this.size) / this.size;
     }
     this.clock += seconds;
     const p = this.flag.geometry.getAttribute('position');

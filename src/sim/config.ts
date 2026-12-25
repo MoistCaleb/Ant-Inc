@@ -171,6 +171,8 @@ export const EARTH = {
   squads: [1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 4e12, 4e12] as const,
   /** Food a second for every twenty million people. */
   tax: 75000,
+  /** Everybody is smaller on a map this big, so everywhere is further. */
+  pace: 0.72,
   /** Walking pace on water, how far a landing party will go, and how far with a ship to hide in. */
   wade: 0.55,
   range: 125,

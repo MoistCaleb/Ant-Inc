@@ -398,7 +398,7 @@ The game ends as an interplanetary ant empire. It gets there by repeating one st
 | 3 | The Street (built) | a giant ant | **humans**, not piles or bugs | the whole block |
 | 4 | The City (built) | a squad of 100 | crowds, offices, buses | city hall |
 | 5 | Antmerica (built) | a colony of 100,000 | cities | the government |
-| 6 | Earth | a country | continents, one at a time | **the last continent** |
+| 6 | Earth (built) | 10 million ants, up to 4 trillion | continents, one at a time | **the last continent** |
 | 7 | The Upgrade | a manager in a suit | meetings | the launch pad opens |
 | 8 | Orbit and the Moon | a rocket of staff | the whole Earth pays in | the first launch window |
 | 9 | The planets | a world | worlds | whatever is out there |
@@ -491,6 +491,21 @@ share 538 votes, and 270 wins. Three new ideas, one decision each:
 - **Boss:** the President refuses the count and drives the Big White House, on tracks, round the capital with a VETO stamp on a crane. The second
   house we take. Winning makes the other countries ring up: Earth.
 - The President and every place are cartoons of offices, never of real people.
+
+### Earth (built)
+
+- **The map.** A schoolroom map on a desk with us in the middle: 32 countries on seven continents, 400 lots of 20 million
+  people, 8 billion in all. Staff are drawn at under half size and the camera goes closer, so the sea feels wide.
+- **The new problem is distance.** A landing party only reaches so far from somewhere of ours, and wading is slow. The
+  freight rank puts everybody in shipping containers, which opens the far side of the world.
+- **Whole continents pay.** Each brings a perk, more tax, and ten times the ants. All seven is every ant alive, about
+  20 quadrillion. Lose one country and the continent's ants go home.
+- **Winter** swings between north and south. It halves the push and the pace, but nobody attacks a snowed-in country.
+- **Coalitions** arrive by hovercraft, jet and blimp once the letter lands. Europe ends the jets, Asia the blimps.
+- **The boss** is the Emergency Summit: every leader left, on an icebreaker, with a very large gavel.
+- It ends with Brenda standing up on two legs and asking for a jacket, which is where The Upgrade begins.
+- Real ants: Argentine ants' global supercolony, lemon ants' devil's gardens, driver ants, bull ants, and ants that nest
+  through hard frost.
 
 ## 10. Prestige: the spin-off
 

@@ -4,6 +4,7 @@ import { COASTS, land, type Point } from '../sim/atlas';
 import { Rng } from '../sim/rng';
 import type { World } from '../sim/world';
 import { State } from '../sim/world';
+import { bodySize } from './ants';
 import { box, drum, paint, winch } from './city';
 import { ball, cone, LAND, solid, town } from './country';
 import { misty } from './mist';
@@ -83,7 +84,7 @@ const SIGHTS: (() => Geo[])[] = [
 
 /** A schoolroom map, painted once: sea, sand, and every country its own colour. */
 export function paintMap(world: World): THREE.CanvasTexture {
-  const size = 1600;
+  const size = 2560;
   const px = size / 640;
   const c = document.createElement('canvas');
   c.width = c.height = size;
@@ -238,7 +239,7 @@ export class Globe {
     const boats = world.traits.freight > 1 ? this.crates : this.rafts;
     (boats === this.crates ? this.rafts : this.crates).count = 0;
     let n = 0;
-    d.scale.setScalar(world.traits.size * 0.62);
+    d.scale.setScalar(bodySize(world) * 0.66);
     for (let i = 0; i < world.count && n < 5000; i++) {
       if (world.state[i] === State.Inside || land(world.x[i], world.y[i])) continue;
       const x = world.px[i] + (world.x[i] - world.px[i]) * alpha;

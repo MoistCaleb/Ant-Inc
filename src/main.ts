@@ -30,7 +30,7 @@ const pressed = (b: HTMLElement) => b.getAttribute('aria-pressed') === 'true';
 function fmt(n: number): string {
   if (n < 10 && n % 1 > 0.049) return n.toFixed(1);
   if (n < 10000) return Math.floor(n).toLocaleString();
-  const units = ['K', 'M', 'B', 'T'];
+  const units = ['K', 'M', 'B', 'T', 'Q'];
   let u = -1;
   while (n >= 1000 && u < units.length - 1) {
     n /= 1000;
@@ -741,6 +741,7 @@ function boot(): void {
         view.camera.position.set(x + dx, up, y + dy);
       },
       __banks: () => colony.world.banks,
+      __globe: () => ({ w: colony.world, g: (view as unknown as { globe: unknown }).globe, a: view }),
       __boss: () => colony.world.bugs!.list.find((b) => b.type.boss),
       __cat: (asleep: boolean) => {
         const b = colony.world.bugs!.list.find((k) => k.type.id === 'chairman')!;
