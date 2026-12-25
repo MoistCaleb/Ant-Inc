@@ -175,6 +175,8 @@ export interface Rock {
 const TAU = Math.PI * 2;
 /** Where the third nest opens, under the patio stones. */
 const DEPOT = { x: 0, y: -206 };
+/** What stands round it: the loading bay behind the hole, and the crates on either side. */
+const DEPOT_WALLS = [{ x: 0, y: -216.2, r: 7.5 }, { x: -16, y: -207, r: 3.6 }, { x: 16, y: -207, r: 3.6 }];
 const RATE_WINDOW = 10; // seconds
 const TILE = 16; // scent cells
 
@@ -373,6 +375,71 @@ export class World {
   aim(x: number, y: number, tx: number, ty: number): number {
     const by = this.banks?.route(x, y, tx, ty, this.time);
     return by ? Math.atan2(by.y - y, by.x - x) : Math.atan2(ty - y, tx - x);
+  }
+
+  /** Where each ant on the attack is steering, looked at again a few times a second. */
+  private readonly viaX = new Float32Array(CFG.maxAnts);
+  private readonly viaY = new Float32Array(CFG.maxAnts);
+  /**
+   * Which way to walk to get at somebody: to where they are going to be, over rivers, round whatever stands in between, and to
+   * a place of one's own around them. Sets `atPost` once there.
+   */
+  private hunt(i: number, b: { x: number; y: number; px: number; py: number; type: { radius: number } }): number {
+    const x = this.x[i];
+    const y = this.y[i];
+    const r = b.type.radius;
+    const gap = Math.hypot(b.x - x, b.y - y);
+    // Everybody has a side of their own, and half of them stand a little closer in. Not the golden angle: that picks the guards.
+    const side = i * Math.SQRT2 * Math.PI * 2;
+    const out = r + ((i >> 1) & 1 ? 0.2 : 1);
+    const sx = b.x + Math.cos(side) * out;
+    const sy = b.y + Math.sin(side) * out;
+    this.atPost = gap < r + 1.3 && Math.hypot(sx - x, sy - y) < 1.2 + r * 0.25;
+    if (this.atPost) return Math.atan2(b.y - y, b.x - x);
+    if ((this.tick + i) % 6 === 0 || (this.viaX[i] === 0 && this.viaY[i] === 0) || gap < r + 4) {
+      // Head them off, but do not guess more than two seconds ahead.
+      const ahead = Math.min(2, Math.max(0, gap - r) / (CFG.speed * this.traits.speed)) / CFG.dt;
+      let tx = sx + (b.x - b.px) * ahead;
+      let ty = sy + (b.y - b.py) * ahead;
+      const by = this.banks?.route(x, y, tx, ty, this.time);
+      if (by) [tx, ty] = [by.x, by.y];
+      const way = this.round(x, y, tx, ty, by ? undefined : b);
+      this.viaX[i] = way.x;
+      this.viaY[i] = way.y;
+    }
+    return Math.atan2(this.viaY[i] - y, this.viaX[i] - x);
+  }
+  private atPost = false;
+  private readonly way = { x: 0, y: 0 };
+  /** The next point to walk to on the way somewhere, past the first thing in between. The answer is reused, so read it at once. */
+  private round(x: number, y: number, tx: number, ty: number, foe?: { x: number; y: number; type: { radius: number } }): { x: number; y: number } {
+    const { way } = this;
+    way.x = tx;
+    way.y = ty;
+    const d = Math.hypot(tx - x, ty - y);
+    if (d < 0.5) return way;
+    const ux = (tx - x) / d;
+    const uy = (ty - y) / d;
+    let first = d;
+    const block = (kx: number, ky: number, r: number) => {
+      const along = (kx - x) * ux + (ky - y) * uy;
+      const off = (kx - x) * uy - (ky - y) * ux;
+      // Behind us, past the target, or not in the way.
+      if (along <= 0 || along - r > first || Math.abs(off) >= r) return;
+      if (Math.hypot(kx - tx, ky - ty) < r) return;
+      first = Math.max(0, along - r);
+      // Touch it on the nearer side: straight along the edge once close, and past the shoulder of it from farther out.
+      const far = Math.hypot(kx - x, ky - y);
+      const hand = off > 0 ? -1 : 1;
+      const bend = far <= r + 0.3 ? Math.PI / 2 : Math.asin(Math.min(1, (r + 0.4) / far));
+      const to = Math.atan2(ky - y, kx - x) - hand * bend;
+      const reach = far <= r + 0.3 ? 4 : Math.sqrt(Math.max(4, far * far - r * r)) + 1;
+      way.x = x + Math.cos(to) * reach;
+      way.y = y + Math.sin(to) * reach;
+    };
+    for (const k of this.rocks) if (Math.abs(k.x - x) < d + k.r && Math.abs(k.y - y) < d + k.r) block(k.x, k.y, k.r + 1);
+    if (foe) block(foe.x, foe.y, Math.max(1, foe.type.radius - 0.4));
+    return way;
   }
 
   private placeRocks(): void {
@@ -640,7 +707,7 @@ export class World {
     const dx = to.x - x;
     const dy = to.y - y;
     const d = Math.hypot(dx, dy);
-    let want = this.aim(x, y, to.x, to.y) + this.wob[i] * 0.7;
+    let want = (survey ? this.aim(x, y, to.x, to.y) : this.hunt(i, this.strike!)) + this.wob[i] * (survey ? 0.7 : 0.4);
     let pace = CFG.speed * this.traits.speed * this.pace[i] * (survey && this.traits.counting ? 1.6 : 1.1) * (this.earth?.going(x, y) ?? 1);
     if (survey) {
       if ((this.tick + i) % 10 === 0) {
@@ -651,7 +718,7 @@ export class World {
       // Fan out on the way, and look around on arrival.
       if (d > 20) want += ((i % 5) - 2) * 0.13;
       if (d < 5 && this.survey) this.survey.until = Math.min(this.survey.until, this.time + 2);
-    } else if (this.strike && d < this.strike.type.radius + 1) pace *= 0.15;
+    } else if (this.atPost) pace *= 0.1;
     const m = this.walk(x, y, this.heading[i], want, pace * dt, CFG.turnRate * dt);
     this.spread(i, m);
   }
@@ -745,11 +812,34 @@ export class World {
   }
 
   /** A third nest, under the patio stones. */
+  /** The depot on the patio, once it is open. */
+  get depot(): { x: number; y: number } | undefined {
+    return this.region === 'yard' ? this.bases[2] : undefined;
+  }
   openDepot(): void {
     if (this.bases.length !== 2) return;
     this.bases.push({ ...DEPOT });
+    for (const k of DEPOT_WALLS) this.rocks.push({ ...k, thing: 'building' });
+    this.indexRocks();
+    // The builders shift whatever was lying there.
+    for (const s of this.sources) this.offDepot(s);
+    this.sourceVersion++;
     this.reveal(DEPOT.x, DEPOT.y, 34);
     this.chart(DEPOT.x, DEPOT.y, 60);
+  }
+  /** Food under the depot's walls could never be fetched, so it goes next to them. */
+  private offDepot(s: { x: number; y: number; radius: number }): void {
+    for (const k of this.depot ? DEPOT_WALLS : []) {
+      const d = Math.hypot(s.x - k.x, s.y - k.y) || 1;
+      const out = k.r + Math.max(2.5, s.radius);
+      if (d >= out) continue;
+      // Straight back for the loading bay, outwards for the crates: never onto the doorstep.
+      if (k.x) s.x = k.x + Math.sign(k.x) * out;
+      else s.y = k.y - out;
+    }
+    // Ants remember places in single precision, so piles have to match it exactly.
+    s.x = Math.fround(s.x);
+    s.y = Math.fround(s.y);
   }
   private clearRocksAround(x: number, y: number, radius: number): void {
     for (let i = this.rocks.length - 1; i >= 0; i--) {
@@ -903,10 +993,9 @@ export class World {
       const f = this.banks.list.reduce((p, q) => (Math.abs(p.away(x, y)) < Math.abs(q.away(x, y)) ? p : q));
       for (let k = 0; k < 30 && this.banks.near(x, y) < 2; k++) x -= f.side;
     }
-    // Ants remember places in single precision, so piles have to match it exactly.
-    x = Math.fround(x);
-    y = Math.fround(y);
-    this.sources.push({ id: this.nextSourceId++, x, y, amount, initial: amount, radius, kind });
+    const s = { id: this.nextSourceId++, x, y, amount, initial: amount, radius, kind };
+    this.offDepot(s);
+    this.sources.push(s);
     this.sourceVersion++;
   }
 
@@ -1526,7 +1615,9 @@ export class World {
     // On a march, soldiers stand in rings around the entrance and let the enemy come out to them.
     const atGate = !!war && war.march && Math.hypot(war.at.x - x, war.at.y - y) < 4 + (i % 12) * 0.7;
     const siege = this.city?.siege(x, y);
-    const bug = foe >= 0 ? undefined : this.bugs && ((war && war.alarm >= 0 ? undefined : this.strike) ?? this.bugs.near(x, y, WAR.sight));
+    // Whoever the player pointed at, then anybody close by, then whoever is leaning on something of ours.
+    const near = foe >= 0 ? undefined : this.bugs && ((war && war.alarm >= 0 ? undefined : this.strike) ?? this.bugs.near(x, y, WAR.sight, !!siege));
+    const bug = near ?? (foe < 0 && siege ? this.bugs?.besieger(siege.id, x, y) : undefined);
     if (war && foe >= 0) {
       const dx = war.x[foe] - x;
       const dy = war.y[foe] - y;
@@ -1552,15 +1643,11 @@ export class World {
         if (this.rng.next() < 0.06) this.effect('acid', x, y, war.x[foe], war.y[foe]);
       }
     } else if (bug) {
-      const dx = bug.x - x;
-      const dy = bug.y - y;
-      const far = Math.hypot(dx, dy) - bug.type.radius;
-      want = Math.atan2(dy, dx) + this.wob[i] * 0.4;
-      if (far < 1) pace *= 0.1;
-      else if (traits.acid && far < 4) {
-        pace *= 0.4;
-        if (this.rng.next() < 0.04) this.effect('acid', x, y, bug.x, bug.y);
-      }
+      const far = Math.hypot(bug.x - x, bug.y - y) - bug.type.radius;
+      want = this.hunt(i, bug) + this.wob[i] * (far < 3 ? 0.15 : 0.4);
+      if (far > WAR.sight) pace *= 1.4;
+      if (this.atPost) pace *= 0.1;
+      if (traits.acid && far > 1 && far < 4 && this.rng.next() < 0.04) this.effect('acid', x, y, bug.x, bug.y);
       if (traits.snap && far < 1.2 && this.clock[i] > WAR.snapEvery) {
         this.clock[i] = 0;
         this.effect('snap', x, y, bug.x, bug.y);

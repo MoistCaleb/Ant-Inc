@@ -8,6 +8,7 @@ import type { Bug } from '../sim/bugs';
 import { Battle, placeRival } from './battle';
 import { Beasts } from './beasts';
 import { resetMist, updateMist } from './mist';
+import { Depot } from './depot';
 import { Office } from './office';
 import { AntBatch, Ants, bodySize, Chunks, dress, Eggs } from './ants';
 import { NestView } from './nest';
@@ -68,6 +69,7 @@ export class View {
   private readonly biscuit = new Biscuit();
   private readonly rain = new Rain();
   private readonly battle = new Battle();
+  private readonly depot = new Depot();
   private readonly beasts = new Beasts();
   private readonly shoes = new Shoes();
   private readonly paws = new Shoes(true);
@@ -133,7 +135,7 @@ export class View {
     sc.left = sc.bottom = -125;
     sc.right = sc.top = 125;
     sc.far = 420;
-    this.scene.add(sun, this.sky, this.guest.group, this.biscuit.group, this.rain.lines, this.battle.group, this.beasts.group, this.shoes.group, this.paws.group, this.cars.group, this.skyline.group, this.atlas.group, this.globe.group, this.floor.group, this.lunar.group, this.cosmos.group, this.suited.group, this.sun.target, this.ants.group, this.chunks.mesh, this.chunks.bosses, this.brood.mesh, this.nursery.group);
+    this.scene.add(sun, this.sky, this.guest.group, this.biscuit.group, this.rain.lines, this.battle.group, this.depot.group, this.beasts.group, this.shoes.group, this.paws.group, this.cars.group, this.skyline.group, this.atlas.group, this.globe.group, this.floor.group, this.lunar.group, this.cosmos.group, this.suited.group, this.sun.target, this.ants.group, this.chunks.mesh, this.chunks.bosses, this.brood.mesh, this.nursery.group);
     this.nest = new NestView(canvas);
 
     this.controls = new MapControls(this.camera, canvas);
@@ -539,6 +541,7 @@ export class View {
     dress(this.ants.batch.look, colony);
     this.ants.update(world, alpha, this.camera.position.distanceTo(t));
     this.chunks.update(world, alpha);
+    this.depot.update(world);
     this.battle.update(world.war, colony.traits.has('super'), world.effects, alpha, this.camera.position.distanceTo(t) < 60, frameSeconds);
     // Sunbathing: half the brood is laid out in rows at the sunny foot of the mound.
     const sunny = colony.traits.has('sun') ? colony.eggs.slice(Math.ceil(colony.eggs.length / 2)).slice(0, Nursery.beds) : [];

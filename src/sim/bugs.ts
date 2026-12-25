@@ -832,13 +832,27 @@ export class Bugs {
     return this.evicted ? 100 : b ? Math.floor((1 - b.hp / b.max) * 100) : 0;
   }
 
+  /** Whoever is leaning on an address of ours, the closest if there are several. */
+  besieger(id: number, x: number, y: number): Bug | undefined {
+    let best: Bug | undefined;
+    let bestD = Infinity;
+    for (const b of this.list) {
+      if (b.type.city !== 'team' || b.goal !== id || b.hp <= 0) continue;
+      const d = Math.hypot(b.x - x, b.y - y);
+      if (d < bestD) [best, bestD] = [b, d];
+    }
+    return best;
+  }
+
   /** The closest bug to a point that ants can see. */
-  near(x: number, y: number, range: number): Bug | undefined {
+  near(x: number, y: number, range: number, busy = false): Bug | undefined {
     let best: Bug | undefined;
     let bestD = range;
     for (const b of this.list) {
       // Guards wave these two through.
       if (!b.seen || b.type.id === 'consultant') continue;
+      // Dinner can wait while something of ours is under attack.
+      if (busy && !b.type.bite) continue;
       const d = Math.hypot(b.x - x, b.y - y) - b.type.radius;
       if (d < bestD) [best, bestD] = [b, d];
     }

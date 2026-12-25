@@ -35,6 +35,8 @@ export function buildScenery(world: World): THREE.Group {
 
   const rockMats = [lambert('#8f8b86'), lambert('#a39c92'), lambert('#7c7a7a')].map((m) => misty(m));
   for (const k of world.rocks) {
+    // The depot is drawn on its own.
+    if (k.thing) continue;
     const geo = new THREE.IcosahedronGeometry(1, 1);
     const p = geo.getAttribute('position');
     for (let i = 0; i < p.count; i++) {
