@@ -217,9 +217,9 @@ export class City {
     this.next = w.time + wait * (w.traits.shorts ? 2 : 1);
     if (!this.taken || w.bugs.evicted || w.bugs.list.filter((b) => b.type.city === 'team').length >= 4) return;
     const able = TEAMS.filter(([, trade]) => !this.owns(trade));
-    if (!able.length) return;
-    const [kind, trade] = able[Math.floor(w.random() * able.length)];
-    const from = this.list.find((a) => a.trade === trade)!;
+    // Nobody left to call? Then City Hall pays somebody, by the hour.
+    const [kind, trade] = able.length ? able[Math.floor(w.random() * able.length)] : (['security', 'hall'] as const);
+    const from = this.list.find((a) => a.trade === trade) ?? CITY.hall;
     w.bugs.dispatch(kind, from.x, from.y + CFG.mapCell * 5);
   }
 

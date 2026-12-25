@@ -2,7 +2,7 @@ import type { World } from './world';
 import { CITY, STREET } from './config';
 import { WAR } from './war';
 
-export type BugKind = 'headhunter' | 'hiddenfee' | 'auditor' | 'fasttrack' | 'identity' | 'consultant' | 'spy' | 'downsizer' | 'redtape' | 'landlord' | 'roach' | 'corner' | 'upward' | 'freelunch' | 'multitasker' | 'automation' | 'papertrail' | 'moonlighter' | 'vested' | 'handcuffs' | 'ratrace' | 'chairman' | 'commuter' | 'jogger' | 'courier' | 'neighbour' | 'gardener' | 'inspector' | 'agency' | 'rush' | 'bus' | 'riot' | 'engine' | 'copter' | 'mayor';
+export type BugKind = 'headhunter' | 'hiddenfee' | 'auditor' | 'fasttrack' | 'identity' | 'consultant' | 'spy' | 'downsizer' | 'redtape' | 'landlord' | 'roach' | 'corner' | 'upward' | 'freelunch' | 'multitasker' | 'automation' | 'papertrail' | 'moonlighter' | 'vested' | 'handcuffs' | 'ratrace' | 'chairman' | 'commuter' | 'jogger' | 'courier' | 'neighbour' | 'gardener' | 'inspector' | 'agency' | 'rush' | 'bus' | 'riot' | 'engine' | 'copter' | 'security' | 'mayor';
 
 export interface BugType {
   id: BugKind;
@@ -245,6 +245,12 @@ const list: BugType[] = [
     hp: 380000, bite: 7, every: 0.7, speed: 30, radius: 6, sight: 24, range: 999, food: 120, from: 0, after: Infinity, many: 0, splash: 6,
   },
   {
+    id: 'security', region: 'city', city: 'team', name: 'Hired Security', species: 'Humans, by the hour',
+    how: 'City Hall pays them once nobody else will come. Same shields, less conviction.',
+    fact: 'Some trees hire ants. Bullhorn acacias give them rooms and food, and the ants bite anything that touches the tree.',
+    hp: 200000, bite: 5, every: 0.7, speed: 12, radius: 6, sight: 20, range: 999, food: 160, from: 0, after: Infinity, many: 0, splash: 5,
+  },
+  {
     id: 'mayor', region: 'city', city: 'boss', name: 'The Mayor', species: 'Human, elected, on a crane',
     how: 'A very large boot on a very tall crane. It circles City Hall and stamps on anything with six legs. Everyone at once, from every side.',
     fact: 'In a big colony nobody gives orders. The queen lays eggs, and the work sorts itself out from millions of small meetings.',
@@ -381,7 +387,9 @@ export class Bugs {
     const near = (lines: readonly number[], v: number) => lines.reduce((p, q) => (Math.abs(q - v) < Math.abs(p - v) ? q : p));
     let [tx, ty] = [x, y];
     if (Math.abs(b.y - y) > 0.5) {
-      const avenue = near(CITY.avenues, b.x + Math.sign(x - b.x) * 24);
+      // The shortest way round. Setting off makes the same choice better, so nobody dithers in the middle of a block.
+      const way = (v: number) => Math.abs(v - b.x) * 1.01 + Math.abs(v - x);
+      const avenue = CITY.avenues.reduce((p, q) => (way(q) < way(p) ? q : p));
       const corner = Math.abs(b.x - near(CITY.avenues, b.x)) < 0.5 ? near(CITY.avenues, b.x) : avenue;
       [tx, ty] = Math.abs(b.x - corner) < 0.5 ? [b.x, y] : [corner, near(CITY.streets, b.y)];
     }
@@ -406,7 +414,7 @@ export class Bugs {
     if (Math.hypot(x - b.x, y - b.y) > t.sight) return;
     b.clock = 0;
     const bite = t.id === 'engine' && w.traits.raft ? 0 : t.bite;
-    w.effect(t.id === 'mayor' || t.id === 'riot' ? 'stomp' : 'spray', x, y);
+    w.effect(t.id === 'mayor' || t.id === 'riot' || t.id === 'security' ? 'stomp' : 'spray', x, y);
     if (t.id === 'mayor') Object.assign(w.city!.boot, { x, y, at: w.time });
     if (!bite) return;
     const was = w.lost;

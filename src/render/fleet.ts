@@ -31,8 +31,8 @@ export function bus(): THREE.BufferGeometry[] {
   ];
 }
 
-export function riot(): THREE.BufferGeometry[] {
-  const out = [box(10, 5, 4.6, -6, 3.9, 0, '#26364f'), box(3, 3.4, 4.4, 0.4, 3.1, 0, '#26364f'), box(0.3, 1.6, 3.8, 2, 3.9, 0, '#8fc4dd'), box(1.6, 0.8, 1.6, -1, 6.8, -1, '#d0201c'), box(1.6, 0.8, 1.6, -1, 6.8, 1, '#2f6fff'), box(6, 1.1, 4.8, -6.5, 4.6, 0, '#ffffff'), wheel(-9, 2.2), wheel(-9, -2.2), wheel(0, 2.2), wheel(0, -2.2)];
+export function riot(van = '#26364f', stripe = '#ffffff'): THREE.BufferGeometry[] {
+  const out = [box(10, 5, 4.6, -6, 3.9, 0, van), box(3, 3.4, 4.4, 0.4, 3.1, 0, van), box(0.3, 1.6, 3.8, 2, 3.9, 0, '#8fc4dd'), box(1.6, 0.8, 1.6, -1, 6.8, -1, '#d0201c'), box(1.6, 0.8, 1.6, -1, 6.8, 1, '#2f6fff'), box(6, 1.1, 4.8, -6.5, 4.6, 0, stripe), wheel(-9, 2.2), wheel(-9, -2.2), wheel(0, 2.2), wheel(0, -2.2)];
   for (let k = 0; k < 10; k++) {
     const x = 7.4 - Math.floor(k / 5) * 2.2;
     const z = ((k % 5) - 2) * 1.9;

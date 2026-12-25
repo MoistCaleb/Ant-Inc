@@ -74,6 +74,33 @@ it('City Hall only sends teams whose building it still has', () => {
   expect([...seen]).toEqual(['riot']);
 });
 
+it('a team gets to any address from any other', () => {
+  const c = city({ ants: 1, city: held(26), traits: [], ranks: {} });
+  const y = c.world.city!;
+  const bugs = c.world.bugs!;
+  for (const from of [CITY.hall, ...y.list.filter((a) => a.trade === 'fire' || a.trade === 'police')]) {
+    for (const to of y.list) {
+      bugs.list.length = 0;
+      bugs.dispatch('riot', from.x, from.y + 40);
+      const b = bugs.list[0];
+      b.goal = to.id;
+      to.hold = 1;
+      // The longest way across is under 900 units at 12 to 20 a second.
+      for (let k = 0; k < 60 * 30 && to.hold === 1; k++) bugs['stepCity'](b, 1 / 30);
+      expect(to.hold, `${from.x},${from.y} to ${to.name}`).toBeLessThan(1);
+    }
+  }
+});
+
+it('hires security once nobody else is left, so the story can always go on', () => {
+  const c = city({ ants: 4000, housing: 40, city: held(13), chapter: beatIndex('span') });
+  const y = c.world.city!;
+  for (const t of ['fire', 'police', 'tv'] as const) expect(y.owns(t)).toBe(true);
+  run(c, 120, () => y.repelled > 0);
+  expect(c.world.bugs!.met.has('security')).toBe(true);
+  expect(y.repelled).toBeGreaterThan(0);
+});
+
 it('an unguarded address is lost, and its branch closes without losing anybody', () => {
   const c = city({ city: held(3), traits: [...TRAITS, 'budding'] });
   const w = c.world;

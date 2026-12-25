@@ -457,7 +457,8 @@ Seven blocks by four, with head office in the park. **One ant on screen is a squ
 
 - **Taking one:** squads surround it and lean on the door, climb the walls, then empty it person by person. Once empty it is ours, wears
   our sign and pays rent for good. The player taps a building to pick the next one; otherwise the squads take the nearest.
-- **Some matter more.** Fire Station 9 stops fire engines, Police HQ stops riot squads, Channel 6 grounds the helicopter, and the Stock
+- **Some matter more.** Fire Station 9 stops fire engines, Police HQ stops riot squads, Channel 6 grounds the helicopter (with all three gone, City Hall hires
+  security instead), and the Stock
   Exchange doubles all rent. So the order is a real choice.
 - **City Hall answers back** after the seventh address. A response team drives to an address of ours and leans on it for a minute. Guards go
   there by themselves; the player can add a strike team. If nobody stops them the address is locked again and refilled.
