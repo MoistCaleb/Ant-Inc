@@ -3,7 +3,7 @@ import { CITY, CFG } from './config';
 import { State, type Source, type World } from './world';
 
 /** Some addresses matter more than others. */
-export type Trade = 'shop' | 'office' | 'fire' | 'police' | 'tv' | 'exchange' | 'hall' | 'town' | 'farm' | 'fort' | 'air';
+export type Trade = 'shop' | 'office' | 'fire' | 'police' | 'tv' | 'exchange' | 'hall' | 'town' | 'farm' | 'fort' | 'air' | 'land';
 
 export interface Address {
   id: number;
@@ -52,7 +52,7 @@ const TEAMS: [BugKind, Trade][] = [['riot', 'police'], ['engine', 'fire'], ['cop
 export class City {
   /** What walkers bump into, and how many staff one ant on screen stands for. */
   readonly radius: number = CITY.radius;
-  readonly squad: number = CITY.squad;
+  squad: number = CITY.squad;
   readonly list: Address[] = [];
   /** Where new squads are being sent. The player can pick. */
   target?: Address;

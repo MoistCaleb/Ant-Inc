@@ -3,6 +3,7 @@ import type { Colony } from './sim/colony';
 /** What kind of company this is by now. */
 export function stage(c: Colony): string {
   const n = c.world.count;
+  if (c.world.earth) return c.world.bugs?.evicted ? 'The Earth' : c.world.earth.signed > 2 ? 'Most of the Earth' : 'Now in several languages';
   if (c.world.country) return c.world.bugs?.evicted ? 'The government' : c.world.country.votes > 150 ? 'The leading party' : 'Running for everything';
   if (c.world.city) return c.world.bugs?.evicted ? 'City Hall' : c.world.city.taken > 9 ? 'Your landlord' : 'Now leasing';
   if (c.world.region === 'street') return c.world.bugs?.evicted ? 'The only business on the block' : 'Now hiring humans';
@@ -43,7 +44,18 @@ export function headline(c: Colony): string {
   const { city } = w;
   if (w.banks?.built) real.push('Bridge opens downstream. Bridge is Gary', 'Staff asked to stop walking on staff, except where it saves time', `${w.banks.built} living ${w.banks.built === 1 ? 'bridge' : 'bridges'} built, no planning permission sought`);
   const { country } = w;
-  if (country) {
+  const { earth } = w;
+  if (earth) {
+    const own = earth.list.filter((a) => a.state === 'ours');
+    const [north, south] = earth.winters;
+    real.push('Globe redrawn, everybody else now "off to one side"', 'Shipping delayed: containers "already occupied"', 'Time zones merged into one, called "now"', 'World leaders agree on something, ask what to do next');
+    if (own.length) real.push(`${pick(own).name} signs. Anthem replaced with clicking`, `${pick(own).name} tourism slogan now "You live here"`, 'Passport queues abolished, along with passports');
+    if (earth.signed) real.push(`${earth.signed} of 7 continents now one department`, 'Local ants "had been waiting to be asked"');
+    if (north > 0.5) real.push('Snow in the north. Humans cancel everything, including the war');
+    if (south > 0.5) real.push('Winter in the south, sheep unavailable for comment');
+    if (earth.repelled > 1) real.push(`Coalition number ${earth.repelled} returns home early, on foot`);
+    if (w.traits.antifreeze) real.push('Penguins ask what the hats are for');
+  } else if (country) {
     const own = country.list.filter((a) => a.state === 'ours');
     real.push('Middle of nowhere now the middle of everything', 'Eagle asked to move, moves', 'Poll: 51% of voters "did not realise the candidate was ants"', 'Government map discovered to be upside down');
     if (own.length) real.push(`${country.votes} votes in. Experts call it "a lot of ants"`, `${pick(own).name} reports shorter queues, more antennae`);

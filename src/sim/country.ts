@@ -25,8 +25,8 @@ export type Approach = 'march' | 'campaign';
 
 /** A map of cities joined by roads. Each can be marched on or won over, and pays while a road of ours reaches it. */
 export class Country extends City {
-  readonly radius: number = COUNTRY.radius;
-  readonly squad: number = COUNTRY.squad;
+  override readonly radius: number = COUNTRY.radius;
+  override squad: number = COUNTRY.squad;
   /** Everywhere a road goes: the cities, then the capital. */
   readonly nodes: { x: number; y: number }[];
   /** Every stretch of road. -1 is head office. */
