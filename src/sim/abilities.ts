@@ -1,7 +1,7 @@
 /** Everything the colony can evolve. Each one is a real ant trait. Data only: effects live in Colony.applyTraits. */
 
-export type RankId = 'jaws' | 'stride' | 'queen' | 'dig' | 'antennae' | 'soldier' | 'size' | 'neck' | 'scaffold';
-export type TraitId = 'tandem' | 'sun' | 'crop' | 'trunk' | 'bivouac' | 'team' | 'acid' | 'medics' | 'snap' | 'bomb' | 'super' | 'counting' | 'mob' | 'depot' | 'marks' | 'alarm' | 'grip' | 'farm' | 'sting' | 'swarm' | 'raft' | 'propaganda' | 'budding' | 'bridges' | 'shorts';
+export type RankId = 'jaws' | 'stride' | 'queen' | 'dig' | 'antennae' | 'soldier' | 'size' | 'neck' | 'scaffold' | 'honeydew';
+export type TraitId = 'tandem' | 'sun' | 'crop' | 'trunk' | 'bivouac' | 'team' | 'acid' | 'medics' | 'snap' | 'bomb' | 'super' | 'counting' | 'mob' | 'depot' | 'marks' | 'alarm' | 'grip' | 'farm' | 'sting' | 'swarm' | 'raft' | 'propaganda' | 'budding' | 'bridges' | 'shorts' | 'quorum' | 'candidates' | 'stitched' | 'larder';
 
 export interface Rank {
   id: RankId;
@@ -34,6 +34,8 @@ export const POWER = (r: number) => 1 + 0.2 * (r - 1);
 export const SIZE = (r: number) => 1 + 0.3 * r;
 /** How hard a crowd leans on a door, with others to stand on. */
 export const SCAFFOLD = (r: number) => 1 + 0.5 * r;
+/** What a city pays, once it is looked after. */
+export const HONEY = (r: number) => 1 + 0.25 * r;
 /** What a human is worth once we can carry all of it. */
 export const NECK = (r: number) => 1 + 0.25 * r;
 export const SMELL = (r: number) => 1 + 0.35 * r;
@@ -85,6 +87,11 @@ export const RANKS: Rank[] = [
     id: 'scaffold', name: 'Living scaffold', species: 'Army ant, Eciton burchellii',
     fact: 'On a steep slope some army ants stop, grip the surface and let the others walk over them. Once the scaffold is up, almost nobody falls, even on a sheer drop.',
     cost: 50000000, growth: 1.7, max: 6, effect: (r) => `${times(SCAFFOLD(r))} the pressure on every front door, and as much on the upstairs windows`,
+  },
+  {
+    id: 'honeydew', name: 'Honeydew ranching', species: 'Cornfield ant, Lasius neoniger',
+    fact: 'Cornfield ants got their name from a tiny louse on the roots of corn. They look after it like cattle, and drink the sugar that comes out.',
+    cost: 400000000, growth: 1.8, max: 6, effect: (r) => `Every city is kept fed and calm, and pays ${times(HONEY(r))} the tax`,
   },
 ];
 
@@ -213,5 +220,25 @@ export const TRAITS: Trait[] = [
     id: 'shorts', name: 'Short circuit', species: 'Tawny crazy ant, Nylanderia fulva',
     fact: 'These ants pile into electrical boxes in such numbers that they short them out. Nobody is sure what they see in it.',
     cost: 500000000, effect: 'The City Hall switchboard goes down. Response teams come half as often.',
+  },
+  {
+    id: 'quorum', name: 'Quorum', species: 'Rock ant, Temnothorax albipennis',
+    fact: 'Rock ants choose a new home by numbers. Scouts lead others there one at a time until enough have gathered. Then they stop asking and carry everybody else, three times as fast.',
+    cost: 1000000000, effect: 'A city joins as soon as six in ten agree. The rest are carried.',
+  },
+  {
+    id: 'candidates', name: 'Running for office', species: "Jerdon's jumping ant, Harpegnathos saltator",
+    fact: 'When their queen dies, the workers fence with their antennae for up to 40 days to replace her. The winners start laying eggs, and their brains shrink by about a fifth.',
+    cost: 2500000000, effect: 'Our own candidates stand in every city next to one of ours. Those cities come round by themselves, for free, only slowly.',
+  },
+  {
+    id: 'stitched', name: 'Stitched together', species: 'Weaver ant, Oecophylla',
+    fact: 'Weaver ants hold hands in long chains to pull two leaves together. Then they fetch a baby, tap it on the head, and sew the leaves up with its silk.',
+    cost: 5000000000, effect: 'Cities that are cut off still pay half.',
+  },
+  {
+    id: 'larder', name: 'Living larder', species: 'Honeypot ant, Myrmecocystus',
+    fact: 'Some honeypot ants are the pantry. They hang from the ceiling, filled until they are round as grapes, and feed the others when there is nothing else.',
+    cost: 9000000000, effect: 'Somebody has always put some by. Time away pays in full instead of half.',
   },
 ];

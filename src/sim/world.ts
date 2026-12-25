@@ -1,8 +1,9 @@
 import { packBytes, packGrid, unpackBytes, unpackGrid } from './pack';
-import { CFG, CITY, REGIONS, STREET, TUB, type Region, type RegionId } from './config';
+import { CFG, CITY, COUNTRY, REGIONS, STREET, TUB, type Region, type RegionId } from './config';
 import { Human } from './human';
 import { Traffic } from './traffic';
 import { City, type Address } from './city';
+import { Country } from './country';
 import { Rng } from './rng';
 import { Bugs, type Bug, type BugKind } from './bugs';
 import { War, WAR } from './war';
@@ -85,6 +86,12 @@ export interface Traits {
   budding: boolean;
   /** City Hall's switchboard is full of ants. */
   shorts: boolean;
+  /** Cities sign up once six in ten agree, our own people stand for office next door, and cut-off cities still pay half. */
+  quorum: boolean;
+  candidates: boolean;
+  stitched: boolean;
+  /** What a city pays. */
+  honey: number;
   moundRadius: number;
 }
 
@@ -131,7 +138,7 @@ export interface Crew {
 /** Bytes per saved ant. */
 const ANT_BYTES = 16;
 
-export type Thing = 'stone' | 'table' | 'chair' | 'bowl' | 'grape' | 'cap' | 'brick' | 'coin' | 'pea' | 'shelf' | 'can' | 'jar' | 'box' | 'sack' | 'potato' | 'tub' | 'tree' | 'bush' | 'bin' | 'hydrant' | 'postbox' | 'building';
+export type Thing = 'stone' | 'table' | 'chair' | 'bowl' | 'grape' | 'cap' | 'brick' | 'coin' | 'pea' | 'shelf' | 'can' | 'jar' | 'box' | 'sack' | 'potato' | 'tub' | 'tree' | 'bush' | 'bin' | 'hydrant' | 'postbox' | 'building' | 'mountain' | 'lake' | 'mesa' | 'wood';
 export interface Rock {
   /** What it looks like. Stones, unless it says otherwise. */
   thing?: Thing;
@@ -198,7 +205,7 @@ export class World {
   readonly rocks: Rock[] = [];
   readonly hauls: Haul[] = [];
   readonly traits: Traits = {
-    carry: 1, speed: 1, dig: 1, smell: 1, washout: 1, value: 1, tandem: false, trunk: false, team: false, diggers: 0, soldiers: 0, power: 1, acid: false, snap: false, medics: false, bomb: false, mob: 1, counting: false, marks: false, alarm: false, grip: 1, sting: 1, size: 1, neck: 1, swarm: false, raft: false, propaganda: false, squad: 1, scaffold: 1, budding: false, shorts: false,
+    carry: 1, speed: 1, dig: 1, smell: 1, washout: 1, value: 1, tandem: false, trunk: false, team: false, diggers: 0, soldiers: 0, power: 1, acid: false, snap: false, medics: false, bomb: false, mob: 1, counting: false, marks: false, alarm: false, grip: 1, sting: 1, size: 1, neck: 1, swarm: false, raft: false, propaganda: false, squad: 1, scaffold: 1, budding: false, shorts: false, quorum: false, candidates: false, stitched: false, honey: 1,
     moundRadius: 5,
   };
   /** How worn the ground is, 0 to 1, on the scent grid. */
@@ -255,6 +262,10 @@ export class World {
   human?: Human;
   traffic?: Traffic;
   city?: City;
+  /** The same thing, when it is a whole country. */
+  get country(): Country | undefined {
+    return this.city instanceof Country ? this.city : undefined;
+  }
 
   constructor(readonly seed: number, readonly region: RegionId = 'yard') {
     this.place = REGIONS[region];
@@ -273,11 +284,12 @@ export class World {
       this.city = new City(this);
       for (const a of [...this.city.list, CITY.hall]) this.rocks.push({ x: a.x, y: a.y, r: CITY.radius, thing: 'building' });
     }
+    else if (region === 'country') this.chartLand();
     else this.placeRocks();
     this.reveal(0, 0, CFG.firstView);
     // A few crumbs by the door, so even a single ant finds something soon.
     const a = this.rng.range(0, TAU);
-    for (let k = 0; k < (region === 'street' || region === 'city' ? 0 : 3); k++) {
+    for (let k = 0; k < (region === 'street' || this.city ? 0 : 3); k++) {
       const t = a + (k * TAU) / 3;
       const d = 13 + k * 3;
       this.clearRocksAround(Math.cos(t) * d, Math.sin(t) * d, 6);
@@ -332,6 +344,39 @@ export class World {
       if (dice.next() < 0.3) put(x, y, 5, 'tree');
       else put(x, y, dice.range(4, 7), 'bush');
     }
+  }
+
+  /** Cities where the map says, then mountains in the west, lakes in the north and woods, all clear of the roads. */
+  private chartLand(): void {
+    const country = new Country(this);
+    this.city = country;
+    for (const n of country.nodes) this.rocks.push({ ...n, r: COUNTRY.radius, thing: 'building' });
+    const dice = new Rng(this.seed ^ 0xa57);
+    const ends = (k: number) => country.nodes[k] ?? { x: 0, y: 0 };
+    const road = (x: number, y: number) =>
+      Math.min(...country.roads.map(([p, q]) => {
+        const [a, b] = [ends(p), ends(q)];
+        const [dx, dy] = [b.x - a.x, b.y - a.y];
+        const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy)));
+        return Math.hypot(a.x + dx * t - x, a.y + dy * t - y);
+      }));
+    const put = (thing: Thing, many: number, r0: number, r1: number, west: number, east: number, north: number, south: number) => {
+      for (let tries = 0; tries < 500 && many > 0; tries++) {
+        const r = dice.range(r0, r1);
+        const x = dice.range(west, east);
+        const y = dice.range(north, south);
+        if (Math.hypot(x, y) < 40 + r || road(x, y) < r + 7 || this.rocks.some((k) => Math.hypot(k.x - x, k.y - y) < k.r + r + (k.thing === 'building' ? 11 : 5))) continue;
+        this.rocks.push({ x, y, r, thing });
+        many--;
+      }
+    };
+    put('lake', 5, 13, 20, 40, 230, -190, -80);
+    put('lake', 2, 9, 13, -240, 140, -60, 180);
+    put('mountain', 24, 7, 15, -250, -76, -190, 60);
+    put('mountain', 7, 6, 10, 140, 225, -120, 60);
+    put('mesa', 9, 5, 10, -290, -70, 40, 190);
+    put('wood', 26, 6, 11, -60, 290, -190, 190);
+    put('wood', 8, 6, 10, -290, -190, -190, -40);
   }
 
   /** Shelf posts, sacks, tins and jars, and one tub on its side. */

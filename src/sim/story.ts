@@ -1,10 +1,13 @@
 import type { RankId, TraitId } from './abilities';
 import type { Colony } from './colony';
-import { TUB } from './config';
+import { COUNTRY, TUB } from './config';
 import { WAR } from './war';
 
 export type Weather = 'clear' | 'cold' | 'heat' | 'rain' | 'flood';
-export type Hat = 'crown' | 'letter' | 'hardhat' | 'shades' | 'chef' | 'helmet' | 'cap' | 'bandana' | 'scarf' | 'tie' | 'medic' | 'fuse' | 'big' | 'visor' | 'top' | 'robot' | 'leaf' | 'sweatband' | 'cat' | 'straw' | 'beret' | 'raft' | 'megaphone' | 'gasmask' | 'crane' | 'goggles' | 'keys' | 'bolt' | 'sash' | 'none';
+export type Hat = 'crown' | 'letter' | 'hardhat' | 'shades' | 'chef' | 'helmet' | 'cap' | 'bandana' | 'scarf' | 'tie' | 'medic' | 'fuse' | 'big' | 'visor' | 'top' | 'robot' | 'leaf' | 'sweatband' | 'cat' | 'straw' | 'beret' | 'raft' | 'megaphone' | 'gasmask' | 'crane' | 'goggles' | 'keys' | 'bolt' | 'sash' | 'stetson' | 'poll' | 'flagtie' | 'rosette' | 'thimble' | 'jar' | 'none';
+
+/** Offers that move head office somewhere else. */
+export type Door = 'move' | 'enter' | 'outside' | 'commute' | 'nationwide';
 
 export interface Person {
   name: string;
@@ -23,7 +26,7 @@ export interface Beat {
   goal: string;
   progress(c: Colony): [have: number, need: number];
   /** What the visitor offers. The story moves on once it is taken up. */
-  offer?: { rank: RankId } | { trait: TraitId } | 'digging' | 'move' | 'enter' | 'outside' | 'commute';
+  offer?: { rank: RankId } | { trait: TraitId } | 'digging' | Door;
   /** Walks in from the edge of the map. Others arrive by memo. */
   walksIn?: boolean;
   /** Trouble that lasts until the offer is taken. */
@@ -41,6 +44,8 @@ const SIX = 'Act six: The kitchen';
 const SEVEN = 'Act seven: The pantry';
 const EIGHT = 'Act eight: The Street';
 const NINE = 'Act nine: The City';
+const TEN = 'Act ten: Antmerica';
+const votes = (c: Colony) => c.world.country?.votes ?? 0;
 const held = (c: Colony) => c.world.city?.taken ?? 0;
 const caught = (c: Colony) => (c.world.region === 'street' ? (c.world.bugs?.kills ?? 0) : 0);
 const linda: Person = { name: 'Linda', job: 'Argentine ant, Consolidated Colonies', color: '#c4210f', hat: 'tie' };
@@ -336,6 +341,51 @@ export const BEATS: Beat[] = [
     memo: 'They held a vote. There are four million humans in this City and rather more of us, so I am the Mayor now. I have a sash. My first act was to put the boot in the park, on its side, as housing. Then the phone rang. It was a man called the Governor. He asked who was in charge here. Then a woman called the Senate. Then somebody who only said "please hold for the President". I have never been so flattered. There is a whole country on this telephone, and it has just told us where it lives.',
     goal: 'Bring down the Mayor', progress: (c) => [c.world.region === 'city' ? (c.world.bugs?.bossDown ?? 0) : 0, 100],
   },
+  {
+    id: 'nationwide', act: TEN, who: queen, title: 'Going national',
+    memo: 'I have looked at the map. There is a coast here, and a coast there, and in the middle there is a field that nobody has looked at since it was printed. I have bought the field. From now on I do not count squads. I count colonies. One of us on that map is a hundred thousand of us in real life. They tell me this country chooses its leader by votes, that there are 538 of them, and that 270 is enough. I asked what happens to the other 268. Nobody knew.',
+    goal: 'Hold 22 addresses', progress: (c) => [c.world.region === 'city' ? held(c) : 22, 22], offer: 'nationwide',
+  },
+  {
+    id: 'dusty', act: TEN, who: { name: 'Dusty', job: 'Cornfield ant, rancher', color: '#a8773a', hat: 'stetson' }, title: 'You do not eat the cow',
+    memo: 'Howdy. Saw what you did to that town. Went in, ate it, left. Now, I run about four thousand head of greenfly, and I will tell you what my mother told me. You can eat the cow once. Or you can keep her warm, walk her to the good grass, keep the ladybirds off, and tickle her. She gives you sugar every day of her life. A town is a cow, ma\'am.',
+    goal: 'Bring in 1 city', progress: (c) => [c.world.country?.taken ?? 0, 1], offer: { rank: 'honeydew' }, walksIn: true,
+  },
+  {
+    id: 'tally', act: TEN, who: { name: 'Tally', job: 'Rock ant, pollster', color: '#c7a26a', hat: 'poll' }, title: 'The numbers are in',
+    memo: 'Hello, have you got two minutes? You have been knocking cities down. Have you tried asking? Switch to Campaign and give out free lunch. It is slower, it costs food, and nobody hates you afterwards. The more they like us, the longer the government dithers. Also, you are waiting for everyone to agree. Nobody does that. My lot wait until the room looks full. Then we pick up whoever is left and carry them in. They always say later that it was their idea.',
+    goal: 'Hold 3 cities', progress: (c) => [c.world.country?.taken ?? 0, 3], offer: { trait: 'quorum' }, walksIn: true,
+  },
+  {
+    id: 'address', act: TEN, who: { name: 'The President', job: 'President, of all this', color: '#b8bec3', hat: 'flagtie' }, title: 'My fellow Antmericans',
+    memo: 'My fellow Antmericans. Several of our cities are now "under new management". I have been on the telephone to them, and it was answered by clicking. I am sending the National Guard, the tanks from Fort Enormous, and a crop duster from a base that does not exist. They will be coming by road. If you are an ant, please do not look at the map and notice that cutting one city off cuts off everything behind it. That is for us to notice.',
+    goal: 'Win 60 votes', progress: (c) => [votes(c), 60],
+  },
+  {
+    id: 'harper', act: TEN, who: { name: 'Harper', job: 'Jumping ant, candidate', color: '#7a3b1f', hat: 'rosette' }, title: 'I am running',
+    memo: 'Vote Harper. Where I am from, when the top job opens up, we all hit each other in the face with our antennae for forty days. I won. My brain shrank by a fifth, and I have never felt more ready to lead. Put one of us on the ballot in every town next door to yours. We will shake hands. We have six each. It takes a while, but you will not have to pay for lunch.',
+    goal: 'Win 120 votes', progress: (c) => [votes(c), 120], offer: { trait: 'candidates' }, walksIn: true,
+  },
+  {
+    id: 'twill', act: TEN, who: { name: 'Twill', job: 'Weaver ant, roads and seams', color: '#c9682e', hat: 'thimble' }, title: 'A stitch in time',
+    memo: 'I have been looking at your roads, my love, and they come apart. One city goes, and half the country drops off the end like a sleeve. You want it sewn. I bring my own thread. It is a baby. You hold him by the middle, tap him on the head, and off he goes. Do not make that face. He likes it. He thinks he is helping, and he is.',
+    goal: 'See off 5 task forces', progress: (c) => [c.world.country?.repelled ?? 0, 5], offer: { trait: 'stitched' }, walksIn: true,
+  },
+  {
+    id: 'amber', act: TEN, who: { name: 'Amber', job: 'Honeypot ant, national reserve', color: '#d98a1f', hat: 'jar' }, title: 'I am the savings',
+    memo: 'Sorry, I would get up, but I am full. That is the job. When there is plenty they fill me, and I hang from the ceiling and do not move, and when there is nothing they come and ask nicely. I hear you shut the laptop at night and half the money stops. That is no way to run a country. Hang a few thousand of us in the bank. We will not go anywhere. We cannot.',
+    goal: 'Win 200 votes', progress: (c) => [votes(c), 200], offer: { trait: 'larder' }, walksIn: true,
+  },
+  {
+    id: 'president', act: TEN, who: { name: 'The President', job: 'President, according to the President', color: '#b8bec3', hat: 'flagtie' }, title: 'I do not accept the count',
+    memo: 'I have been told that 270 is more than half. I have asked for that to be looked into. In the meantime I am not leaving the house. They said, sir, it is not your house. So I have had tracks fitted to it. It now goes wherever I go. I have also found the big stamp, the one that says VETO, and I have put it on a crane. My fellow Antmericans, if you see the house coming, that is democracy.',
+    goal: `Win ${COUNTRY.win} votes`, progress: (c) => [votes(c), COUNTRY.win],
+  },
+  {
+    id: 'inauguration', act: TEN, who: queen, title: 'I do solemnly swear',
+    memo: 'I put four hands on the book, to be safe. So that is Antmerica. It has my face on the money, which was not hard, as there was already an eagle on it and eagles are easy to move. It is the second house we have taken, and I notice they were both full of people who said it was theirs. Then the telephones rang. All of them. France, then Japan, then one hundred and ninety others, all asking the same thing in different voices: "Are you coming here next?" I said I would have to look at a globe.',
+    goal: 'Bring down the Big White House', progress: (c) => [c.world.country ? (c.world.bugs?.bossDown ?? 0) : 0, 100],
+  },
 ];
 
 /** Beats that older saves have never heard of, in order. */
@@ -343,6 +393,6 @@ export const ADDED_IN_3 = ['stella', 'headhunters', 'vic'];
 export const BISCUIT_CHUNKS = 80;
 export const beatIndex = (id: string) => BEATS.findIndex((b) => b.id === id);
 /** The beat that introduces something, or -1. */
-export function introducedBy(id: RankId | TraitId | 'digging' | 'move' | 'enter' | 'outside' | 'commute'): number {
+export function introducedBy(id: RankId | TraitId | 'digging' | Door): number {
   return BEATS.findIndex((b) => b.offer && (b.offer === id || (typeof b.offer === 'object' && Object.values(b.offer)[0] === id)));
 }

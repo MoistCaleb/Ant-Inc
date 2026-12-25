@@ -65,7 +65,7 @@ export const CFG = {
   farRocks: 55,
 } as const;
 
-export type RegionId = 'yard' | 'kitchen' | 'pantry' | 'street' | 'city';
+export type RegionId = 'yard' | 'kitchen' | 'pantry' | 'street' | 'city' | 'country';
 interface Ring {
   piles: number;
   from: number;
@@ -120,6 +120,8 @@ export const REGIONS: Record<RegionId, Region> = {
   street: { name: 'street', north: -226, south: 96, west: -300, east: 300, larder: [] },
   // From here on everybody on screen is a squad of a hundred. Lunch is behind glass doors.
   city: { name: 'city', north: -292, south: 60, west: -296, east: 296, larder: [] },
+  // Head office is in the exact middle, where nobody looks. Everybody on screen is now a whole colony.
+  country: { name: 'country', north: -200, south: 200, west: -304, east: 304, larder: [] },
 };
 /** Blocks 80 apart, with a park in the middle for head office. */
 export const CITY = {
@@ -138,6 +140,27 @@ export const CITY = {
   squad: 100,
   /** Seconds we can hang on to an address with a response team at the door. */
   holdOut: 60,
+};
+/** A country, seen from far enough up that a city is something you walk round. */
+export const COUNTRY = {
+  capital: { x: 248, y: 18 },
+  /** What walkers bump into, and how far out the ring road runs. */
+  radius: 12,
+  ring: 19,
+  /** How many staff one ant on screen stands for. */
+  squad: 100000,
+  /** Food a second for each vote, and what it costs to buy lunch for one. */
+  tax: 15000,
+  lunch: 1200000,
+  /** How convincing one of ours is. */
+  pitch: 4,
+  /** What taking a city by force does to our name, and what being asked in does. */
+  outrage: 0.07,
+  goodwill: 0.05,
+  /** Seconds until a city taken by force pays in full. */
+  sulk: 420,
+  /** Votes needed to win. */
+  win: 270,
 };
 /** Where things are on the Street. The road runs east to west, with a pavement on either side. */
 export const STREET = {

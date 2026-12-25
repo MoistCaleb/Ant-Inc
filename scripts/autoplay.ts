@@ -1,5 +1,5 @@
 import { RANKS, TRAITS } from '../src/sim/abilities';
-import { EGG_COST, type Colony } from '../src/sim/colony';
+import { EGG_COST, isDoor, type Colony } from '../src/sim/colony';
 
 /** Surveys the nearest edge of the map, leaning north, and hunts whatever the colony can handle. */
 function explore(c: Colony): void {
@@ -18,6 +18,15 @@ function explore(c: Colony): void {
     if (best < Infinity) w.sendSurvey(at.x * 1.08, at.y * 1.08);
   }
   // On the Street everybody hunts anyway, and strike teams are for those who hit back.
+  if (w.country) {
+    // March while they still like us, ask nicely once they do not.
+    const { country } = w;
+    country.approach = country.approval < 0.45 || (country.approach === 'campaign' && country.approval < 0.55) ? 'campaign' : 'march';
+    if (country.alarm && !country.picked) {
+      const key = country.list.find((a) => a.state !== 'ours' && (a.trade === 'fort' || a.trade === 'air') && country.reachable(a) && w.isKnown(a.dx, a.dy));
+      if (key) country.pick(key);
+    }
+  }
   if (w.city) {
     // Quiet the phones first, then whatever is closest.
     const { city } = w;
@@ -42,7 +51,7 @@ export function autoplay(c: Colony): boolean {
   if (c.canMarch) c.marching = true;
   if (c.digChamber()) return true;
   const offer = c.offered && c.beat?.offer;
-  if (offer === 'move' || offer === 'enter' || offer === 'outside' || offer === 'commute') return c.move(offer);
+  if (offer && isDoor(offer)) return c.move(offer);
   const options = [
     ...RANKS.filter((r) => c.unlocked(r.id)).map((r) => ({ cost: c.rankCost(r.id), id: r.id as string, buy: () => c.buyRank(r.id) })),
     ...TRAITS.filter((t) => c.unlocked(t.id) && !c.traits.has(t.id)).map((t) => ({ cost: t.cost, id: t.id as string, buy: () => c.buyTrait(t.id) })),

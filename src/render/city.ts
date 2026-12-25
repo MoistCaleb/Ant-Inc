@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { BugKind } from '../sim/bugs';
 import type { Address, Trade } from '../sim/city';
 import { CITY, REGIONS } from '../sim/config';
 import { Rng } from '../sim/rng';
@@ -16,7 +17,7 @@ const lambert = (color: string) => misty(new THREE.MeshLambertMaterial({ color, 
 const focus = { value: new THREE.Vector3() };
 
 /** Paints a shape. glass = 1 grows windows on its walls. */
-function paint(geo: THREE.BufferGeometry, color: string, glass = 0): THREE.BufferGeometry {
+export function paint(geo: THREE.BufferGeometry, color: string, glass = 0): THREE.BufferGeometry {
   const g = geo.index ? geo.toNonIndexed() : geo;
   for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
   const c = new THREE.Color(color);
@@ -25,10 +26,10 @@ function paint(geo: THREE.BufferGeometry, color: string, glass = 0): THREE.Buffe
   g.setAttribute('aGlass', new THREE.Float32BufferAttribute(new Array<number>(n).fill(glass), 1));
   return g;
 }
-const box = (w: number, h: number, d: number, x: number, y: number, z: number, c: string, glass = 0) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c, glass);
-const drum = (top: number, bottom: number, h: number, x: number, y: number, z: number, c: string, sides = 14) => paint(new THREE.CylinderGeometry(top, bottom, h, sides).translate(x, y, z), c);
+export const box = (w: number, h: number, d: number, x: number, y: number, z: number, c: string, glass = 0) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c, glass);
+export const drum = (top: number, bottom: number, h: number, x: number, y: number, z: number, c: string, sides = 14) => paint(new THREE.CylinderGeometry(top, bottom, h, sides).translate(x, y, z), c);
 /** A block with its corners cut off, standing on y. */
-function slab(half: number, cut: number, y: number, h: number, c: string, glass = 0): THREE.BufferGeometry {
+export function slab(half: number, cut: number, y: number, h: number, c: string, glass = 0): THREE.BufferGeometry {
   const k = half - cut;
   const s = new THREE.Shape([[half, -k], [half, k], [k, half], [-k, half], [-half, k], [-half, -k], [-k, -half], [k, -half]].map(([a, b]) => new THREE.Vector2(a, b)));
   return paint(new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, y, 0), c, glass);
@@ -259,7 +260,7 @@ export class Skyline {
   }
 
   update(world: World, alpha: number, time: number, look: THREE.Vector3, near: boolean): void {
-    const { city } = world;
+    const city = world.region === 'city' ? world.city : undefined;
     this.group.visible = !!city;
     if (!city) return;
     focus.value.copy(look);
@@ -291,7 +292,7 @@ export class Skyline {
       this.arrow.rotation.y = time;
     }
     this.climb(world, city.list, time, near);
-    this.stamp(world, alpha);
+    winch(world, 'mayor', this.boot, this.cable, alpha, 24, 58, 20);
   }
 
   /** Staff going up the walls of whatever is being worked on. */
@@ -319,24 +320,23 @@ export class Skyline {
     this.climbers.commit(n, near);
     this.climbers.group.visible = n > 0;
   }
+}
 
-  /** The boot hangs from the crane, comes down where it last struck, and is winched back up. */
-  private stamp(world: World, alpha: number): void {
-    const b = world.bugs?.list.find((k) => k.type.id === 'mayor');
-    this.boot.visible = this.cable.visible = !!b;
-    if (!b || !world.city) return;
-    const x = b.px + (b.x - b.px) * alpha;
-    const z = b.py + (b.y - b.py) * alpha;
-    const tip = new THREE.Vector3(x + Math.cos(b.h) * 24, 58, z + Math.sin(b.h) * 24);
-    const { boot } = world.city;
-    const since = world.time + (alpha - 1) / 30 - boot.at;
-    const back = THREE.MathUtils.smoothstep(since, 0.35, 1.5);
-    this.boot.position.set(THREE.MathUtils.lerp(boot.x, tip.x, back), 15 * back, THREE.MathUtils.lerp(boot.y, tip.z, back));
-    this.boot.rotation.y = -b.h;
-    const top = this.boot.position.clone().add(new THREE.Vector3(0, 20, 0));
-    this.cable.position.copy(top);
-    const d = tip.clone().sub(top);
-    this.cable.scale.set(1, d.length(), 1);
-    this.cable.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
-  }
+/** Whatever the boss stamps with hangs from its crane, comes down where it last struck, and is winched back up. */
+export function winch(world: World, id: BugKind, thing: THREE.Object3D, cable: THREE.Object3D, alpha: number, reach: number, high: number, tall: number): void {
+  const b = world.bugs?.list.find((k) => k.type.id === id);
+  thing.visible = cable.visible = !!b;
+  if (!b || !world.city) return;
+  const x = b.px + (b.x - b.px) * alpha;
+  const z = b.py + (b.y - b.py) * alpha;
+  const tip = new THREE.Vector3(x + Math.cos(b.h) * reach, high, z + Math.sin(b.h) * reach);
+  const { boot } = world.city;
+  const back = THREE.MathUtils.smoothstep(world.time + (alpha - 1) / 30 - boot.at, 0.35, 1.5);
+  thing.position.set(THREE.MathUtils.lerp(boot.x, tip.x, back), 15 * back, THREE.MathUtils.lerp(boot.y, tip.z, back));
+  thing.rotation.y = -b.h;
+  const top = thing.position.clone().add(new THREE.Vector3(0, tall, 0));
+  cable.position.copy(top);
+  const d = tip.clone().sub(top);
+  cable.scale.set(1, d.length(), 1);
+  cable.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
 }

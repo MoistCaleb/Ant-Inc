@@ -1,8 +1,9 @@
 import type { World } from './world';
-import { CITY, STREET } from './config';
+import { CITY, COUNTRY, STREET } from './config';
+import { CAPITAL } from './country';
 import { WAR } from './war';
 
-export type BugKind = 'headhunter' | 'hiddenfee' | 'auditor' | 'fasttrack' | 'identity' | 'consultant' | 'spy' | 'downsizer' | 'redtape' | 'landlord' | 'roach' | 'corner' | 'upward' | 'freelunch' | 'multitasker' | 'automation' | 'papertrail' | 'moonlighter' | 'vested' | 'handcuffs' | 'ratrace' | 'chairman' | 'commuter' | 'jogger' | 'courier' | 'neighbour' | 'gardener' | 'inspector' | 'agency' | 'rush' | 'bus' | 'riot' | 'engine' | 'copter' | 'security' | 'mayor';
+export type BugKind = 'headhunter' | 'hiddenfee' | 'auditor' | 'fasttrack' | 'identity' | 'consultant' | 'spy' | 'downsizer' | 'redtape' | 'landlord' | 'roach' | 'corner' | 'upward' | 'freelunch' | 'multitasker' | 'automation' | 'papertrail' | 'moonlighter' | 'vested' | 'handcuffs' | 'ratrace' | 'chairman' | 'commuter' | 'jogger' | 'courier' | 'neighbour' | 'gardener' | 'inspector' | 'agency' | 'rush' | 'bus' | 'riot' | 'engine' | 'copter' | 'security' | 'mayor' | 'holiday' | 'rig' | 'convoy' | 'tanks' | 'duster' | 'president';
 
 export interface BugType {
   id: BugKind;
@@ -25,7 +26,7 @@ export interface BugType {
   /** Closest it lives to the nest. */
   from: number;
   /** Lives here instead of the yard. */
-  region?: 'kitchen' | 'pantry' | 'street' | 'city';
+  region?: 'kitchen' | 'pantry' | 'street' | 'city' | 'country';
   /** In the City: people going about their day, or a team sent to take an address back. */
   city?: 'prey' | 'team' | 'boss';
   /** A human. Runs, tires, hides indoors, and is carried home whole. Brave ones come at you instead. */
@@ -256,6 +257,42 @@ const list: BugType[] = [
     fact: 'In a big colony nobody gives orders. The queen lays eggs, and the work sorts itself out from millions of small meetings.',
     hp: 9000000, bite: 15, every: 1.8, speed: 8, radius: 13, sight: 40, range: 999, food: 4000, from: 0, after: Infinity, many: 0, splash: 12, boss: { x: 0, y: -200 },
   },
+  {
+    id: 'holiday', region: 'country', city: 'prey', name: 'The Family Holiday', species: 'Humans, in a house on wheels',
+    how: 'Nobody has spoken since the last petrol station. They will be glad of the company.',
+    fact: 'Some ants go on holiday too. When their food moves, army ants pack up the queen and the young and march after it at night.',
+    hp: 90000, bite: 0, every: 9, speed: 11, radius: 4, sight: 14, range: 999, food: 90, from: 0, after: 0, many: 5,
+  },
+  {
+    id: 'rig', region: 'country', city: 'prey', name: 'Big Rig', species: 'Lorry, eighteen wheels',
+    how: 'Forty tonnes of snacks, no brakes to speak of. Bring everybody.',
+    fact: 'Leafcutter ants run lorries of their own. On a good trail thousands an hour come home, each under a piece of leaf.',
+    hp: 300000, bite: 0, every: 9, speed: 15, radius: 5, sight: 14, range: 999, food: 300, from: 0, after: 3, many: 3,
+  },
+  {
+    id: 'convoy', region: 'country', city: 'team', name: 'National Guard', species: 'Humans, weekends only',
+    how: 'Trucks from the capital. They park outside a city of ours until it changes its mind.',
+    fact: 'In big-headed ants, only the soldiers have the big heads. The rest of the colony does everything else.',
+    hp: 600000, bite: 7, every: 0.6, speed: 15, radius: 5, sight: 20, range: 999, food: 200, from: 0, after: Infinity, many: 0, splash: 5,
+  },
+  {
+    id: 'tanks', region: 'country', city: 'team', name: 'Tank Column', species: 'Army, the human kind',
+    how: 'Slow and thick. One bang clears a car park. Take Fort Enormous and they run out of tanks.',
+    fact: 'There are army ants on two sides of the world, and neither has a base. They camp in a new spot, made of themselves.',
+    hp: 900000, bite: 10, every: 1.5, speed: 10, radius: 5, sight: 26, range: 999, food: 240, from: 0, after: Infinity, many: 0, splash: 8,
+  },
+  {
+    id: 'duster', region: 'country', city: 'team', name: 'Crop Duster', species: 'Biplane, with opinions',
+    how: 'Sprays from high up, then swoops low to check its work. That is when you jump. Take Area Fifty-Something to ground it.',
+    fact: 'Some ants glide. Knock a turtle ant off a branch and it steers back to its own tree trunk in the air.',
+    hp: 420000, bite: 7, every: 0.7, speed: 34, radius: 5, sight: 24, range: 999, food: 140, from: 0, after: Infinity, many: 0, splash: 6,
+  },
+  {
+    id: 'president', region: 'country', city: 'boss', name: 'The Big White House', species: 'House, with tracks fitted',
+    how: 'The President is inside and will not come out. It rolls round the capital and stamps VETO on anything with six legs.',
+    fact: 'An ant colony has no president. When rock ants choose a new home, scouts vote with their feet, and the place with enough feet in it wins.',
+    hp: 10000000, bite: 16, every: 1.7, speed: 7, radius: 12, sight: 40, range: 999, food: 6000, from: 0, after: Infinity, many: 0, splash: 12, boss: { x: COUNTRY.capital.x, y: COUNTRY.capital.y + COUNTRY.ring },
+  },
 ];
 export const BUGS = Object.fromEntries(list.map((t) => [t.id, t])) as Record<BugKind, BugType>;
 
@@ -287,6 +324,9 @@ export interface Bug {
   /** Seconds of panic left, and breath left to run with, from 1 to 0. */
   scared: number;
   puff: number;
+  /** In the country: the place it is at, or left last, and the one it is driving to. */
+  node: number;
+  next: number;
 }
 
 const RESPAWN = 45;
@@ -323,6 +363,10 @@ export class Bugs {
   private settle(kind: BugKind): void {
     const w = this.world;
     const t = BUGS[kind];
+    if (w.country) {
+      this.dispatch(kind, 0, 0, Math.floor(w.random() * CAPITAL));
+      return;
+    }
     if (t.city) {
       // In from the next district, along a street.
       const side = w.random() < 0.5 ? CITY.avenues[0] : CITY.avenues[CITY.avenues.length - 1];
@@ -364,7 +408,7 @@ export class Bugs {
 
   private add(type: BugType, x: number, y: number, tough: number): Bug {
     const hp = type.hp * tough;
-    const b: Bug = { id: this.nextId++, type, x, y, px: x, py: y, hx: x, hy: y, h: this.world.random() * 6.28, hp, max: hp, clock: 0, goal: 0, calm: 99, seen: type.id !== 'spy', meals: 0, lift: 0, clock2: 0, asleep: false, scared: 0, puff: 1 };
+    const b: Bug = { id: this.nextId++, type, x, y, px: x, py: y, hx: x, hy: y, h: this.world.random() * 6.28, hp, max: hp, clock: 0, goal: this.world.country ? -1 : 0, calm: 99, seen: type.id !== 'spy', meals: 0, lift: 0, clock2: 0, asleep: false, scared: 0, puff: 1, node: CAPITAL, next: -1 };
     this.list.push(b);
     return b;
   }
@@ -377,9 +421,13 @@ export class Bugs {
     b.hy = near ? CITY.streets[2 + Math.floor(w.random() * 3)] : CITY.streets[Math.floor(w.random() * CITY.streets.length)];
   }
   /** City Hall sends somebody. */
-  dispatch(kind: BugKind, x: number, y: number): void {
-    const b = this.add(BUGS[kind], x, y, 1 + (this.world.city?.taken ?? 0) * 0.04);
+  dispatch(kind: BugKind, x: number, y: number, node = CAPITAL): void {
+    const t = BUGS[kind];
+    const { country } = this.world;
+    if (country) [x, y] = [country.nodes[node].x, country.nodes[node].y + COUNTRY.ring];
+    const b = this.add(t, x, y, t.city === 'team' ? 1 + (this.world.city?.taken ?? 0) * 0.04 : 1);
     b.goal = -1;
+    b.node = node;
     this.met.add(kind);
   }
   /** Along the streets, turning only at corners. True on arrival. */
@@ -404,6 +452,38 @@ export class Bugs {
     }
     return Math.hypot(x - b.x, y - b.y) < 0.6;
   }
+  /** Round a city on the ring road, off at the right turning, then straight to the next one. True once it is going round the right city. */
+  private follow(b: Bug, to: number, pace: number): boolean {
+    const country = this.world.country!;
+    const { ring } = COUNTRY;
+    const [fx, fy] = [b.x, b.y];
+    if (b.next < 0) {
+      if (b.node === to) return true;
+      const at = country.nodes[b.node];
+      const next = country.turning(b.node, to);
+      const off = country.nodes[next];
+      const out = Math.atan2(off.y - at.y, off.x - at.x);
+      const now = Math.atan2(b.y - at.y, b.x - at.x);
+      const left = Math.atan2(Math.sin(out - now), Math.cos(out - now));
+      const turn = pace / ring;
+      if (Math.abs(left) <= turn) b.next = next;
+      const a = Math.abs(left) <= turn ? out : now + Math.sign(left) * turn;
+      b.x = at.x + Math.cos(a) * ring;
+      b.y = at.y + Math.sin(a) * ring;
+    } else {
+      const at = country.nodes[b.next];
+      const d = Math.hypot(at.x - b.x, at.y - b.y);
+      const step = Math.min(pace, Math.max(0, d - ring));
+      b.x += ((at.x - b.x) / d) * step;
+      b.y += ((at.y - b.y) / d) * step;
+      if (d - step <= ring + 1e-6) [b.node, b.next] = [b.next, -1];
+    }
+    if (Math.hypot(b.x - fx, b.y - fy) > 1e-6) {
+      const want = Math.atan2(b.y - fy, b.x - fx);
+      b.h += Math.max(-0.15, Math.min(0.15, Math.atan2(Math.sin(want - b.h), Math.cos(want - b.h))));
+    }
+    return false;
+  }
   /** Soaks or stamps on whoever is closest, and everybody round them. */
   private strikeOut(b: Bug): void {
     const w = this.world;
@@ -414,8 +494,8 @@ export class Bugs {
     if (Math.hypot(x - b.x, y - b.y) > t.sight) return;
     b.clock = 0;
     const bite = t.id === 'engine' && w.traits.raft ? 0 : t.bite;
-    w.effect(t.id === 'mayor' || t.id === 'riot' || t.id === 'security' ? 'stomp' : 'spray', x, y);
-    if (t.id === 'mayor') Object.assign(w.city!.boot, { x, y, at: w.time });
+    w.effect(t.city === 'boss' || t.id === 'tanks' || t.id === 'riot' || t.id === 'security' ? 'stomp' : 'spray', x, y);
+    if (t.city === 'boss') Object.assign(w.city!.boot, { x, y, at: w.time });
     if (!bite) return;
     const was = w.lost;
     for (let i = 0; i < w.count; i++) if (w.exposed(i) && Math.hypot(w.x[i] - x, w.y[i] - y) < t.splash!) w.hurtAnt(i, i === prey ? bite : bite * 0.4);
@@ -427,7 +507,13 @@ export class Bugs {
     const city = w.city!;
     const pace = t.speed * dt * (b.calm < 0.5 ? 0.3 : 1);
     if (t.city !== 'team') {
-      if (this.drive(b, b.hx, b.hy, pace)) this.reroute(b);
+      if (w.country) {
+        // The Big White House never goes far. Everybody else is on their way across the country.
+        if (b.goal < 0 || this.follow(b, b.goal, pace)) {
+          const around = t.city !== 'boss' ? [...w.country.nodes.keys()] : b.node === CAPITAL ? w.country.neighbours(CAPITAL) : [CAPITAL];
+          b.goal = around[Math.floor(w.random() * around.length)];
+        }
+      } else if (this.drive(b, b.hx, b.hy, pace)) this.reroute(b);
       if (t.city === 'boss') this.strikeOut(b);
       else if (b.calm < 0.5) {
         if (!b.scared) w.effect('scream', b.x, b.y);
@@ -445,8 +531,8 @@ export class Bugs {
     if (!a) return;
     // Helicopters take the short way, and come down low now and then.
     let there: boolean;
-    if (t.id === 'copter') {
-      const [dx, dy] = [a.dx - b.x, a.dy + 12 - b.y];
+    if (t.id === 'copter' || t.id === 'duster') {
+      const [dx, dy] = [a.dx - b.x, a.dy + (w.country ? 4 : 12) - b.y];
       const d = Math.hypot(dx, dy);
       there = d < 3;
       if (!there) {
@@ -457,7 +543,8 @@ export class Bugs {
       }
       const high = there ? ((w.time + b.id * 3) % 12 < 5 ? 11 : 0.4) : a.tall + 14;
       b.lift += (Math.max(high, there ? 0 : 24) - b.lift) * Math.min(1, dt * 1.6);
-    } else there = this.drive(b, a.x + (b.id % 3) * 7 - 7, a.y + 40, pace);
+    } else if (w.country) there = this.follow(b, a.id, pace);
+    else there = this.drive(b, a.x + (b.id % 3) * 7 - 7, a.y + 40, pace);
     if (there) city.press(a, dt);
   }
 

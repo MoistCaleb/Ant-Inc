@@ -5,6 +5,7 @@ import type { World } from '../sim/world';
 import { FOOD_COLORS } from './ants';
 import { buildKitchen } from './kitchen';
 import { buildCity } from './city';
+import { buildCountry } from './country';
 import { misty } from './mist';
 import { buildPantry } from './pantry';
 import { buildStreet } from './street';
@@ -17,6 +18,7 @@ const MAX_SOURCES = 110;
 /** Rocks, grass and the House. Built once per map. */
 export function buildScenery(world: World): THREE.Group {
   if (world.region === 'kitchen') return buildKitchen(world);
+  if (world.region === 'country') return buildCountry(world);
   if (world.region === 'city') return buildCity(world);
   if (world.region === 'street') return buildStreet(world);
   if (world.region === 'pantry') return buildPantry(world);

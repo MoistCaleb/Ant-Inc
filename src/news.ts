@@ -3,6 +3,7 @@ import type { Colony } from './sim/colony';
 /** What kind of company this is by now. */
 export function stage(c: Colony): string {
   const n = c.world.count;
+  if (c.world.country) return c.world.bugs?.evicted ? 'The government' : c.world.country.votes > 150 ? 'The leading party' : 'Running for everything';
   if (c.world.city) return c.world.bugs?.evicted ? 'City Hall' : c.world.city.taken > 9 ? 'Your landlord' : 'Now leasing';
   if (c.world.region === 'street') return c.world.bugs?.evicted ? 'The only business on the block' : 'Now hiring humans';
   if (c.world.region === 'pantry') return c.ranks.size > 3 ? 'Too big to fail' : 'Head office, Pantry';
@@ -40,7 +41,18 @@ export function headline(c: Colony): string {
   const real: string[] = [];
   const n = pick(NAMES);
   const { city } = w;
-  if (city) {
+  const { country } = w;
+  if (country) {
+    const own = country.list.filter((a) => a.state === 'ours');
+    real.push('Middle of nowhere now the middle of everything', 'Eagle asked to move, moves', 'Poll: 51% of voters "did not realise the candidate was ants"', 'Government map discovered to be upside down');
+    if (own.length) real.push(`${country.votes} votes in. Experts call it "a lot of ants"`, `${pick(own).name} reports shorter queues, more antennae`);
+    if (country.approach === 'campaign') real.push('Free lunch turns out to be free, nation suspicious');
+    if (country.approval > 0.6) real.push('Queen polls ahead of soup');
+    if (country.approval < 0.4) real.push('Approval falls. Queen: "Of what?"');
+    if (own.some((a) => a.cut)) real.push('Motorists report country "comes apart in the middle"');
+    if (w.traits.candidates) real.push(`Candidate ${n} shakes six hands at once`);
+    if (country.repelled > 1) real.push(`${country.repelled} task forces sent, none posted back`);
+  } else if (city) {
     real.push('Mayor denies there are ants, while standing on one', 'Commuters praise new management: "It is quicker if they carry you"', 'Bench in park now worth nine million', 'Lift out of order, contains nest');
     if (city.taken) real.push(`Queen & Co. now holds ${city.taken} of 26 addresses, rent "due immediately"`, `${pick(city.list.filter((a) => a.state === 'ours')).name} staff told nothing will change, then carried out`);
     if (city.owns('fire')) real.push('Fire Station 9 under new management, pole "very popular"');
@@ -73,6 +85,6 @@ export function headline(c: Colony): string {
   if (c.full) real.push('Office space shortage: staff now stacked', 'Queen on housing crisis: "Dig"');
   if (c.biscuit) real.push('Biscuit market crashes into yard');
   if (!c.laying) real.push('Hiring freeze enters effect, eggs told to wait');
-  if (w.count > 100) real.push(`${n} is Employee of the Month, wins one crumb`, `Payroll reaches ${(w.count * (city ? 100 : 1)).toLocaleString()} ants, wages remain zero`);
+  if (w.count > 100) real.push(`${n} is Employee of the Month, wins one crumb`, `Payroll reaches ${(w.count * (city?.squad ?? 1)).toLocaleString()} ants, wages remain zero`);
   return Math.random() < 0.65 && real.length ? pick(real) : pick(FILLER);
 }

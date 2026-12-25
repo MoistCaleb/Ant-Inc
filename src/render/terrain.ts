@@ -135,6 +135,44 @@ const GRID = `
           float rim = length(vPlace) - (16.5 + 1.4 * sin(turn * 5.0) + 1.0 * sin(turn * 11.0 + 1.0) + speck * 1.4);
           diffuseColor.rgb = mix(diffuseColor.rgb, ground, smoothstep(-0.6, 0.6, rim));`;
 
+/** How far out to sea a point is. Negative on land. */
+function shore(x: number, z: number): number {
+  const p = REGIONS.country;
+  const wave = Math.sin(x * 0.045 + 1) * 4 + Math.sin(z * 0.06) * 4 + Math.sin((x + z) * 0.021) * 5;
+  const [dx, dz] = [Math.abs(x) - p.east - 13, Math.abs(z) - p.south - 13];
+  return Math.max(dx, dz, Math.max(dx, -60) + Math.max(dz, -60) + 34) + wave * 0.6;
+}
+
+/** A whole country: farmland in the middle, desert in the south-west, snow in the north, sea all round. */
+const MAP = `
+          float speck = fract(sin(dot(floor(vPlace * 1.4), vec2(12.99, 78.23))) * 43758.5);
+          float wave = sin(vPlace.x * 0.045 + 1.0) * 4.0 + sin(vPlace.y * 0.06) * 4.0 + sin((vPlace.x + vPlace.y) * 0.021) * 5.0;
+          vec2 rim2 = abs(vPlace) - vec2(${n1(REGIONS.country.east + 13)}, ${n1(REGIONS.country.south + 13)});
+          float sea = max(max(rim2.x, rim2.y), max(rim2.x, -60.0) + max(rim2.y, -60.0) + 34.0) + wave * 0.6;
+          float blur = sin(vPlace.x * 0.031 + sin(vPlace.y * 0.05)) * 22.0 + sin(vPlace.y * 0.043 + 2.0) * 14.0;
+          vec3 land = mix(vec3(0.36, 0.55, 0.20), vec3(0.42, 0.61, 0.24), step(0.5, fract((vPlace.x + vPlace.y * 0.3) / 34.0)));
+          // Fields, each its own colour, ploughed its own way.
+          vec2 plot = floor(vPlace / vec2(17.0, 13.0));
+          float crop = fract(sin(dot(plot, vec2(41.3, 289.1))) * 43758.5);
+          vec2 in2 = fract(vPlace / vec2(17.0, 13.0)) * vec2(17.0, 13.0);
+          vec3 field = crop < 0.3 ? vec3(0.83, 0.68, 0.24) : crop < 0.55 ? vec3(0.62, 0.66, 0.22) : crop < 0.75 ? vec3(0.44, 0.56, 0.19) : vec3(0.60, 0.42, 0.22);
+          field *= 0.95 + 0.07 * step(0.5, fract((crop > 0.5 ? in2.x : in2.y) / 1.7));
+          field = mix(vec3(0.30, 0.45, 0.16), field, smoothstep(0.25, 0.5, min(min(in2.x, 17.0 - in2.x), min(in2.y, 13.0 - in2.y))));
+          land = mix(land, field, 1.0 - smoothstep(88.0, 92.0, length(vPlace * vec2(0.8, 1.0)) + blur * 0.5));
+          float dry = smoothstep(-4.0, 4.0, min(-vPlace.x - 95.0, vPlace.y - 5.0) + blur * 0.6);
+          vec3 sand = mix(vec3(0.85, 0.60, 0.36), vec3(0.78, 0.50, 0.29), 0.5 + 0.5 * sin(vPlace.y * 0.35 + sin(vPlace.x * 0.06) * 3.0));
+          land = mix(land, sand, dry);
+          float snow = smoothstep(-3.0, 3.0, -vPlace.y - 152.0 + blur * 0.7);
+          land = mix(land, vec3(0.93, 0.95, 0.97), snow);
+          land *= 0.95 + speck * 0.08;
+          land = mix(land, vec3(0.90, 0.80, 0.56), smoothstep(-7.0, -5.5, sea));
+          vec3 water = mix(vec3(0.42, 0.75, 0.82), vec3(0.18, 0.49, 0.65), smoothstep(1.0, 16.0, sea));
+          water = mix(vec3(0.96), water, smoothstep(0.6, 1.4, sea));
+          land = mix(land, water, smoothstep(-0.4, 0.4, sea));
+          float turn = atan(vPlace.y, vPlace.x);
+          float rim = length(vPlace) - (13.5 + 1.2 * sin(turn * 5.0) + 0.9 * sin(turn * 11.0 + 1.0) + speck);
+          diffuseColor.rgb = mix(diffuseColor.rgb, land, smoothstep(-0.6, 0.6, rim));`;
+
 export class Terrain {
   readonly mesh: THREE.Mesh;
   private readonly data: Uint8Array;
@@ -179,7 +217,7 @@ export class Terrain {
         const bald = THREE.MathUtils.smoothstep(Math.sin(x * 0.043 + 1) * Math.sin(z * 0.037 + 2) + Math.sin((x - z) * 0.021) * 0.5, 0.45, 0.8);
         const green = THREE.MathUtils.smoothstep(edge, 104, 120) * (1 - bald * 0.85);
         // Past the back door the floor stops.
-        pos.push(x, groundHeight(x, z) - (indoors && z > REGIONS[region].south + 9 ? 3 : 0), z);
+        pos.push(x, groundHeight(x, z) - (region === 'country' ? THREE.MathUtils.smoothstep(shore(x, z), -2, 14) * 5 : indoors && z > REGIONS[region].south + 9 ? 3 : 0), z);
         uv.push(u, v);
         c.copy(dirt[Math.floor(hash(i, j) * 3)]);
         c.lerp(dug, 0.75 * Math.exp(-Math.pow(Math.max(0, Math.hypot(x, z) - 4) / 5, 2)));
@@ -214,7 +252,7 @@ export class Terrain {
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
-          ${region === 'city' ? GRID : region === 'street' ? TARMAC : region === 'pantry' ? BOARDS : indoors ? TILES : `// Paving, with gaps.
+          ${region === 'country' ? MAP : region === 'city' ? GRID : region === 'street' ? TARMAC : region === 'pantry' ? BOARDS : indoors ? TILES : `// Paving, with gaps.
           vec2 edge = vec2(${CFG.patio.x.toFixed(1)} - abs(vPlace.x), min(vPlace.y - ${(CFG.patio.from - 40).toFixed(1)}, ${CFG.patio.to.toFixed(1)} - vPlace.y));
           if (min(edge.x, edge.y) > 0.0) {
             vec2 slab = vec2(vPlace.x + 14.0 * mod(floor((vPlace.y + 400.0) / 28.0), 2.0), vPlace.y + 400.0) / 28.0;

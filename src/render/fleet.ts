@@ -78,3 +78,63 @@ export function crane(): THREE.BufferGeometry[] {
   out.push(...mini(0, 0, '#1b2435', '#d8d2c8', 0).map((g) => g.scale(2, 2, 2).translate(-4, top, -4)), part(new THREE.BoxGeometry(0.3, 3.4, 0.7).rotateX(0.6).translate(-3, top + 3.4, -4), col('#c4262e')), box(12, 3, 0.4, -4, 7, 7.7, '#ffffff'), box(10.6, 0.7, 0.5, -4, 7.5, 7.75, '#c4262e'), box(8, 0.5, 0.5, -4, 6.4, 7.75, '#1b3876'));
   return out;
 }
+
+/** Two weeks, four people, one bathroom. */
+export function holiday(): THREE.BufferGeometry[] {
+  return [
+    box(10, 4.6, 4.4, -1, 3.7, 0, '#f4efe4'), box(3, 2.6, 4.2, 5.4, 2.7, 0, '#f4efe4'), box(4, 1.6, 4.4, 4, 5.4, 0, '#f4efe4'), box(0.3, 1.6, 3.6, 6.95, 3.6, 0, '#28353f'), box(10.1, 0.7, 4.5, -1, 2.8, 0, '#d8891f'), box(10.1, 0.4, 4.5, -1, 2.1, 0, '#8a4a24'),
+    ...[-4, -1, 2].flatMap((x) => [-1, 1].map((s) => box(1.8, 1.3, 0.2, x, 4.6, s * 2.2, '#5a8ca3'))), box(5, 1.2, 1.4, -2, 6.6, 0.8, '#57c7e8'), box(3, 1, 1.6, -3, 6.5, -1.2, '#c4262e'),
+    ...[-4, 4.6].flatMap((x) => [wheel(x, 2), wheel(x, -2)]), ...[-1, 1].map((s) => part(new THREE.TorusGeometry(0.8, 0.12, 5, 10).rotateY(Math.PI / 2).translate(-6.3, 3.4, s), col('#17181b'))),
+  ];
+}
+
+export function rig(): THREE.BufferGeometry[] {
+  return [
+    box(16, 6, 4.6, -4, 5, 0, '#e9ecee'), box(16.1, 1.6, 4.7, -4, 4.4, 0, '#c4262e'), box(4, 5, 4.4, 7, 4.2, 0, '#1f4e8c'), box(3.4, 2.6, 4, 10.4, 3, 0, '#1f4e8c'), box(0.3, 1.8, 3.8, 9.05, 5.4, 0, '#28353f'), box(0.4, 2, 3.4, 12.2, 2.8, 0, '#d9dee2'),
+    ...[-1, 1].map((s) => part(new THREE.CylinderGeometry(0.3, 0.3, 6, 7).translate(5.2, 6, s * 2), col('#d9dee2'))), ...[-10, -7.6, 5, 7.2, 10.6].flatMap((x) => [wheel(x, 2), wheel(x, -2)]),
+  ];
+}
+
+export function convoy(): THREE.BufferGeometry[] {
+  const lorry = (x: number) => [
+    box(6, 1, 4, x, 2, 0, '#4a5a2c'), part(new THREE.CylinderGeometry(2.1, 2.1, 6, 8, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).translate(x, 2.6, 0), col('#66743f')), box(2.6, 3, 3.8, x + 4.4, 3, 0, '#4a5a2c'), box(0.2, 1.2, 3.2, x + 5.75, 3.8, 0, '#28353f'), box(1, 0.1, 1, x + 4.4, 4.6, 0, '#ffffff'),
+    ...[-2, 1, 4.6].flatMap((k) => [wheel(x + k, 1.9), wheel(x + k, -1.9)]),
+  ];
+  const out = [...lorry(-9), ...lorry(1)];
+  for (let k = 0; k < 6; k++) out.push(...mini(10 + Math.floor(k / 3) * 1.8, ((k % 3) - 1) * 1.8, '#59663a', '#454f2c', k));
+  return out;
+}
+
+export function tanks(): THREE.BufferGeometry[] {
+  const tank = (x: number, z: number) => [
+    box(8, 1.8, 3.2, x, 2.4, z, '#66694a'), ...[-1, 1].flatMap((s) => [box(8.6, 1.8, 1.2, x, 1, z + s * 2, '#26292d'), box(8.8, 0.4, 1.4, x, 2.1, z + s * 2, '#59663a')]), part(new THREE.CylinderGeometry(1.5, 1.9, 1.6, 8).translate(x - 0.6, 4, z), col('#59663a')),
+    part(stick(new THREE.Vector3(x + 0.6, 4.2, z), new THREE.Vector3(x + 7, 4.8, z), 0.32), col('#454f2c')), box(0.8, 0.1, 0.8, x - 0.6, 4.9, z, '#ffffff'),
+  ];
+  return [...tank(4, 0), ...tank(-6, -4), ...tank(-6, 4)];
+}
+
+export function duster(): THREE.BufferGeometry[] {
+  return [
+    part(new THREE.CylinderGeometry(1.3, 0.5, 10, 8).rotateZ(-Math.PI / 2).translate(-1, 3, 0), col('#ffc81f')), box(2.4, 0.3, 15, 1, 2, 0, '#ffc81f'), box(2.4, 0.3, 15, 1.4, 5.4, 0, '#ffc81f'), ...[-5, 5].flatMap((z) => [0.4, 1.8].map((x) => box(0.2, 3.4, 0.2, x, 3.7, z, '#5b3a24'))),
+    box(1.8, 0.2, 5, -5.4, 3.2, 0, '#c4262e'), box(1.6, 2, 0.2, -5.6, 4.2, 0, '#c4262e'), part(new THREE.IcosahedronGeometry(0.8, 0).translate(-0.6, 4.6, 0), col('#e0a880')), part(new THREE.IcosahedronGeometry(0.85, 0).scale(1, 0.6, 1).translate(-0.7, 5, 0), col('#6d4a2c')),
+    part(new THREE.CylinderGeometry(1.5, 1.3, 1.2, 8).rotateZ(-Math.PI / 2).translate(4.2, 3, 0), col('#4b4f57')), box(0.15, 5.4, 0.6, 5, 3, 0, '#2a211c'), box(0.15, 0.6, 5.4, 5, 3, 0, '#2a211c'), ...[-1, 1].flatMap((s) => [wheel(1.6, s * 1.6, 0.8), box(0.2, 1.6, 0.2, 1.6, 1.4, s * 1.4, '#33383d')]),
+    ...[-6, -3, 3, 6].map((z) => box(0.5, 0.6, 0.5, 0, 1.6, z, '#5b9440')),
+  ];
+}
+
+/** The most famous house in the country, with tracks fitted. The stamp hangs from it separately. */
+export function house(): THREE.BufferGeometry[] {
+  const out: THREE.BufferGeometry[] = [box(22, 1.4, 20, 0, 5, 0, '#cfc6b0'), box(14, 8, 18, -1, 9.6, 0, '#ffffff'), box(15, 0.8, 19, -1, 14, 0, '#fbf6e8'), box(6, 0.8, 9, 7.6, 14, 0, '#fbf6e8'), box(12, 1.4, 14, -1, 15, 0, '#8b9197')];
+  for (const s of [-1, 1]) {
+    out.push(box(26, 4.4, 4.4, 0, 2.2, s * 8, '#26292d'));
+    for (let k = 0; k < 10; k++) out.push(box(1.2, 4.9, 4.8, -11.7 + k * 2.6, 2.2, s * 8, '#3a3f45'));
+  }
+  // Pillars, a pediment, rows of windows, a lawn chair and somebody shouting from the roof.
+  for (let k = 0; k < 5; k++) out.push(part(new THREE.CylinderGeometry(0.5, 0.55, 8, 8).translate(9.8, 9.6, (k - 2) * 2), col('#ffffff')));
+  out.push(part(new THREE.CylinderGeometry(5.4, 5.4, 5, 3).rotateX(Math.PI / 2).rotateY(Math.PI / 2).scale(1, 0.42, 1).translate(7.8, 15.6, 0), col('#ffffff')));
+  for (const y of [8, 11.6]) for (const z of [-7, -5, 5, 7]) out.push(box(0.2, 1.9, 1.1, 6.1, y, z, '#4a6f86'));
+  for (const y of [8, 11.6]) for (const x of [-6, -3, 0, 3]) for (const s of [-1, 1]) out.push(box(1.1, 1.9, 0.2, x, y, s * 9.1, '#4a6f86'));
+  out.push(part(stick(new THREE.Vector3(-4, 15, 0), new THREE.Vector3(22, 44, 0), 0.8), col('#d9911a')), part(stick(new THREE.Vector3(-8, 15, 0), new THREE.Vector3(-8, 26, 0), 0.24), col('#e9ecee')), box(0.2, 1, 5, -8, 25, 2.6, '#1b3876'), box(0.2, 1, 5, -8, 24, 2.6, '#ffffff'), box(0.2, 1, 5, -8, 23, 2.6, '#c4262e'));
+  out.push(...mini(0, 0, '#1b2435', '#d8d2c8', 0).map((g) => g.scale(1.8, 1.8, 1.8).translate(3, 15.6, 4)), box(0.3, 3, 0.7, 3.5, 18.6, 4, '#1b3876'));
+  return out;
+}

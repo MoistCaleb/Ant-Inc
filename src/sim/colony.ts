@@ -1,21 +1,22 @@
 import { packBits, unpackBits } from './pack';
 import {
-  NECK, SCAFFOLD, SIZE, CARRY, DIG, LAY, POWER, RANKS, SMELL, SPEED, TRAITS, VALUE, type RankId, type TraitId,
+  HONEY, NECK, SCAFFOLD, SIZE, CARRY, DIG, LAY, POWER, RANKS, SMELL, SPEED, TRAITS, VALUE, type RankId, type TraitId,
 } from './abilities';
 import type { Bugs } from './bugs';
 import { CFG, type RegionId, REGIONS } from './config';
-import { ADDED_IN_3, BEATS, BISCUIT_CHUNKS, beatIndex, introducedBy, type Beat, type Weather } from './story';
+import { ADDED_IN_3, BEATS, BISCUIT_CHUNKS, beatIndex, introducedBy, type Beat, type Door, type Weather } from './story';
 import { WAR, type War } from './war';
 import { World, type Source, type Crew } from './world';
 
 export const EGG_COST = 3;
 /** What a squad brings home, in single ants' loads. */
-const HAUL = 60;
+const HAUL = { city: 60, country: 400 };
 /** What it costs to move head office into each place. */
-export const MOVE_COST = { kitchen: 300000, pantry: 1500000, street: 12000000, city: 120000000 };
-const DOORS = { move: 'kitchen', enter: 'pantry', outside: 'street', commute: 'city' } as const;
+export const MOVE_COST = { kitchen: 300000, pantry: 1500000, street: 12000000, city: 120000000, country: 1000000000 };
+const DOORS = { move: 'kitchen', enter: 'pantry', outside: 'street', commute: 'city', nationwide: 'country' } as const satisfies Record<Door, RegionId>;
+export const isDoor = (offer: Beat['offer']): offer is Door => typeof offer === 'string' && offer !== 'digging';
 /** Who runs each place, and when they turn up. */
-const BOSS: Record<RegionId, string> = { yard: 'landlord', kitchen: 'automation', pantry: 'chairman', street: 'agency', city: 'mayor' };
+const BOSS: Record<RegionId, string> = { yard: 'landlord', kitchen: 'automation', pantry: 'chairman', street: 'agency', city: 'mayor', country: 'president' };
 /** Share of the old income that a place still sends after head office has left it. */
 const DIVIDEND = 0.3;
 export const HATCH_SECONDS = 14;
@@ -62,6 +63,9 @@ export interface Save {
   /** One number per address in the City, and response teams seen off. */
   city?: number[];
   repelled?: number;
+  /** In the country: how well liked we are, and whether we knock or push. */
+  approval?: number;
+  campaign?: boolean;
   /** Trails, worn paths, and where every ant was and what it was doing. */
   crew: Crew;
   bugs: { kills: number; eaten: number; evicted: boolean; depot: number; surveys: number };
@@ -88,7 +92,7 @@ export class Colony {
   laying = true;
   /** Seconds until each egg hatches, oldest first. */
   eggs: number[] = [];
-  readonly ranks: Record<RankId, number> = { jaws: 0, stride: 0, queen: 0, dig: 0, antennae: 0, soldier: 0, size: 0, neck: 0, scaffold: 0 };
+  readonly ranks: Record<RankId, number> = { jaws: 0, stride: 0, queen: 0, dig: 0, antennae: 0, soldier: 0, size: 0, neck: 0, scaffold: 0, honeydew: 0 };
   readonly traits = new Set<TraitId>();
   crumbs = CRUMB_CHARGES;
   private crumbClock = 0;
@@ -164,14 +168,14 @@ export class Colony {
     return this.biscuit ? Math.ceil((this.biscuit.amount / this.biscuitFull) * BISCUIT_CHUNKS) : BISCUIT_CHUNKS;
   }
   /** Things are on offer from the beat that introduces them. */
-  unlocked(id: RankId | TraitId | 'digging' | 'move' | 'enter' | 'outside' | 'commute'): boolean {
+  unlocked(id: RankId | TraitId | 'digging' | Door): boolean {
     const at = introducedBy(id);
     return this.chapter > at || (this.chapter === at && this.offered);
   }
   private taken(b: Beat): boolean {
     if (!b.offer) return true;
     if (b.offer === 'digging') return this.housing > 0;
-    if (b.offer === 'move' || b.offer === 'enter' || b.offer === 'outside' || b.offer === 'commute') return this.world.region === DOORS[b.offer];
+    if (isDoor(b.offer)) return this.world.region === DOORS[b.offer];
     return 'rank' in b.offer ? this.ranks[b.offer.rank] > 0 : this.traits.has(b.offer.trait);
   }
 
@@ -212,7 +216,7 @@ export class Colony {
     if (b.id === 'rivals') this.openWar();
     if (b.id === 'headhunters') this.openYard();
     if (b.id === BOSS[this.world.region]) this.openYard().openBoss();
-    if (b.id === 'notice' && this.world.city) this.world.city.alarm = true;
+    if ((b.id === 'notice' || b.id === 'address') && this.world.city) this.world.city.alarm = true;
     if (b.id === 'human' || b.id === 'paw') this.world.startHuman();
     // The arm is attached to somebody, and now all of it is here.
     if (b.id === 'chairman') this.world.human = undefined;
@@ -227,7 +231,7 @@ export class Colony {
   }
 
   /** Everyone packs up and goes under the next door. The old place becomes a division that sends money. */
-  move(door: keyof typeof DOORS = 'move'): boolean {
+  move(door: Door = 'move'): boolean {
     const to = DOORS[door];
     const b = this.beat;
     if (!this.offered || b?.offer !== door || this.world.region === to || this.food < MOVE_COST[to]) return false;
@@ -343,9 +347,13 @@ export class Colony {
     t.propaganda = this.traits.has('propaganda');
     t.size = SIZE(this.ranks.size);
     t.neck = NECK(this.ranks.neck);
-    t.squad = this.world.city ? HAUL : 1;
+    t.squad = this.world.country ? HAUL.country : this.world.city ? HAUL.city : 1;
     t.scaffold = SCAFFOLD(this.ranks.scaffold);
     t.shorts = this.traits.has('shorts');
+    t.honey = HONEY(this.ranks.honeydew);
+    t.quorum = this.traits.has('quorum');
+    t.candidates = this.traits.has('candidates');
+    t.stitched = this.traits.has('stitched');
     t.budding = this.traits.has('budding');
     if (t.budding) this.world.city?.branchOut();
     t.sting = this.traits.has('sting') ? 2 : 1;
@@ -387,6 +395,11 @@ export class Colony {
     this.food += f;
     this.earned += f;
     this.soil += s;
+    if (w.country) {
+      this.food = Math.max(0, this.food - w.country.bill);
+      w.country.bill = 0;
+      w.country.purse = this.food;
+    }
     // Loot won back is not new income.
     if (this.war) this.food += this.war.takeBack();
     // Smoothed over roughly ten seconds.
@@ -438,7 +451,7 @@ export class Colony {
       biscuit: this.biscuitGone ? 0 : this.biscuit ? this.biscuit.amount / this.biscuitFull : 1,
       soldiers: this.soldiers,
       region: this.world.region, dividend: this.dividend, before: this.before, walks: this.world.traffic?.stopped ?? this.world.human?.walks ?? 0,
-      city: this.world.city?.pack(), repelled: this.world.city?.repelled,
+      city: this.world.city?.pack(), repelled: this.world.city?.repelled, approval: this.world.country?.approval, campaign: this.world.country && this.world.country.approach === 'campaign',
       known: packBits(this.world.known),
       larder: this.world.larder,
       crew: this.world.packCrew(),
@@ -460,16 +473,16 @@ export class Colony {
     const num = (v: unknown, lo: number, hi: number, or: number) =>
       typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : or;
     const c = new Colony(Math.floor(num(d.seed, 1, 2 ** 31, 7)), Math.floor(num(d.ants, 1, CFG.maxAnts, 1)), typeof d.region === 'string' && Object.hasOwn(REGIONS, d.region) ? d.region : 'yard');
-    c.dividend = num(d.dividend, 0, 1e9, 0);
-    c.before = num(d.before, 0, 1e15, 0);
-    c.food = num(d.food, 0, 1e15, 0);
+    c.dividend = num(d.dividend, 0, 1e13, 0);
+    c.before = num(d.before, 0, 1e18, 0);
+    c.food = num(d.food, 0, 1e18, 0);
     c.soil = num(d.soil, 0, 1e15, 0);
-    c.earned = num(d.earned, 0, 1e15, 0);
+    c.earned = num(d.earned, 0, 1e18, 0);
     c.housing = Math.floor(num(d.housing, 0, 30, 0));
     c.diggers = num(d.diggers, 0, 0.8, 0);
     c.laying = d.laying !== false;
-    c.foodRate = num(d.foodRate, 0, 1e9, 0);
-    c.soilRate = num(d.soilRate, 0, 1e9, 0);
+    c.foodRate = num(d.foodRate, 0, 1e13, 0);
+    c.soilRate = num(d.soilRate, 0, 1e13, 0);
     c.played = num(d.played, 0, 1e12, 0);
     for (const r of RANKS) c.ranks[r.id] = Math.floor(num(d.ranks?.[r.id], 0, r.max, 0));
     for (const t of TRAITS) if (Array.isArray(d.traits) && d.traits.includes(t.id)) c.traits.add(t.id);
@@ -491,9 +504,13 @@ export class Colony {
       c.world.startTraffic(Math.floor(num(d.walks, 0, 1e9, 0)));
     }
     if (c.world.city) {
-      c.chapter = Math.max(c.chapter, beatIndex('commute'));
+      c.chapter = Math.max(c.chapter, beatIndex(c.world.country ? 'nationwide' : 'commute'));
       c.world.city.unpack(d.city);
       c.world.city.repelled = Math.floor(num(d.repelled, 0, 1e9, 0));
+      if (c.world.country) {
+        c.world.country.approval = num(d.approval, 0, 1, 0.6);
+        c.world.country.approach = d.campaign === true ? 'campaign' : 'march';
+      }
     }
     const rivals = beatIndex('rivals');
     const yard = c.world.region === 'yard';
@@ -513,7 +530,7 @@ export class Colony {
     c.world.surveys = Math.floor(num(d.bugs?.surveys, 0, 1e9, 0));
     c.world.lost = Math.floor(num(d.war?.lost, 0, 1e9, 0));
     const past = (id: string) => c.chapter > beatIndex(id) || (c.chapter === beatIndex(id) && c.offered);
-    if (c.world.city) c.world.city.alarm = past('notice');
+    if (c.world.city) c.world.city.alarm = past(c.world.country ? 'address' : 'notice');
     if (past('headhunters')) {
       const bugs = c.openYard();
       bugs.kills = Math.floor(num(d.bugs?.kills, 0, 1e9, 0));
@@ -537,8 +554,9 @@ export class Colony {
   /** Pays out time spent away. Returns what was earned. */
   awayFor(seconds: number): { seconds: number; food: number; soil: number } {
     const s = Math.max(0, Math.min(OFFLINE_CAP, Number.isFinite(seconds) ? seconds : 0));
-    const food = this.foodRate * s * OFFLINE_SHARE;
-    const soil = this.soilRate * s * OFFLINE_SHARE;
+    const share = this.traits.has('larder') ? 1 : OFFLINE_SHARE;
+    const food = this.foodRate * s * share;
+    const soil = this.soilRate * s * share;
     this.food += food;
     this.earned += food;
     this.soil += soil;

@@ -1,7 +1,7 @@
 import './style.css';
 import { RANKS, TRAITS, type RankId, type TraitId } from './sim/abilities';
-import { Colony, EGG_COST, MOVE_COST } from './sim/colony';
-import { CFG, CITY } from './sim/config';
+import { Colony, EGG_COST, isDoor, MOVE_COST } from './sim/colony';
+import { CFG, COUNTRY } from './sim/config';
 import type { Address } from './sim/city';
 import { State } from './sim/world';
 import { BEATS, introducedBy, type Beat } from './sim/story';
@@ -98,7 +98,7 @@ function boot(): void {
       openDept('');
       view.load(c);
       view.resetCamera();
-      say(c.world.city ? 'Welcome to the City. One ant on screen is now a squad of 100.' : c.world.region === 'street' ? 'Welcome to the Street. Lunch has legs out here.' : c.world.region === 'pantry' ? 'Welcome to the pantry. Something smells of vanilla.' : 'Welcome to the kitchen. Mind the gap.', 7000);
+      say(c.world.country ? 'Welcome to Antmerica. One ant on screen is now 100,000 of us.' : c.world.city ? 'Welcome to the City. One ant on screen is now a squad of 100.' : c.world.region === 'street' ? 'Welcome to the Street. Lunch has legs out here.' : c.world.region === 'pantry' ? 'Welcome to the pantry. Something smells of vanilla.' : 'Welcome to the kitchen. Mind the gap.', 7000);
     };
     closeMemo();
     openDept('');
@@ -138,9 +138,21 @@ function boot(): void {
     return { t, el };
   });
   /** What taking an address is good for, besides rent. */
-  const PERKS: Partial<Record<Address['trade'], string>> = { fire: 'No more fire engines', police: 'No more riot squads', tv: 'No more helicopter', exchange: 'Doubles all rent' };
+  const PERKS: Partial<Record<Address['trade'], string>> = { fire: 'No more fire engines', police: 'No more riot squads', tv: 'No more helicopter', exchange: 'Doubles all rent', farm: 'Campaigns at half price', fort: 'No more tanks', air: 'No more crop dusters' };
+  const perk = (a: Address) => (colony.world.country ? (a.trade === 'tv' ? 'Everyone likes us more' : a.trade === 'exchange' ? 'All tax up by half' : PERKS[a.trade]) : PERKS[a.trade]);
+  const w0 = (n: number) => (n ? `half, ${fmt(n)} a second` : 'nothing');
+  /** How far along an address is, for its bar. */
+  const left = (a: Address) => (a.threat ? a.hold : a.state === 'open' ? colony.world.city!.inside(a) : colony.world.country?.approach === 'campaign' || (a.poll > 0.02 && a.doorLeft > a.door * 0.98) ? a.poll / colony.world.country!.quorum : a.state === 'ours' ? 1 : a.doorLeft / a.door);
   const lots = new Map<number, HTMLButtonElement>();
   const send = (a: Address) => {
+    const { country } = colony.world;
+    if (country) {
+      if (a.state === 'ours') return say(a.cut ? `${a.name} is ours, but no road of ours reaches it, so it pays ${w0(country.pays(a))}.` : `${a.name} is ours. ${a.votes} votes, ${fmt(country.pays(a))} food a second.`);
+      if (!country.pick(a)) return say(`No road of ours goes to ${a.name} yet. Take somewhere next to it first.`);
+      say(`${country.approach === 'march' ? 'Marching on' : 'Campaigning in'} ${a.name}: ${a.votes} votes${perk(a) ? `. ${perk(a)}` : ''}.`);
+      paint();
+      return;
+    }
     if (a.state === 'ours') return say(`${a.name} is ours. It pays ${fmt(a.rent)} food a second.`);
     colony.world.city!.pick(a);
     say(`Squads sent to ${a.name}. ${PERKS[a.trade] ?? `Rent ${fmt(a.rent)} a second`}.`);
@@ -161,8 +173,12 @@ function boot(): void {
     const [name, note, bar] = el.children as unknown as HTMLElement[];
     const { city } = colony.world;
     name.textContent = a.name;
-    note.textContent = a.threat ? 'Being taken back' : `${a.state === 'open' ? 'Doors open, emptying' : city!.target === a ? 'Squads at the door' : 'Locked'}. ${PERKS[a.trade] ?? `Rent ${fmt(a.rent)}/s`}`;
-    bar.style.setProperty('--p', String(a.threat ? a.hold : a.state === 'open' ? city!.inside(a) : a.doorLeft / a.door));
+    const { country } = colony.world;
+    if (country) {
+      const here = city!.target === a;
+      note.textContent = a.threat ? 'Being taken back' : a.cut ? `Cut off. Pays ${w0(country.pays(a))}` : `${a.votes} votes. ${a.state === 'open' ? 'Gates open, emptying' : !country.reachable(a) ? 'No road of ours yet' : here ? (country.approach === 'march' ? 'Marching on it' : `Campaigning, ${Math.floor((a.poll / country.quorum) * 100)}% there`) : a.poll > 0.02 ? `${Math.floor((a.poll / country.quorum) * 100)}% won over` : `${fmt(a.rent)}/s`}${perk(a) ? `. ${perk(a)}` : ''}`;
+    } else note.textContent = a.threat ? 'Being taken back' : `${a.state === 'open' ? 'Doors open, emptying' : city!.target === a ? 'Squads at the door' : 'Locked'}. ${PERKS[a.trade] ?? `Rent ${fmt(a.rent)}/s`}`;
+    bar.style.setProperty('--p', String(left(a)));
     el.setAttribute('aria-pressed', String(city!.target === a));
     return el;
   };
@@ -171,12 +187,26 @@ function boot(): void {
     $('chartedOf').textContent = `of the ${w.place.name} charted`;
     $('yardName').textContent = w.place.name[0].toUpperCase() + w.place.name.slice(1);
     $('dividend').hidden = !colony.dividend;
-    $('dividend').textContent = `${w.city ? 'The Street, the House and the yard send' : w.region === 'street' ? 'Everything indoors, and the yard, sends' : w.region === 'pantry' ? 'The yard and the kitchen send' : "Linda's yard division sends"} ${fmt(colony.dividend)} food every second.`;
+    $('dividend').textContent = `${w.country ? 'The City, the Street, the House and the yard send' : w.city ? 'The Street, the House and the yard send' : w.region === 'street' ? 'Everything indoors, and the yard, sends' : w.region === 'pantry' ? 'The yard and the kitchen send' : "Linda's yard division sends"} ${fmt(colony.dividend)} food every second.`;
     $('charted').textContent = `${Math.floor(w.explored * 100)}%`;
-    $('surveyNews').textContent = w.survey ? 'A survey party is out in the mist.' : w.city ? 'Tap any misty ground to send a survey party. Tap a building to send the squads there.' : w.region === 'street' ? 'Tap any misty ground to send a survey party. Staff only chase humans on ground they know.' : 'Tap any misty ground to send a survey party. Food never grows back, and the big piles are far out.';
+    $('surveyNews').textContent = w.survey ? 'A survey party is out in the mist.' : w.country ? 'Tap any misty ground to send a survey party. Tap a city to go there next.' : w.city ? 'Tap any misty ground to send a survey party. Tap a building to send the squads there.' : w.region === 'street' ? 'Tap any misty ground to send a survey party. Staff only chase humans on ground they know.' : 'Tap any misty ground to send a survey party. Food never grows back, and the big piles are far out.';
     const { bugs, strike, city } = w;
     $('holdings').hidden = !city;
-    if (city) {
+    const { country } = w;
+    $('approach').hidden = !country;
+    if (country) {
+      press($('marchOn'), country.approach === 'march');
+      press($('campaign'), country.approach === 'campaign');
+      $('held').textContent = String(country.votes);
+      $('heldOf').textContent = `votes of 538. ${COUNTRY.win} wins`;
+      const cut = country.list.filter((a) => a.cut).length;
+      const at = country.target;
+      $('rent').textContent = `Tax: ${fmt(country.rent)} food every second. ${Math.round(country.approval * 100)}% of the country likes us. ${country.approach === 'march' ? 'Marching is quick and pays loot, but people get angry and the government hurries.' : `Campaigning costs food${at ? `, ${fmt(country.lunch(at))} for ${at.name}` : ''}, but the city pays in full and people like it.`}${cut ? ` ${cut} cut off.` : ''}`;
+      const show = country.list.filter((a) => w.isKnown(a.dx, a.dy) && (a.state !== 'ours' || a.threat || a.cut));
+      const rank = (a: Address) => (a.threat ? 0 : a === at ? 1 : a.cut ? 2 : country.reachable(a) ? 3 : 4);
+      fill($('addresses'), show.sort((a, b) => rank(a) - rank(b) || b.votes - a.votes).map((a) => lot(a)));
+    } else if (city) {
+      $('heldOf').textContent = 'of 26 addresses held';
       $('held').textContent = String(city.taken);
       $('rent').textContent = `Rent: ${fmt(city.rent)} food every second.${city.owns('exchange') ? ' Doubled by the Stock Exchange.' : ''}`;
       const open = city.list.filter((a) => w.isKnown(a.dx, a.dy) && (a.state !== 'ours' || a.threat));
@@ -184,13 +214,22 @@ function boot(): void {
     }
     $('strikeNews').textContent = strike
       ? `Strike team is after ${strike.type.boss ? strike.type.name : strike.type.name.replace(/^The |^/, 'the ')}: ${Math.max(0, Math.ceil((strike.hp / strike.max) * 100))}% left.`
-      : bugs && city ? `Tap a crowd, a bus or a response team to send a strike team. ${fmt(city.repelled)} response teams seen off.` : bugs && w.region === 'street' ? `Tap a human to send a strike team. ${fmt(bugs.kills)} acquired, ${fmt(bugs.escaped)} got indoors, ${fmt(w.traffic?.stopped ?? 0)} cars stopped.` : bugs ? `Tap a bug to send a strike team. ${fmt(bugs.kills)} brought down, ${fmt(bugs.eaten)} staff eaten.` : '';
+      : bugs && country ? `Tap a lorry, a holiday or a task force to send a strike team. ${fmt(country.repelled)} task forces seen off.` : bugs && city ? `Tap a crowd, a bus or a response team to send a strike team. ${fmt(city.repelled)} response teams seen off.` : bugs && w.region === 'street' ? `Tap a human to send a strike team. ${fmt(bugs.kills)} acquired, ${fmt(bugs.escaped)} got indoors, ${fmt(w.traffic?.stopped ?? 0)} cars stopped.` : bugs ? `Tap a bug to send a strike team. ${fmt(bugs.kills)} brought down, ${fmt(bugs.eaten)} staff eaten.` : '';
     $('callOff').hidden = !strike;
     const met = wanted.filter((k) => bugs?.met.has(k.t.id) || bugs?.evicted && k.t.boss && (k.t.region ?? 'yard') === w.region || bugs?.list.some((b) => b.type === k.t));
     $('wantedTitle').hidden = !met.length;
-    $('wantedTitle').textContent = w.city ? 'Out on the street' : w.region === 'street' ? 'Acquisition targets' : 'Known competitors';
+    $('wantedTitle').textContent = country ? 'On the road' : w.city ? 'Out on the street' : w.region === 'street' ? 'Acquisition targets' : 'Known competitors';
     fill($('wanted'), met.map((k) => k.el));
   };
+  for (const [id, way] of [['marchOn', 'march'], ['campaign', 'campaign']] as const)
+    $(id).addEventListener('click', () => {
+      const { country } = colony.world;
+      if (!country) return;
+      country.approach = way;
+      const a = country.target;
+      say(way === 'march' ? `Marching. ${a ? `${a.name} pays up at once, and half` : 'Cities pay half'} until it calms down.` : `Campaigning. Free lunch${a ? ` for ${a.name} costs ${fmt(country.lunch(a))} food` : ''}.`);
+      paint();
+    });
   $('callOff').addEventListener('click', () => {
     colony.world.callOffStrike();
     paint();
@@ -204,6 +243,8 @@ function boot(): void {
       return { name: 'Move indoors', fact: 'Whole ant colonies move house, carrying their eggs and young. Some species do it several times a year.', effect: 'Everyone moves into the kitchen. The yard keeps running and sends you a share for good.', cost: MOVE_COST.kitchen, buy: () => colony.move('move'), owned: () => colony.world.region !== 'yard' };
     if (b.offer === 'enter')
       return { name: 'Move into the pantry', fact: 'Army ants never settle for long. In their marching weeks the whole colony moves to a new camp almost every night.', effect: 'Everyone moves into the pantry. The kitchen keeps running and sends you a share for good, on top of the yard.', cost: MOVE_COST.pantry, buy: () => colony.move('enter'), owned: () => colony.world.region === 'pantry' || colony.world.region === 'street' || !!colony.world.city };
+    if (b.offer === 'nationwide')
+      return { name: 'Buy the field', fact: 'On the coast of Hokkaido, in Japan, scientists once counted one colony of wood ants with about 45,000 nests, a million queens and 306 million workers.', effect: 'Head office moves to the middle of Antmerica. One ant on screen is a colony of 100,000. March on cities or win their votes, and keep the roads joined up.', cost: MOVE_COST.country, buy: () => colony.move('nationwide'), owned: () => !!colony.world.country };
     if (b.offer === 'commute')
       return { name: 'Lease the park', fact: 'One supercolony of Argentine ants runs for thousands of kilometres along the coast of southern Europe. Its nests treat each other as family.', effect: 'Head office moves to the City. One ant on screen is a squad of 100. Take buildings over, door by door, and they pay rent for good.', cost: MOVE_COST.city, buy: () => colony.move('commute'), owned: () => !!colony.world.city };
     if (b.offer === 'outside')
@@ -245,7 +286,7 @@ function boot(): void {
     const d = b && deal(b);
     if (!d || !d.buy()) return;
     closeMemo();
-    if (b.offer !== 'move' && b.offer !== 'enter' && b.offer !== 'outside' && b.offer !== 'commute') say(`${b.who.name} is on the payroll.`);
+    if (!isDoor(b.offer)) say(`${b.who.name} is on the payroll.`);
     paint();
     save();
   };
@@ -282,7 +323,7 @@ function boot(): void {
       $('nowFace').dataset.who = face?.name ?? '';
       $('nowFace').innerHTML = face ? portrait(face) : '';
     }
-    $('act').textContent = b ? b.act : 'End of act nine';
+    $('act').textContent = b ? b.act : 'End of act ten';
     const steps = !!c.world.human?.walking;
     if (steps && !footsteps && !reading) say(c.world.human?.paw ? 'The purring has stopped.' : 'Footsteps. The Human is on its way to the fridge.');
     footsteps = steps;
@@ -295,8 +336,8 @@ function boot(): void {
     $('nowMore').hidden = !(open || v);
     let share = -1;
     if (!b) {
-      $('nowTitle').textContent = 'Antmerica is next';
-      $('nowText').textContent = 'One city down. There is a whole country on the phone, and it has told us where it lives. That is the story so far.';
+      $('nowTitle').textContent = 'The Earth is next';
+      $('nowText').textContent = 'One country down. The other 194 have all rung up to ask if they are next, which saves us looking for them. That is the story so far.';
     } else if (v) {
       $('nowTitle').textContent = 'Someone is coming';
       $('nowText').textContent = 'A stranger is walking up to the nest.';
@@ -415,7 +456,7 @@ function boot(): void {
     $('soil').textContent = fmt(c.soil);
     $('foodRate').textContent = `+${fmt(c.foodRate)}/s`;
     $('soilRate').textContent = `+${fmt(c.soilRate)}/s`;
-    $('ants').textContent = `${w.city ? `${fmt(w.count * CITY.squad)} / ${fmt(c.capacity * CITY.squad)}` : `${w.count.toLocaleString()} / ${c.capacity.toLocaleString()}`}`;
+    $('ants').textContent = `${w.city ? `${fmt(w.count * w.city.squad)} / ${fmt(c.capacity * w.city.squad)}` : `${w.count.toLocaleString()} / ${c.capacity.toLocaleString()}`}`;
     $('eggs').textContent = c.eggs.length ? `${c.eggs.length} egg${c.eggs.length === 1 ? '' : 's'}` : c.full ? 'Nest is full' : !c.laying ? 'Not laying' : c.food < EGG_COST ? 'Needs food' : 'Laying';
 
     const next = Math.min(CFG.maxAnts, Math.floor(c.capacity * 1.6));
@@ -676,7 +717,7 @@ function boot(): void {
         Object.values(BUGS).filter((t) => (t.region ?? 'yard') === colony.world.region).forEach((type, k) => {
           const x = type.boss ? -4 : (k % 5) * 9 - 26;
           const y = type.boss ? 8 : 34 + Math.floor(k / 5) * 9;
-          list.push({ id: 900 + k, type, x, y, px: x, py: y, hx: x, hy: y, clock2: 0, asleep: false, scared: 0, puff: 1, h: 0.5, hp: 1e9, max: 1e9, clock: 0, goal: 0, calm: 0, seen: true, meals: 3, lift: type.id === 'downsizer' ? 1.5 : 0 });
+          list.push({ id: 900 + k, type, x, y, px: x, py: y, hx: x, hy: y, clock2: 0, asleep: false, scared: 0, puff: 1, node: 0, next: -1, h: 0.5, hp: 1e9, max: 1e9, clock: 0, goal: 0, calm: 0, seen: true, meals: 3, lift: type.id === 'downsizer' ? 1.5 : 0 });
         });
         speed = 0;
         view.controls.target.set(-6, 0, 30);
@@ -752,7 +793,7 @@ function boot(): void {
       const { a } = t;
       const [name, bar] = el.children as unknown as HTMLElement[];
       if (name.textContent !== a.name) name.textContent = a.name;
-      bar.style.setProperty('--p', String(a.threat ? a.hold : a.state === 'open' ? colony.world.city!.inside(a) : a.doorLeft / a.door));
+      bar.style.setProperty('--p', String(left(a)));
       h.classList.toggle('open', a.state === 'open');
       h.classList.toggle('threat', a.threat);
       h.classList.toggle('target', colony.world.city?.target === a);

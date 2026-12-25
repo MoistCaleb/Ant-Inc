@@ -3,7 +3,7 @@ import { CITY, CFG } from './config';
 import { State, type Source, type World } from './world';
 
 /** Some addresses matter more than others. */
-export type Trade = 'shop' | 'office' | 'fire' | 'police' | 'tv' | 'exchange' | 'hall';
+export type Trade = 'shop' | 'office' | 'fire' | 'police' | 'tv' | 'exchange' | 'hall' | 'town' | 'farm' | 'fort' | 'air';
 
 export interface Address {
   id: number;
@@ -30,6 +30,11 @@ export interface Address {
   hold: number;
   /** Being fought over right now. */
   threat: boolean;
+  /** In the country: votes, how far they are won over, how sore they are about a visit, and whether our roads miss them. */
+  votes: number;
+  poll: number;
+  grudge: number;
+  cut: boolean;
 }
 
 /** Nearest to the park first. */
@@ -45,6 +50,9 @@ const TEAMS: [BugKind, Trade][] = [['riot', 'police'], ['engine', 'fire'], ['cop
 
 /** Blocks, front doors, rent, and a City Hall that wants its buildings back. */
 export class City {
+  /** What walkers bump into, and how many staff one ant on screen stands for. */
+  readonly radius: number = CITY.radius;
+  readonly squad: number = CITY.squad;
   readonly list: Address[] = [];
   /** Where new squads are being sent. The player can pick. */
   target?: Address;
@@ -58,10 +66,11 @@ export class City {
   readonly boot = { x: 0, y: -200, at: -9 };
   /** Something for the interface to say. */
   news = '';
-  private next = 0;
-  private readonly crowd: Int32Array;
+  protected next = 0;
+  protected crowd = new Int32Array(0);
 
-  constructor(private readonly world: World) {
+  constructor(protected readonly world: World, empty = false) {
+    if (empty) return;
     const lots: { x: number; y: number; d: number }[] = [];
     for (const y of CITY.rows) for (const x of CITY.columns) if (x || (y && y !== CITY.hall.y)) lots.push({ x, y, d: Math.hypot(x, y) + (x > 0 ? 0.1 : 0) });
     lots.sort((a, b) => a.d - b.d);
@@ -70,7 +79,7 @@ export class City {
       const wobble = Math.abs(Math.sin(id * 12.9898 + world.seed) * 43758.5453) % 1;
       const tall = trade === 'shop' ? 13 + wobble * 8 : trade === 'fire' ? 17 : trade === 'police' ? 30 : trade === 'tv' ? 74 : 24 + (d - 80) * 0.13 + wobble * 20;
       const door = 4000 + (d - 70) * 620;
-      this.list.push({ id, name, trade, x, y, tall, dx: Math.fround(x), dy: Math.fround(y + CITY.radius + 3), staff: Math.round(3000 + (d - 70) * 95), door, doorLeft: door, rent: Math.round(2000 + d * 50), state: 'shut', hold: 1, threat: false });
+      this.list.push({ id, name, trade, x, y, tall, dx: Math.fround(x), dy: Math.fround(y + CITY.radius + 3), staff: Math.round(3000 + (d - 70) * 95), door, doorLeft: door, rent: Math.round(2000 + d * 50), state: 'shut', hold: 1, threat: false, votes: 0, poll: 0, grudge: 0, cut: false });
     });
     this.crowd = new Int32Array(this.list.length);
   }
@@ -91,7 +100,7 @@ export class City {
     return a.state === 'shut' ? 1 : a.source ? a.source.amount / a.staff : 0;
   }
   at(x: number, y: number): Address | undefined {
-    return this.list.find((a) => Math.abs(a.x - x) < CITY.block && Math.abs(a.y - y) < CITY.block);
+    return this.list.find((a) => Math.abs(a.x - x) < this.radius + 8 && Math.abs(a.y - y) < this.radius + 8);
   }
 
   pick(a: Address): boolean {
@@ -109,7 +118,7 @@ export class City {
     // Stand all round it, thickest on the side they came from.
     const w = this.world;
     const turn = Math.atan2(from.y - a.y, from.x - a.x) + (w.random() + w.random() - 1) * Math.PI;
-    const far = CITY.radius + 1.5 + w.random() * 6;
+    const far = this.radius + 1.5 + w.random() * 6;
     return { x: a.x + Math.cos(turn) * far, y: a.y + Math.sin(turn) * far };
   }
 
@@ -142,7 +151,7 @@ export class City {
     a.doorLeft = 0;
     a.source = this.world.fillBuilding(a, left);
   }
-  private take(a: Address): void {
+  protected take(a: Address): void {
     a.state = 'ours';
     a.source = undefined;
     a.hold = 1;
@@ -152,7 +161,7 @@ export class City {
       this.picked = false;
     }
   }
-  private lose(a: Address): void {
+  protected lose(a: Address): void {
     a.state = 'shut';
     a.doorLeft = a.door * 0.5;
     a.hold = 1;

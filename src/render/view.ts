@@ -15,6 +15,7 @@ import { Biscuit, buildScenery, FoodPiles, Rain } from './scenery';
 import { Shoes } from './kitchen';
 import { Cars } from './street';
 import { Skyline } from './city';
+import { Atlas } from './country';
 import type { Address } from '../sim/city';
 import { groundHeight, Terrain } from './terrain';
 
@@ -59,6 +60,7 @@ export class View {
   private readonly paws = new Shoes(true);
   private readonly cars = new Cars();
   private readonly skyline = new Skyline();
+  private readonly atlas = new Atlas();
   private indoors = false;
   private dim = false;
   private office!: Office;
@@ -107,7 +109,7 @@ export class View {
     sc.left = sc.bottom = -125;
     sc.right = sc.top = 125;
     sc.far = 420;
-    this.scene.add(sun, this.sky, this.guest.group, this.biscuit.group, this.rain.lines, this.battle.group, this.beasts.group, this.shoes.group, this.paws.group, this.cars.group, this.skyline.group, this.sun.target, this.ants.batch.group, this.chunks.mesh, this.chunks.bosses, this.brood.mesh);
+    this.scene.add(sun, this.sky, this.guest.group, this.biscuit.group, this.rain.lines, this.battle.group, this.beasts.group, this.shoes.group, this.paws.group, this.cars.group, this.skyline.group, this.atlas.group, this.sun.target, this.ants.batch.group, this.chunks.mesh, this.chunks.bosses, this.brood.mesh);
     this.nest = new NestView(canvas);
 
     this.controls = new MapControls(this.camera, canvas);
@@ -244,10 +246,10 @@ export class View {
     let bestD = Infinity;
     for (const a of city.list) {
       if (!colony.world.isKnown(a.dx, a.dy)) continue;
-      const hit = ray.ray.intersectBox(new THREE.Box3(new THREE.Vector3(a.x - 19, 0, a.y - 19), new THREE.Vector3(a.x + 19, a.tall, a.y + 19)), new THREE.Vector3());
+      const hit = ray.ray.intersectBox(new THREE.Box3(new THREE.Vector3(a.x - city.radius, 0, a.y - city.radius), new THREE.Vector3(a.x + city.radius, a.tall, a.y + city.radius)), new THREE.Vector3());
       const d = hit ? hit.distanceTo(this.camera.position) : Infinity;
       // Not one that has been thinned out so we can see past it.
-      if (hit && d < bestD && !(d < reach && ray.ray.distanceToPoint(this.controls.target) < 22)) [best, bestD] = [a, d];
+      if (hit && d < bestD && !(!colony.world.country && d < reach && ray.ray.distanceToPoint(this.controls.target) < 22)) [best, bestD] = [a, d];
     }
     return best;
   }
@@ -361,12 +363,13 @@ export class View {
     this.office.update(colony, stage(colony), frameSeconds);
     this.cars.update(world.traffic, alpha, colony.played);
     this.skyline.update(world, alpha, colony.played, t, this.camera.position.distanceTo(t) < 60);
+    this.atlas.update(world, alpha, colony.played);
     this.places.length = 0;
     for (const a of world.city?.list ?? []) {
-      if (!world.isKnown(a.dx, a.dy) || (a.state === 'ours' && !a.threat)) continue;
+      if (!world.isKnown(a.dx, a.dy) || (a.state === 'ours' && !a.threat && !a.cut)) continue;
       const far = Math.hypot(a.x - t.x, a.y - t.z);
       if (far > 130 && a !== world.city!.target && !a.threat) continue;
-      const p = new THREE.Vector3(a.x, Math.min(a.tall, 40) + 4, a.y).project(this.camera);
+      const p = new THREE.Vector3(a.x, (world.country ? 19 : Math.min(a.tall, 40) + 4), a.y).project(this.camera);
       if (p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1) this.places.push({ a, x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h });
     }
     const { human } = world;
@@ -379,7 +382,7 @@ export class View {
       if (bug.type.person === 'runs' && !bug.scared && world.strike !== bug) continue;
       if (bug.type.city === 'prey' && world.strike !== bug && !bug.scared) continue;
       if (!bug.seen || !world.isKnown(bug.x, bug.y) || Math.hypot(bug.x - t.x, bug.y - t.z) > 110) continue;
-      const p = new THREE.Vector3(bug.x, groundHeight(bug.x, bug.y) + bug.lift + (bug.type.person ? 10.5 : bug.type.id === 'mayor' ? 24 : bug.type.radius * 1.6 + 1), bug.y).project(this.camera);
+      const p = new THREE.Vector3(bug.x, groundHeight(bug.x, bug.y) + bug.lift + (bug.type.person ? 10.5 : bug.type.city === 'boss' ? 24 : bug.type.radius * 1.6 + 1), bug.y).project(this.camera);
       if (p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1) this.tags.push({ bug, x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h });
     }
     dress(this.ants.batch.look, colony);

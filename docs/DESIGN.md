@@ -391,7 +391,7 @@ The game ends as an interplanetary ant empire. It gets there by repeating one st
 | 2 | The House: kitchen and pantry (built) | an ant, up to 2.5 times the size | piles, then the tub | the Human running away |
 | 3 | The Street (built) | a giant ant | **humans**, not piles or bugs | the whole block |
 | 4 | The City (built) | a squad of 100 | crowds, offices, buses | city hall |
-| 5 | Antmerica | a colony | cities | the government |
+| 5 | Antmerica (built) | a colony of 100,000 | cities | the government |
 | 6 | Earth | a country | continents, one at a time | **the last continent** |
 | 7 | The Upgrade | a manager in a suit | meetings | the launch pad opens |
 | 8 | Orbit and the Moon | a rocket of staff | the whole Earth pays in | the first launch window |
@@ -467,6 +467,24 @@ Seven blocks by four, with head office in the park. **One ant on screen is a squ
   ant), Short circuit (crazy ant: half as many response teams).
 - **Boss:** the Mayor, driving a crane with a four-storey boot round City Hall. Winning puts the whole country on the phone: Antmerica.
 - **Camera:** towers between the camera and what it looks at are thinned out, so streets can always be seen.
+
+### Antmerica (built)
+
+A map of a whole country with sea all round. Head office is a field in the exact middle. **One ant on screen is a colony of 100,000.** 25 cities
+share 538 votes, and 270 wins. Three new ideas, one decision each:
+
+- **March or campaign.** Marching is quick and pays loot, but the city pays half until it has calmed down, and the country likes us less.
+  Campaigning is slower and costs food for free lunches, but the city pays in full from day one and people like us more. The more they like
+  us, the faster campaigns go and the longer the government waits between task forces.
+- **Roads.** We can only go next door, and a city pays only while roads of ours join it to head office. Losing a junction cuts off everything
+  behind it, so what to hold matters as much as what to take. Connected roads turn company blue.
+- **Places worth having.** Corn Dog halves the price of campaigns, Fort Enormous stops tanks, Area Fifty-Something grounds the crop duster,
+  Tinseltown makes everybody like us, and The Big Crumb adds half to all tax.
+- **Abilities:** Honeydew ranching (rank, cornfield ant: more tax), Quorum (rock ant: six in ten is enough), Running for office (jumping ant:
+  neighbours come round by themselves), Stitched together (weaver ant: cut-off cities pay half), Living larder (honeypot ant: time away pays in full).
+- **Boss:** the President refuses the count and drives the Big White House, on tracks, round the capital with a VETO stamp on a crane. The second
+  house we take. Winning makes the other countries ring up: Earth.
+- The President and every place are cartoons of offices, never of real people.
 
 ## 10. Prestige: the spin-off
 
