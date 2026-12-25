@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Effect } from '../sim/world';
 import type { War } from '../sim/war';
 import { AntBatch } from './ants';
+import { footing, lean } from './heaps';
 import { groundHeight, rival } from './terrain';
 
 const BITS = 1400;
@@ -155,10 +156,10 @@ export class Battle {
       const x = war.px[j] + (war.x[j] - war.px[j]) * alpha;
       const z = war.py[j] + (war.y[j] - war.py[j]) * alpha;
       const h = war.heading[j];
-      const y = groundHeight(x, z);
+      const y = footing(x, z);
       this.phase[j] = (this.phase[j] + Math.min(1, Math.hypot(x - t[o], z - t[o + 2])) * 5.5) % (Math.PI * 2);
       t.set([x, y, z, h], o);
-      s.set([this.phase[j], 1.1, 40 + (war.loot[j] > 0 ? 2 : 0), Math.atan2(groundHeight(x + Math.cos(h) * 0.5, z + Math.sin(h) * 0.5) - y, 0.5)], o);
+      s.set([this.phase[j], 1.1, 40 + (war.loot[j] > 0 ? 2 : 0), lean(x, z, h, y)], o);
     }
     this.foes.commit(n, near);
   }

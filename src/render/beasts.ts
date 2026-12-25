@@ -6,6 +6,7 @@ import { AntBatch, antGeometry, part, stick } from './ants';
 import { anteater, parcels, roadster, saucer, termites, whale, cow, mite, rover, satellite, tenants, tourists, chairs, drone, interns, lawyers, parachute, printer, trolley, bus, convoy, copter, crane, duster, engine, blimp, cruise, freighter, holiday, house, hovercraft, jets, rig, riot, rushHour, summit, tanks } from './fleet';
 import { human } from './people';
 import { founder, kraken, lobby, mower, replyall, subscription, van } from './trouble';
+import { heaps } from './heaps';
 import { groundHeight } from './terrain';
 
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -400,14 +401,17 @@ export class Beasts {
         if (b.type.id !== id || (b.type.person && b.scared) || n >= batch.max || !world.isKnown(b.x, b.y)) continue;
         const x = b.px + (b.x - b.px) * alpha;
         const z = b.py + (b.y - b.py) * alpha;
-        const y = groundHeight(x, z) + (b.lift < 0 ? b.lift * 2.2 : b.lift);
-        const ahead = groundHeight(x + Math.cos(b.h) * 2, z + Math.sin(b.h) * 2) + (b.lift < 0 ? b.lift * 2.2 : b.lift) - y;
+        // Small ones climb over the food, like us. Anything with wheels goes through it.
+        const climbs = b.type.speed > 0 && (b.type.radius <= 5 || id === 'subscription');
+        const [ax, az] = [x + Math.cos(b.h) * 2, z + Math.sin(b.h) * 2];
+        const y = groundHeight(x, z) + (climbs ? heaps.at(x, z) : 0) + (b.lift < 0 ? b.lift * 2.2 : b.lift);
+        const ahead = groundHeight(ax, az) + (climbs ? heaps.at(ax, az) : 0) + (b.lift < 0 ? b.lift * 2.2 : b.lift) - y;
         const grown = 1 + (id === 'identity' ? Math.min(12, b.meals) * 0.05 : 0);
         // Curled up on the floor, breathing.
         const drop = b.asleep ? 9.5 + Math.sin(time * 1.6) * 0.35 : 0;
         batch.t.set([x, y - drop, z, id === 'freelunch' ? 0.4 : b.h], n * 4);
         const phase = id === 'downsizer' || ((id === 'moonlighter' || id === 'subscription') && b.lift > 0.6) ? time * (id === 'subscription' ? 22 : 70) : id === 'hiddenfee' ? 0 : (batch.s[n * 4] + (Math.hypot(b.x - b.px, b.y - b.py) * 2.6) / SHAPES[id].size) % (Math.PI * 200);
-        batch.s.set([phase, SHAPES[id].size * grown, 0, Math.atan2(ahead, 2)], n * 4);
+        batch.s.set([phase, SHAPES[id].size * grown, 0, Math.max(-1, Math.min(1, Math.atan2(ahead, 2)))], n * 4);
         n++;
       }
       batch.commit(n, true);

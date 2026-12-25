@@ -4,7 +4,7 @@ import { CFG } from '../sim/config';
 import { HATCH_SECONDS, type Colony } from '../sim/colony';
 import { State, type World } from '../sim/world';
 import { night, NIGHT } from './mist';
-import { groundHeight } from './terrain';
+import { footing, lean } from './heaps';
 
 export const FOOD_COLORS = ['#fff6e0', '#e9a23b', '#d8324a', '#8fae5a'].map((c) => new THREE.Color(c));
 
@@ -394,9 +394,7 @@ export class Ants {
       const x = w.px[i] + (w.x[i] - w.px[i]) * alpha;
       const z = w.py[i] + (w.y[i] - w.py[i]) * alpha;
       const h = w.heading[i];
-      const y = groundHeight(x, z);
-      const ax = x + Math.cos(h) * 0.5;
-      const az = z + Math.sin(h) * 0.5;
+      const y = footing(x, z);
       const went = Math.hypot(x - t[o], z - t[o + 2]);
       if (suited && went < 0.004) {
         // Nobody stops in mid-air. They come down first.
@@ -411,7 +409,7 @@ export class Ants {
       s[o + 1] = st === State.Inside ? 0 : ((st === State.Patrol ? 1.55 : 1) + ((i * 37) % 17) * 0.012) * size;
       const role = st === State.Patrol ? ROLE.soldier : st === State.Survey ? ROLE.survey : w.isDigger(i) ? ROLE.digger : ROLE.office;
       s[o + 2] = role * 10 + (st === State.CarryHome ? w.cargo[i] + 1 : st === State.Dump && w.load[i] > 0 ? SOIL : 0);
-      s[o + 3] = w.campus || suited ? 0 : Math.atan2(groundHeight(ax, az) - y, 0.5);
+      s[o + 3] = w.campus || suited ? 0 : lean(x, z, h, y);
     }
     this.batch.commit(w.count, cameraDistance < 45);
   }
@@ -445,7 +443,7 @@ export class Chunks {
     chunks.forEach((g, n) => {
       const x = g.px + (g.x - g.px) * alpha;
       const z = g.py + (g.y - g.py) * alpha;
-      d.position.set(x, groundHeight(x, z) + (g.moving ? (w.campus || w.moon || w.space ? 1.9 : 1.15) : 0.8) * bodySize(w), z);
+      d.position.set(x, footing(x, z) + (g.moving ? (w.campus || w.moon || w.space ? 1.9 : 1.15) : 0.8) * bodySize(w), z);
       d.scale.setScalar(bodySize(w));
       d.rotation.set(0.4, -g.h, 0.2);
       d.updateMatrix();

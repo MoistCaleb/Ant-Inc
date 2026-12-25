@@ -13,6 +13,7 @@ import { buildMoon } from './moon';
 import { buildPantry } from './pantry';
 import { buildSpace } from './space';
 import { buildStreet } from './street';
+import { heaps } from './heaps';
 import { groundHeight } from './terrain';
 
 const lambert = (color: string) => new THREE.MeshLambertMaterial({ color, flatShading: true });
@@ -161,21 +162,25 @@ export class FoodPiles {
     this.mesh.frustumCulled = false;
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.mesh.count = 0;
+    heaps.clear();
   }
 
   /** Returns true if anything visibly changed. */
-  update(world: World): boolean {
+  update(world: World, biscuit = 0): boolean {
     const left = world.sources.filter((s) => !s.giant && s.address === undefined).map((s) => Math.ceil((s.amount / s.initial) * Math.min(PIECES, Math.max(4, s.initial / 2))));
-    const key = left.join();
+    const key = `${left.join()} ${biscuit}`;
     if (world.sourceVersion === this.version && key === this.shown) return false;
     this.version = world.sourceVersion;
     this.shown = key;
     const d = new THREE.Object3D();
     const c = new THREE.Color();
     let n = 0;
+    const here = new Set<number>();
     world.sources.filter((s) => !s.giant && s.address === undefined).slice(0, MAX_SOURCES).forEach((s, si) => {
       const rng = new Rng(s.id * 7919 + 1);
       // It sinks as it is eaten, or the last piece would hang where the top used to be.
+      const pieces: number[][] = [];
+      here.add(s.id);
       const low = Math.max(0, (left[si] - 5) / (PIECES - 5));
       for (let k = 0; k < PIECES; k++) {
         // Low, central pieces come first, so the pile shrinks from the top and edges.
@@ -190,13 +195,22 @@ export class FoodPiles {
         const x = s.x + Math.cos(a) * r;
         const z = s.y + Math.sin(a) * r;
         d.position.set(x, groundHeight(x, z) + size * 0.5 + lift, z);
+        pieces.push([x, size * 0.5 + lift, z, size]);
         d.scale.setScalar(size);
         d.updateMatrix();
         this.mesh.setMatrixAt(n, d.matrix);
         this.mesh.setColorAt(n, c.copy(FOOD_COLORS[s.kind]).multiplyScalar(tint));
         n++;
       }
+      heaps.pile(s.id, `${left[si]} ${s.x} ${s.y}`, s.x, s.y, s.radius * 1.25 + 1, () => pieces);
     });
+    // The biscuit is flat on top.
+    const slab = world.sources.find((s) => s.giant);
+    if (slab) {
+      here.add(slab.id);
+      heaps.slab(slab.id, slab.x, slab.y, 8, 1.6, biscuit);
+    }
+    heaps.keep(here);
     this.mesh.count = n;
     this.mesh.instanceMatrix.needsUpdate = true;
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;

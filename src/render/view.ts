@@ -9,6 +9,7 @@ import { Battle, placeRival } from './battle';
 import { Beasts } from './beasts';
 import { resetMist, updateMist } from './mist';
 import { Depot } from './depot';
+import { heaps } from './heaps';
 import { Unrest } from './trouble';
 import { Office } from './office';
 import { AntBatch, Ants, bodySize, Chunks, dress, Eggs } from './ants';
@@ -488,7 +489,7 @@ export class View {
       const x = world.px[i] + (world.x[i] - world.px[i]) * alpha;
       const z = world.py[i] + (world.y[i] - world.py[i]) * alpha;
       const inside = world.state[i] === State.Inside;
-      this.chase(x, z, inside ? 0.6 : 0.4, frameSeconds);
+      this.chase(x, z, (inside ? 0.6 : 0.4) + heaps.at(x, z), frameSeconds);
     }
     if (this.look) this.stepLook(frameSeconds);
     if (!this.look) this.keepIn(world);
@@ -507,7 +508,7 @@ export class View {
       this.nursery.settle(this.terrain.setMound(this.moundLevel * (world.earth ? 0.35 : 1)));
       this.renderer.shadowMap.needsUpdate = true;
     }
-    if (this.food.update(world)) this.renderer.shadowMap.needsUpdate = true;
+    if (this.food.update(world, colony.biscuit ? colony.biscuitLeft / BISCUIT_CHUNKS : 0)) this.renderer.shadowMap.needsUpdate = true;
     this.biscuit.update(colony.biscuit, colony.biscuitLeft, BISCUIT_CHUNKS, 8);
     this.rain.update(colony.weather === 'rain', t.x, t.z, frameSeconds);
     const upright = !!world.campus || !!world.moon || !!world.space;
