@@ -103,3 +103,16 @@ it('puts up a depot that staff walk round, with no food stuck under it', () => {
   expect(inside).toBeLessThan(5);
   expect(w.depotDelivered).toBeGreaterThan(0);
 });
+
+it('knows what is closest and dangerous, everywhere', () => {
+  for (const [region, chapter] of [['kitchen', 'paw'], ['street', 'agency']] as [RegionId, string][]) {
+    const c = base(region, chapter, 0, { bugs: { kills: 50, eaten: 0, evicted: false, depot: 0, surveys: 0 } });
+    const w = c.world;
+    c.soldiers = 0.6;
+    expect(c.soldiers, region).toBeGreaterThan(0.5);
+    for (const b of w.bugs!.list) w.reveal(b.x, b.y, 10);
+    const foe = w.bugs!.threat(0, 0);
+    expect(foe, region).toBeDefined();
+    expect(foe!.type.bite).toBeGreaterThan(0);
+  }
+});

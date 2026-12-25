@@ -914,6 +914,17 @@ export class Bugs {
     return this.evicted ? 100 : b ? Math.floor((1 - b.hp / b.max) * 100) : 0;
   }
 
+  /** The closest thing to a place that bites, on ground we know. */
+  threat(x: number, y: number): Bug | undefined {
+    let best: Bug | undefined;
+    let bestD = Infinity;
+    for (const b of this.list) {
+      if (!b.type.bite || !b.seen || b.hp <= 0 || !this.world.isKnown(b.x, b.y)) continue;
+      const d = Math.hypot(b.x - x, b.y - y);
+      if (d < bestD) [best, bestD] = [b, d];
+    }
+    return best;
+  }
   /** Whoever is leaning on an address of ours, the closest if there are several. */
   besieger(id: number, x: number, y: number): Bug | undefined {
     let best: Bug | undefined;

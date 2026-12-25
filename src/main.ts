@@ -1,3 +1,4 @@
+import { DOCKS, SUPPLY } from './sim/supply';
 import { LESSON, LESSONS, TROUBLE_COST, TROUBLES } from './sim/trouble';
 import './style.css';
 import { RANKS, TRAITS, type RankId, type TraitId } from './sim/abilities';
@@ -107,6 +108,9 @@ const BACK: Partial<Record<RegionId, string>> = {
 };
 /** For the middle of a sentence. Names keep their capital. */
 const lower = (s: string) => (/^The Moon/.test(s) ? s.replace('The', 'the') : s[0].toLowerCase() + s.slice(1));
+/** Whether supply lines were open when last painted. */
+let traded: boolean | undefined;
+const percent = (v: number) => `${(v * 100).toFixed(1).replace('.0', '')}%`;
 const SHOUTS = ['AAAH!', 'NOPE', 'They have HATS', 'Not today', 'Take Gary!', 'I have a meeting!', 'HELP', 'Is that a briefcase?', 'My lunch!', 'Run, Denise!'];
 
 function boot(): void {
@@ -116,6 +120,7 @@ function boot(): void {
 
   const start = (c: Colony) => {
     colony = c;
+    traded = undefined;
     c.onMemo = openMemo;
     c.onTrouble = (at, over) => {
       const t = TROUBLES[at]!;
@@ -144,6 +149,13 @@ function boot(): void {
     paint();
   };
   // ------------------------------------------------------- departments
+  /** Whoever is being chased already, or leaning on something of ours, or simply closest. */
+  const threat = () => {
+    const w = colony.world;
+    const at = w.city?.siege(0, 0);
+    return w.strike ?? (at && w.bugs?.besieger(at.id, at.x, at.y)) ?? w.bugs?.threat(0, 0);
+  };
+  const the = (b: { type: { name: string; boss?: unknown } }) => (b.type.boss ? b.type.name : b.type.name.replace(/^The |^/, 'the '));
   type Dept = 'nest' | 'team' | 'yard' | 'guard';
   const TITLES: Record<Dept, string> = { nest: 'Nest', team: 'Department heads', yard: 'The yard', guard: 'Security' };
   const titleOf = (d: Dept) => (d === 'yard' ? colony.world.space ? 'Space' : `The ${colony.world.place.name}` : TITLES[d]);
@@ -369,10 +381,18 @@ function boot(): void {
     }
     $('troubleGo').hidden = !trouble || trouble.at === w.region;
     $('troubleNews').classList.toggle('bad', !!bad);
+    const trading = colony.chart.length > 2;
+    if (trading && traded === false) say('Your places can send each other goods now. See the supply lines on the org chart.', 9000);
+    traded = trading;
+    $('supplyNews').hidden = !trading;
+    if (trading) {
+      const cut = bad ? colony.supplyWith() - colony.supply : 0;
+      $('supplyNews').textContent = `Supply lines add ${percent(colony.supply)} to what divisions pay.${cut > 0.0005 ? ` Trouble is holding up another ${percent(cut)}.` : ''} Goods are worth more each time they pass through a place that wants them, on the way to head office. Each place can take in ${DOCKS} kinds. Trouble at one stops everything going through it.`;
+    }
     const list = $('chartPlaces');
     while (list.children.length < colony.chart.length) {
       const row = document.createElement('div');
-      row.innerHTML = '<i></i><button><b></b><small></small></button><select></select>';
+      row.innerHTML = '<i></i><button><b></b><small></small></button><select></select><label><span></span><select></select></label>';
       const at = () => row.dataset.region as RegionId;
       row.children[1].addEventListener('click', () => {
         if (colony.visit(at())) store(encode(colony));
@@ -386,6 +406,17 @@ function boot(): void {
         say(who ? `${who.name} now runs ${WHERE[at()][0].replace('The', 'the')}. ${fit ? 'Just the right person' : 'Not really their line of work'}: divisions pay ${Math.round((fit ? SUITED : UNSUITED) * 100)}% more, and everybody gets ${Math.round(PERK * 100)}% ${craft.effect}.` : `Nobody runs ${WHERE[at()][0].replace('The', 'the')} now. It has not noticed yet.`, 6000);
         paint();
       });
+      const line = row.children[3].children[1] as HTMLSelectElement;
+      line.addEventListener('change', () => {
+        const [from, to] = [at(), line.value as RegionId];
+        const was = colony.supply;
+        if (!colony.send(from, to)) return;
+        const now = colony.supply;
+        const place = WHERE[to][0].replace('The', 'the');
+        say(`${SUPPLY[from].good[0].toUpperCase() + SUPPLY[from].good.slice(1)} now goes to ${to === colony.office ? 'head office' : place}${to === colony.office ? '' : SUPPLY[to].wants.includes(from) ? ', which wants it' : ', which has no idea what to do with it'}. Supply lines ${Math.abs(now - was) < 1e-6 ? 'still add' : now > was ? 'now add' : 'only add'} ${percent(now)}.`, 6000);
+        line.blur();
+        paint();
+      });
       list.append(row);
     }
     // Newest at the top, the first hole at the bottom.
@@ -396,7 +427,7 @@ function boot(): void {
       row.hidden = !id;
       if (!id) return;
       row.dataset.region = id;
-      const [face, go, pick] = row.children as unknown as [HTMLElement, HTMLButtonElement, HTMLSelectElement];
+      const [face, go, pick, lane] = row.children as unknown as [HTMLElement, HTMLButtonElement, HTMLSelectElement, HTMLElement];
       go.children[0].textContent = WHERE[id][0];
       go.children[1].textContent = id === colony.office ? 'Head office' : id === w.region ? 'You are here' : trouble?.at === id ? 'Trouble! Go and sort it out' : 'Go and see';
       row.classList.toggle('bad', trouble?.at === id);
@@ -405,6 +436,25 @@ function boot(): void {
       if (face.dataset.who !== boss) {
         face.dataset.who = boss;
         face.innerHTML = boss ? portrait(BEATS[beatIndex(boss)].who) : '';
+      }
+      lane.hidden = !trading || id === colony.office;
+      if (!lane.hidden) {
+        const line = lane.children[1] as HTMLSelectElement;
+        const wants = SUPPLY[id].wants.filter((k) => places.includes(k)).map((k) => SUPPLY[k].good);
+        lane.children[0].textContent = wants.length ? `Wants ${wants.join(' and ')}` : 'Wants nothing we make yet';
+        const open = places.filter((k) => k !== id).map((k) => ({ k, bar: colony.barred(id, k), keen: k !== colony.office && SUPPLY[k].wants.includes(id) }));
+        open.sort((a, b) => Number(b.k === colony.office) - Number(a.k === colony.office) || Number(b.keen) - Number(a.keen));
+        const key = open.map((o) => `${o.k}${o.bar ?? ''}`).join();
+        if (line.dataset.key !== key && document.activeElement !== line) {
+          line.dataset.key = key;
+          line.setAttribute('aria-label', `Where ${WHERE[id][0].replace('The', 'the')} sends its ${SUPPLY[id].good}`);
+          line.replaceChildren(...open.map((o) => {
+            const it = new Option(`${SUPPLY[id].good[0].toUpperCase() + SUPPLY[id].good.slice(1)} to ${o.k === colony.office ? 'head office' : WHERE[o.k][0].replace('The', 'the')}${o.bar === 'full' ? ' (full)' : o.bar ? ' (goes in a circle)' : o.keen ? ' (wants it)' : ''}`, o.k);
+            it.disabled = !!o.bar;
+            return it;
+          }));
+        }
+        if (document.activeElement !== line) line.value = colony.routes[id] ?? colony.office;
       }
       pick.hidden = id === colony.office || !colony.candidates.length;
       if (pick.hidden) return;
@@ -656,6 +706,29 @@ function boot(): void {
     if (effect) effect.textContent = d.effect;
     price(el, colony.food, d.cost);
   };
+  /** Security, wherever we are. The rival nest is the yard's own business. */
+  const paintGuard = () => {
+    const c = colony;
+    const w = c.world;
+    $<HTMLInputElement>('soldiers').value = String(Math.round(c.soldiers * 100));
+    $('soldiersOut').textContent = `${Math.round(c.soldiers * 100)}%`;
+    const foe = threat();
+    $('repel').hidden = !foe;
+    if (foe) {
+      const after = w.strike === foe;
+      $('repel').textContent = after ? 'Call everybody back' : `Send everybody after ${the(foe)}`;
+      $('repel').classList.toggle('can', !after);
+    }
+    if (c.war) return;
+    $('march').hidden = true;
+    const under = w.city?.list.filter((a) => a.threat) ?? [];
+    let out = 0;
+    for (let i = 0; i < w.count; i++) if (w.isSoldier(i) && w.exposed(i)) out++;
+    const holds = w.city ? ` ${fmt(w.city.repelled)} ${w.city.repelled === 1 ? 'attack' : 'attacks'} seen off, ${fmt(w.city.lost)} ${w.city.lost === 1 ? 'address' : 'addresses'} lost.` : '';
+    $('warNews').textContent = `${under.length ? `Under attack: ${under.map((a) => a.name).join(', ')}. Guards go there by themselves.` : foe ? `Nearest threat: ${the(foe)}, ${Math.max(1, Math.ceil((foe.hp / foe.max) * 100))}% strength.` : 'No threats in sight.'}${holds} ${c.soldiers ? `${fmt(out * c.crowd * (w.city?.squad ?? 1))} guards are out.` : 'Nobody is on guard. Put some staff on it below.'}`;
+    $('visit').hidden = !under.length && !foe;
+    $('visit').textContent = under.length ? 'See the attack' : 'See the threat';
+  };
   const paintStory = () => {
     const c = colony;
     const b = c.beat;
@@ -724,28 +797,28 @@ function boot(): void {
         ? `Their nest is yours. ${fmt(war.kills)} rivals beaten, ${fmt(c.world.lost)} of ours lost.`
         : `${war.march ? `Their nest: ${Math.ceil((war.health / WAR.nestHealth) * 100)}% standing.` : war.underway ? `Raid! ${coming} rival${coming === 1 ? '' : 's'} on the loose.` : 'All quiet.'} ${fmt(war.kills)} beaten, ${fmt(c.world.lost)} lost.`;
       $('soldierRow').hidden = !c.ranks.soldier;
-      $<HTMLInputElement>('soldiers').value = String(Math.round(c.soldiers * 100));
-      $('soldiersOut').textContent = `${Math.round(c.soldiers * 100)}%`;
       $('march').hidden = !c.canMarch;
       press($('march'), war.march);
       $('march').textContent = war.march ? 'Call them back' : 'March on their nest';
       $('march').classList.toggle('can', !war.march);
+      $('visit').hidden = false;
       $('visit').textContent = war.taken ? 'See the branch' : war.alarm >= 0 ? 'See the raid' : 'See their nest';
       if (war.underway && !raiding && !reading) say('Raid! Consolidated is coming for the food.');
       raiding = war.underway;
     }
+    paintGuard();
     paintYard();
     const alerts: Record<Dept, string> = {
       nest: !c.housingMaxed && c.soil >= c.housingCost ? '1' : '',
       team: String(RANKS.filter((r) => c.ranks[r.id] > 0 && c.food >= c.rankCost(r.id)).length || ''),
       yard: c.world.strike || (c.trouble && c.trouble.at !== c.world.region) ? '!' : '',
-      guard: war?.underway || war?.march ? '!' : '',
+      guard: war?.underway || war?.march || c.world.city?.siege(0, 0) ? '!' : '',
     };
     const ready: Record<Dept, boolean> = {
       nest: c.unlocked('digging'),
       team: RANKS.some((r) => c.ranks[r.id]) || c.traits.size > 0,
       yard: c.unlocked('counting'),
-      guard: !!war,
+      guard: !!war || (c.world.region !== 'yard' && c.ranks.soldier > 0),
     };
     for (const b of deptButtons) {
       const d = b.dataset.dept as Dept;
@@ -860,6 +933,13 @@ function boot(): void {
     colony.soldiers = Number((e.target as HTMLInputElement).value) / 100;
     paint();
   });
+  $('repel').addEventListener('click', () => {
+    const foe = threat();
+    const w = colony.world;
+    if (foe && w.strike !== foe) say(`${w.sendStrike(foe)} staff${colony.soldiers ? ' and every guard' : ''} sent after ${the(foe)}.`);
+    else w.callOffStrike();
+    paint();
+  });
   $('march').addEventListener('click', () => {
     colony.marching = !colony.marching;
     paint();
@@ -869,6 +949,12 @@ function boot(): void {
     if (view.inside) look(false);
     follow(false);
     const { war } = colony;
+    if (!war) {
+      const at = colony.world.city?.siege(0, 0) ?? threat();
+      if (view.inside) look(false);
+      if (at) view.watch(at);
+      return;
+    }
     view.visit(!war.taken && war.alarm >= 0 ? { x: war.x[war.alarm], y: war.y[war.alarm] } : war.at);
   });
   $('laying').addEventListener('click', () => {

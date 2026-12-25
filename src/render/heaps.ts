@@ -68,9 +68,9 @@ class Heaps {
     this.all.set(id, heap);
   }
 
-  /** Forgets every pile but these, and works out which are near where. */
-  keep(ids: Set<number>): void {
-    for (const id of this.all.keys()) if (!ids.has(id)) this.all.delete(id);
+  /** Forgets every pile but these, and works out which are near where. Food has ids from 0; anything else that stands about has ids below. */
+  keep(ids: Set<number>, food = true): void {
+    for (const id of this.all.keys()) if (id >= 0 === food && !ids.has(id)) this.all.delete(id);
     this.near = new Map();
     for (const h of this.all.values())
       for (let x = Math.floor(h.x / FINE / WIDE); x <= Math.floor((h.x + h.n) / FINE / WIDE); x++)

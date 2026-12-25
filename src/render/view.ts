@@ -10,6 +10,7 @@ import { Beasts } from './beasts';
 import { resetMist, updateMist } from './mist';
 import { Depot } from './depot';
 import { heaps } from './heaps';
+import { Stores } from './stores';
 import { Unrest } from './trouble';
 import { Office } from './office';
 import { AntBatch, Ants, bodySize, Chunks, dress, Eggs } from './ants';
@@ -72,6 +73,7 @@ export class View {
   private readonly rain = new Rain();
   private readonly battle = new Battle();
   private readonly depot = new Depot();
+  private readonly stores = new Stores();
   private readonly unrest = new Unrest();
   private readonly beasts = new Beasts();
   private readonly shoes = new Shoes();
@@ -141,7 +143,7 @@ export class View {
     sc.left = sc.bottom = -125;
     sc.right = sc.top = 125;
     sc.far = 420;
-    this.scene.add(sun, this.sky, this.guest.group, this.biscuit.group, this.rain.lines, this.battle.group, this.depot.group, this.unrest.group, this.beasts.group, this.shoes.group, this.paws.group, this.cars.group, this.skyline.group, this.atlas.group, this.globe.group, this.floor.group, this.lunar.group, this.cosmos.group, this.suited.group, this.sun.target, this.ants.group, this.chunks.mesh, this.chunks.bosses, this.brood.mesh, this.nursery.group);
+    this.scene.add(sun, this.sky, this.guest.group, this.biscuit.group, this.rain.lines, this.battle.group, this.depot.group, this.stores.group, this.unrest.group, this.beasts.group, this.shoes.group, this.paws.group, this.cars.group, this.skyline.group, this.atlas.group, this.globe.group, this.floor.group, this.lunar.group, this.cosmos.group, this.suited.group, this.sun.target, this.ants.group, this.chunks.mesh, this.chunks.bosses, this.brood.mesh, this.nursery.group);
     this.nest = new NestView(canvas);
 
     this.controls = new MapControls(this.camera, canvas);
@@ -218,6 +220,7 @@ export class View {
     this.renderer.shadowMap.needsUpdate = true;
     this.terrain.showScent = this.scentOn;
     this.food = new FoodPiles();
+    this.stores.forget();
     this.site = buildScenery(world);
     this.office = new Office();
     this.creek = new Creek(world);
@@ -568,6 +571,7 @@ export class View {
     this.ants.update(world, alpha, this.camera.position.distanceTo(t));
     this.chunks.update(world, alpha);
     this.depot.update(world);
+    this.stores.update(colony);
     this.unrest.update(colony);
     this.battle.update(world.war, colony.traits.has('super'), world.effects, alpha, this.camera.position.distanceTo(t) < 60, frameSeconds);
     // Sunbathing: half the brood is laid out in rows at the sunny foot of the mound.

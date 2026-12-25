@@ -561,7 +561,7 @@ player goes back instead.
   start-up in the kitchen walls, a rent strike in the City. Enemies are as strong as the company has become. Divisions pay 10% less
   until it is over. A manager on the spot deals with it in 8 minutes if it is their line of work, or 16 if not. Going in person earns four minutes of
   income and 2% more from the divisions for good, up to 25 times.
-- **Divisions supply each other**, which is the thing to plan.
+- **Divisions supply each other** *(built)*, which is the thing to plan. Each place makes one kind of goods and wants two others (`src/sim/supply.ts`). Every load that reaches head office adds 1.5% to what divisions pay. Goods passing through a place that wants them grow by 30%, through one that does not they shrink to 60%, and each place takes in two kinds, so long chains pay best. Trouble at a place stops everything going through it, so long chains are also the risk. What a place is sent stands on pallets by its nest.
 - **The next rung** is the giant ant at the doorstep. Her company wants to buy ours. A well-run chart buys hers, and each
   buyout after that is one size bigger.
 

@@ -6,6 +6,7 @@ import type { Bugs } from './bugs';
 import { MANAGERS, PERK, SUITED, UNSUITED, WANTS, type Craft } from './managers';
 import { CFG, type RegionId, REGIONS, MOON } from './config';
 import type { Address } from './city';
+import { blocked, LOAD, loads, suppliers, type Routes } from './supply';
 import { LESSON, LESSONS, REWARD, TROUBLE_AGAIN, TROUBLE_COST, TROUBLE_FIRST, TROUBLE_FROM, TROUBLE_REST, TROUBLE_SUITED, TROUBLE_UNSUITED, TROUBLES } from './trouble';
 import { ADDED_IN_3, ADDED_IN_4, BEATS, BISCUIT_CHUNKS, beatIndex, introducedBy, type Beat, type Door, type Weather } from './story';
 import { WAR, type War } from './war';
@@ -89,6 +90,8 @@ export interface Save {
   divisions?: Partial<Record<RegionId, Partial<Place>>>;
   /** Who runs each of them, by the beat that brought them in. */
   managers?: Partial<Record<RegionId, string>>;
+  /** Where each place sends what it makes, if not to head office. */
+  routes?: Routes;
   /** What is going wrong, and how much of it is left; how many we have sorted out in person; seconds until the next. */
   trouble?: Bother;
   sorted?: number;
@@ -175,6 +178,33 @@ export class Colony {
   readonly managers: Partial<Record<RegionId, string>> = {};
   /** Head office, standing by, while we visit somewhere else. */
   private front?: World;
+  /** Where each place sends what it makes, if not to head office. */
+  readonly routes: Routes = {};
+  /** What the supply lines add to what the divisions pay. */
+  get supply(): number {
+    return this.supplyWith(this.trouble?.at);
+  }
+  /** The same, with one place shut. */
+  supplyWith(shut?: RegionId): number {
+    return loads(this.chart, this.office, this.routes, this.office, shut) * LOAD;
+  }
+  suppliersOf(at: RegionId): RegionId[] {
+    return suppliers(this.chart, this.office, this.routes, at);
+  }
+  /** Why goods cannot go somewhere, if they cannot. */
+  barred(from: RegionId, to: RegionId): 'full' | 'circle' | undefined {
+    return blocked(this.chart, this.office, this.routes, from, to);
+  }
+  /** Gives a place somewhere to send what it makes. */
+  send(from: RegionId, to: RegionId): boolean {
+    const { chart, office } = this;
+    if (from === office || from === to || !chart.includes(from) || !chart.includes(to) || this.barred(from, to)) return false;
+    this.shift(() => {
+      if (to === office) delete this.routes[from];
+      else this.routes[from] = to;
+    });
+    return true;
+  }
   /** What is going wrong, and where. */
   trouble?: Bother;
   /** How many the player has sorted out in person. */
@@ -208,7 +238,7 @@ export class Colony {
   get paid(): number {
     let more = 0;
     for (const at of this.chart) if (this.managers[at]) more += MANAGERS[this.managers[at]!] === WANTS[at] ? SUITED : UNSUITED;
-    return this.dividend * (1 + more + Math.min(LESSONS, this.sorted) * LESSON) * (this.trouble ? 1 - TROUBLE_COST : 1);
+    return this.dividend * (1 + more + Math.min(LESSONS, this.sorted) * LESSON + this.supply) * (this.trouble ? 1 - TROUBLE_COST : 1);
   }
   /** Changes something about what the divisions pay, without the smoothed income lagging behind. */
   private shift(change: () => void): void {
@@ -776,7 +806,7 @@ export class Colony {
       ...(this.pack(this.world) as Place & Pick<Save, 'walks'>),
       larder: this.world.larder, crowd: this.crowd, crew: this.world.packCrew(),
       divisions: this.divisions, managers: { ...this.managers },
-      trouble: this.trouble && { ...this.trouble }, sorted: this.sorted, calm: this.calm,
+      routes: { ...this.routes }, trouble: this.trouble && { ...this.trouble }, sorted: this.sorted, calm: this.calm,
       front: this.front && { ...this.pack(this.front), larder: this.front.larder, crew: this.front.packCrew(), region: this.front.region, rate: this.frontRate },
     };
   }
@@ -902,6 +932,10 @@ export class Colony {
       c.world = here;
       c.front = office;
       c.frontRate = num(front.rate, 0, 1e18, 0);
+    }
+    for (const from of c.chart) {
+      const to = d.routes?.[from];
+      if (to && to !== from && from !== c.office && to !== c.office && c.chart.includes(to) && !c.barred(from, to)) c.routes[from] = to;
     }
     c.sorted = Math.floor(num(d.sorted, 0, 1e6, 0));
     c.calm = num(d.calm, 0, TROUBLE_AGAIN, TROUBLE_FIRST);
