@@ -76,7 +76,10 @@ export const HEADS = 1000;
 export const FIRST_BID = 30;
 export const NEXT_BID = 180;
 /** How much faster trouble turns up while somebody is going through the books. */
-export const PRYING = 2;
+export const PRYING = 3;
+/** What each trouble sorted out in person takes off her price, and how many count. */
+export const HAGGLE = 0.1;
+export const HAGGLES = 5;
 
 /** What her side will look for: places run by just the right person, what supply lines add, troubles sorted out in person since the offer, and the price in seconds of income. */
 export const terms = (n: number) => ({

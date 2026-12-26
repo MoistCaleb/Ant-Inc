@@ -6,7 +6,7 @@ import type { Bugs } from './bugs';
 import { MANAGERS, PERK, SUITED, UNSUITED, WANTS, type Craft } from './managers';
 import { CFG, type RegionId, REGIONS, MOON } from './config';
 import type { Address } from './city';
-import { BIGGER, buyer, FIRST_BID, HEADS, NEXT_BID, PRYING, terms } from './bids';
+import { BIGGER, buyer, FIRST_BID, HAGGLE, HAGGLES, HEADS, NEXT_BID, PRYING, terms } from './bids';
 import { blocked, LOAD, loads, suppliers, type Routes } from './supply';
 import { LESSON, LESSONS, REWARD, TROUBLE_AGAIN, TROUBLE_COST, TROUBLE_FIRST, TROUBLE_FROM, TROUBLE_REST, TROUBLE_SUITED, TROUBLE_UNSUITED, TROUBLES } from './trouble';
 import { ADDED_IN_3, ADDED_IN_4, BEATS, BISCUIT_CHUNKS, beatIndex, introducedBy, type Beat, type Door, type Weather } from './story';
@@ -240,6 +240,16 @@ export class Colony {
     for (let k = this.routes[from]; k && k !== this.office; k = this.routes[k]) n++;
     return n;
   }
+  /** What she wants for her company. Less, the more trouble she has watched us deal with. */
+  get asking(): number {
+    return this.bid ? this.bid.price * (1 - HAGGLE * Math.min(HAGGLES, this.sorted - this.bid.sorted)) : 0;
+  }
+  /** Sends everything straight to head office, to start again. */
+  straighten(): void {
+    this.shift(() => {
+      for (const k of LADDER) delete this.routes[k];
+    });
+  }
   /** What it takes to buy whoever wants to buy us. */
   get terms(): { kind: 'people' | 'supply' | 'route' | 'sorted' | 'price'; have: number; need: number }[] {
     const { bid } = this;
@@ -252,7 +262,7 @@ export class Colony {
       { kind: 'supply', have: this.supplyWith(), need: t.supply },
       ...(route ? [{ kind: 'route' as const, have: this.stops(route.from), need: route.stops }] : []),
       { kind: 'sorted', have: this.sorted - bid.sorted, need: t.sorted },
-      { kind: 'price', have: this.food, need: bid.price },
+      { kind: 'price', have: this.food, need: this.asking },
     ];
   }
   get canBuyOut(): boolean {
@@ -261,7 +271,7 @@ export class Colony {
   /** Buys the company that came to buy ours. */
   buyOut(): boolean {
     if (!this.canBuyOut) return false;
-    this.food -= this.bid!.price;
+    this.food -= this.asking;
     this.bid = undefined;
     this.bought++;
     this.nextBid = NEXT_BID;

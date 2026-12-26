@@ -222,3 +222,4 @@ body.looking > :not(canvas, script, .keep) {
 #terms li { padding: 8px 10px; border-radius: 8px; background: #e4eaf7; border-left: 4px solid var(--red, #c4262e); }
 #terms li.met { border-left-color: #2f8f6b; }
 #bid button { width: 100%; margin-bottom: 8px; }
+#straighten { margin-bottom: 10px; }

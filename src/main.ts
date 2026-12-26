@@ -1,4 +1,4 @@
-import { BIGGER, buyer, BUYERS, HEADS } from './sim/bids';
+import { BIGGER, buyer, BUYERS, HAGGLE, HAGGLES, HEADS, PRYING } from './sim/bids';
 import { DOCKS, SUPPLY } from './sim/supply';
 import { LESSON, LESSONS, TROUBLE_COST, TROUBLES } from './sim/trouble';
 import './style.css';
@@ -131,7 +131,7 @@ function boot(): void {
     c.onTrouble = (at, over) => {
       const t = TROUBLES[at]!;
       if (!over) say(`${t.call} Divisions pay ${Math.round(TROUBLE_COST * 100)}% less, and goods stop moving through there, until it is sorted out.`, 9000);
-      else if (over.ours) say(`${t.done} A bonus of ${fmt(over.food)} food${c.sorted <= LESSONS ? `, and divisions pay ${Math.round(LESSON * 100)}% more for good` : ''}.`, 9000);
+      else if (over.ours) say(`${t.done} A bonus of ${fmt(over.food)} food${c.sorted <= LESSONS ? `, and divisions pay ${Math.round(LESSON * 100)}% more for good` : ''}.${c.bid && c.sorted - c.bid.sorted <= HAGGLES ? ` ${buyer(c.bought).firm} is now ${Math.round(HAGGLE * 100 * (c.sorted - c.bid.sorted))}% off.` : ''}`, 9000);
       else say(`${BEATS[beatIndex(c.managers[at]!)].who.name} has dealt with it: ${lower(t.title)}. No bonus, but no trip either.`, 7000);
       paint();
     };
@@ -391,6 +391,7 @@ function boot(): void {
     if (trading && traded === false) say('Your places can send each other goods now. See the supply lines on the org chart.', 9000);
     traded = trading;
     $('supplyNews').hidden = !trading;
+    $('straighten').hidden = !trading || !Object.keys(colony.routes).length;
     if (trading) {
       const cut = bad ? colony.supplyWith() - colony.supply : 0;
       $('supplyNews').textContent = `Supply lines add ${percent(colony.supply)} to what divisions pay.${cut > 0.0005 ? ` Trouble is holding up another ${percent(cut)}.` : ''} Goods are worth more each time they pass through a place that wants them, on the way to head office. Each place can take in ${DOCKS} kinds. Trouble at one stops everything going through it.`;
@@ -705,6 +706,11 @@ function boot(): void {
     paint();
     save();
   };
+  $('straighten').addEventListener('click', () => {
+    colony.straighten();
+    say(`Everything goes straight to head office. Supply lines add ${percent(colony.supply)}.`);
+    paint();
+  });
   $('troubleGo').addEventListener('click', () => {
     if (colony.trouble && colony.visit(colony.trouble.at)) store(encode(colony));
   });
@@ -783,7 +789,7 @@ function boot(): void {
   };
   const deal2 = (b: HTMLElement, text: string) => {
     b.children[0].textContent = text;
-    b.children[1].textContent = `${fmt(colony.bid!.price)} food`;
+    b.children[1].textContent = `${fmt(colony.asking)} food`;
     b.classList.toggle('can', colony.canBuyOut);
   };
   const paintBid = () => {
@@ -792,7 +798,7 @@ function boot(): void {
     if ($('bid').hidden) return;
     const owned = c.bought ? `We own ${Array.from({ length: Math.min(c.bought, BUYERS.length) }, (_, k) => BUYERS[k].firm).join(', ')}${c.bought > BUYERS.length ? `, and ourselves ${c.bought - BUYERS.length} more times` : ''}. Income is ${fmt(c.grown)} times what it was.` : '';
     $('bidTitle').textContent = c.bid ? `An offer from ${buyer(c.bought).firm}` : 'Bought out';
-    $('bidText').textContent = c.bid ? `Nothing happens if you say no. Meet her terms and you can buy her. Trouble turns up twice as fast while her people go through the books. ${owned}` : owned;
+    $('bidText').textContent = c.bid ? `Nothing happens if you say no. Meet her terms and you can buy her. Trouble turns up ${PRYING} times as fast while her people go through the books, and each one you sort out in person takes ${Math.round(HAGGLE * 100)}% off her price, up to ${Math.round(HAGGLE * HAGGLES * 100)}%. ${owned}` : owned;
     for (const id of ['terms', 'buyOut', 'bidMemo']) $(id).hidden = !c.bid;
     if (!c.bid) return;
     const list = $('terms');

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { BIGGER, buyer, BUYERS, HEADS, NEXT_BID, terms } from '../src/sim/bids';
+import { BIGGER, buyer, BUYERS, HAGGLE, HAGGLES, HEADS, NEXT_BID, terms } from '../src/sim/bids';
 import { Colony, LADDER } from '../src/sim/colony';
 import { MANAGERS } from '../src/sim/managers';
 import { BEATS, beatIndex } from '../src/sim/story';
@@ -41,7 +41,7 @@ it('can be turned round by a well-run chart, and makes everything bigger', () =>
   const { food, paid, foodRate, each } = c;
   const { value } = c.world.traits;
   expect(c.buyOut()).toBe(true);
-  expect(c.food).toBeCloseTo(food - 1e11, -3);
+  expect(c.food).toBeCloseTo(food - 1e11 * (1 - HAGGLE), -3);
   expect(c.paid).toBeCloseTo(paid * BIGGER, -3);
   expect(c.foodRate).toBeCloseTo(foodRate * BIGGER, -3);
   expect(c.world.traits.value).toBeCloseTo(value * BIGGER);
@@ -97,3 +97,15 @@ const LONG: Partial<Record<string, Record<string, string>>> = {
   pantry: { kitchen: 'street', pantry: 'kitchen', country: 'earth', city: 'yard', earth: 'campus', campus: 'moon', street: 'country', yard: 'pantry' },
   kitchen: { street: 'country', earth: 'campus', kitchen: 'earth', moon: 'kitchen', yard: 'pantry', campus: 'street', pantry: 'city', country: 'yard' },
 };
+
+it('gets cheaper the more trouble we sort out in person, up to a point', () => {
+  const c = base({ routes, managers, sorted: 4, bid: { price: 1e12, sorted: 4 } });
+  expect(c.asking).toBeCloseTo(1e12, -3);
+  c.sorted += 2;
+  expect(c.asking).toBeCloseTo(1e12 * (1 - 2 * HAGGLE), -3);
+  c.sorted += 20;
+  expect(c.asking).toBeCloseTo(1e12 * (1 - HAGGLES * HAGGLE), -3);
+  c.straighten();
+  expect(c.routes).toEqual({});
+  expect(c.suppliersOf('space')).toHaveLength(9);
+});
