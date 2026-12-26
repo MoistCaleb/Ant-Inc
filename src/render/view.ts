@@ -24,7 +24,7 @@ import { Atlas } from './country';
 import { Globe, paintMap } from './earth';
 import { Floor } from './campus';
 import { Lunar, RAIL } from './moon';
-import { Cosmos, homeward, LOOK, retreat } from './space';
+import { Cosmos, homeward, LOOK, post, retreat } from './space';
 import type { Meeting } from '../sim/campus';
 import { CITY } from '../sim/config';
 import type { Address } from '../sim/city';
@@ -304,13 +304,27 @@ export class View {
     return !!this.look;
   }
   /** Pulls back until the Sun is a dot, and the dot is a crumb. Then comes home. */
-  lookBack(): void {
+  lookBack(bidder = -1): void {
     if (!this.starry || this.look) return;
+    this.cosmos.bidder = bidder;
     this.follow = -1;
     this.followGuest = false;
     this.mark = undefined;
     this.look = { t: 0, at: this.camera.position.clone(), to: this.controls.target.clone() };
     this.controls.enabled = false;
+  }
+  /** Gets down low and looks up at whoever we have just bought. */
+  lookUp(k: number): void {
+    if (!this.starry) return;
+    this.stopLooking();
+    this.follow = -1;
+    this.followGuest = false;
+    this.mark = undefined;
+    const a = post(k);
+    // From the far side of the nest, so that everybody is in the picture.
+    this.controls.target.set(Math.cos(a) * 20, 12, Math.sin(a) * 20);
+    this.camera.position.set(Math.cos(a) * -75, 23, Math.sin(a) * -75);
+    this.controls.update();
   }
   private stopLooking(): void {
     if (!this.look) return;
@@ -539,7 +553,7 @@ export class View {
     this.globe.update(world, alpha, colony.played);
     this.floor.update(world, alpha, colony.played, this.camera.position.distanceTo(t) < 60);
     if (this.lunar.update(world, alpha, colony.played, this.camera.position, this.camera.position.distanceTo(t) < 60)) this.renderer.shadowMap.needsUpdate = true;
-    if (this.cosmos.update(world, alpha, colony.played, this.camera.position, this.camera.position.distanceTo(t) < 60)) this.renderer.shadowMap.needsUpdate = true;
+    if (this.cosmos.update(world, alpha, colony.played, this.camera.position, this.camera.position.distanceTo(t) < 60, colony.bought)) this.renderer.shadowMap.needsUpdate = true;
     this.tables.length = 0;
     for (const m of world.campus?.meetings ?? []) {
       if (!world.isKnown(m.x, m.y)) continue;

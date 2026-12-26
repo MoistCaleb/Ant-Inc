@@ -139,6 +139,8 @@ export function headline(c: Colony): string {
   if (c.full) real.push('Office space shortage: staff now stacked', 'Queen on housing crisis: "Dig"');
   if (c.biscuit) real.push('Biscuit market crashes into yard');
   if (!c.laying) real.push('Hiring freeze enters effect, eggs told to wait');
+  if (c.bought) real.push('Very large new colleagues asked not to lean on the sky', 'Regina Grand praises onboarding, sits on it', `Company now ${c.bought + 1} sizes, all of them "medium"`);
+  if (c.bid) real.push('Shareholders told offer is "one crumb", ask which crumb', 'Very big lawyer seen reading very small print');
   if (w.count > 100) real.push(`${n} is Employee of the Month, wins one crumb`, `Payroll reaches ${(w.count * (city?.squad ?? 1)).toLocaleString()} ants, wages remain zero`);
   return Math.random() < 0.65 && real.length ? pick(real) : pick(FILLER);
 }

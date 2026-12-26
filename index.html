@@ -30,7 +30,7 @@
   <div id="nowCard"><div id="nowFace"></div><div><h2 id="nowTitle"></h2><p id="nowText"></p></div></div>
   <div id="bar"><i></i></div>
   <p id="trouble"></p>
-  <div class="row"><button class="buy" id="nowBuy"><b></b><em></em></button><button id="nowSee" hidden>Show me</button><button id="nowMore"></button></div>
+  <div class="row"><button class="buy" id="nowBuy"><b></b><em></em></button><button class="buy" id="nowOut" hidden><b></b><em></em></button><button id="nowSee" hidden>Show me</button><button id="nowMore"></button></div>
 </section>
 <aside id="sheet" hidden aria-labelledby="sheetTitle">
   <div id="sheetTop"><h2 id="sheetTitle"></h2><button id="sheetClose" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button></div>
@@ -48,6 +48,13 @@
   <section data-dept="yard">
     <div class="figure"><strong id="charted"></strong><span id="chartedOf">of the yard charted</span></div>
     <p id="dividend" hidden></p>
+    <div id="bid" hidden>
+      <h3 id="bidTitle"></h3>
+      <p id="bidText"></p>
+      <ul id="terms" aria-labelledby="bidTitle"></ul>
+      <button class="buy" id="buyOut"><b></b><em></em><span></span></button>
+      <button id="bidMemo">Read her offer again</button>
+    </div>
     <div id="chart" hidden>
       <h3 id="chartTitle">The org chart</h3>
       <p id="troubleNews" hidden></p>

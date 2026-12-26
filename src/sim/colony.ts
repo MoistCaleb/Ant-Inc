@@ -6,6 +6,7 @@ import type { Bugs } from './bugs';
 import { MANAGERS, PERK, SUITED, UNSUITED, WANTS, type Craft } from './managers';
 import { CFG, type RegionId, REGIONS, MOON } from './config';
 import type { Address } from './city';
+import { BIGGER, buyer, FIRST_BID, HEADS, NEXT_BID, PRYING, terms } from './bids';
 import { blocked, LOAD, loads, suppliers, type Routes } from './supply';
 import { LESSON, LESSONS, REWARD, TROUBLE_AGAIN, TROUBLE_COST, TROUBLE_FIRST, TROUBLE_FROM, TROUBLE_REST, TROUBLE_SUITED, TROUBLE_UNSUITED, TROUBLES } from './trouble';
 import { ADDED_IN_3, ADDED_IN_4, BEATS, BISCUIT_CHUNKS, beatIndex, introducedBy, type Beat, type Door, type Weather } from './story';
@@ -92,6 +93,10 @@ export interface Save {
   managers?: Partial<Record<RegionId, string>>;
   /** Where each place sends what it makes, if not to head office. */
   routes?: Routes;
+  /** How many companies we have bought, and the offer on the table or the seconds until there is one. */
+  bought?: number;
+  bid?: Bid;
+  nextBid?: number;
   /** What is going wrong, and how much of it is left; how many we have sorted out in person; seconds until the next. */
   trouble?: Bother;
   sorted?: number;
@@ -102,6 +107,11 @@ export interface Save {
   war: { health: number; kills: number; raids: number; lost: number; branch: number };
 }
 
+/** An offer: what it costs to turn it round, and how many troubles had been sorted out when it came. */
+export interface Bid {
+  price: number;
+  sorted: number;
+}
 /** Trouble at one place: the share of it left, and how far its manager has got with it. */
 export interface Bother {
   at: RegionId;
@@ -209,6 +219,65 @@ export class Colony {
     });
     return true;
   }
+  /** Companies one size bigger than us that are now ours. */
+  bought = 0;
+  /** An offer for us, which can be turned round. */
+  bid?: Bid;
+  private nextBid = FIRST_BID;
+  /** Called when somebody makes an offer. */
+  onBid?: () => void;
+  /** How many times bigger all income is for what we have bought. */
+  get grown(): number {
+    return BIGGER ** this.bought;
+  }
+  /** How many of us one ant on screen stands for. Going back to an old place, we see it as it was. */
+  get each(): number {
+    return (this.world.city?.squad ?? 1) * (this.world.space ? HEADS ** this.bought : 1);
+  }
+  /** Places the goods from one place go through before they get to head office. */
+  stops(from: RegionId): number {
+    let n = 0;
+    for (let k = this.routes[from]; k && k !== this.office; k = this.routes[k]) n++;
+    return n;
+  }
+  /** What it takes to buy whoever wants to buy us. */
+  get terms(): { kind: 'people' | 'supply' | 'route' | 'sorted' | 'price'; have: number; need: number }[] {
+    const { bid } = this;
+    if (!bid) return [];
+    const t = terms(this.bought);
+    const { route } = buyer(this.bought);
+    return [
+      { kind: 'people', have: this.chart.filter((k) => this.managers[k] && MANAGERS[this.managers[k]!] === WANTS[k]).length, need: t.people },
+      // Trouble is not held against the plan.
+      { kind: 'supply', have: this.supplyWith(), need: t.supply },
+      ...(route ? [{ kind: 'route' as const, have: this.stops(route.from), need: route.stops }] : []),
+      { kind: 'sorted', have: this.sorted - bid.sorted, need: t.sorted },
+      { kind: 'price', have: this.food, need: bid.price },
+    ];
+  }
+  get canBuyOut(): boolean {
+    return !!this.bid && !this.visiting && this.terms.every((t) => t.have >= t.need - 1e-9);
+  }
+  /** Buys the company that came to buy ours. */
+  buyOut(): boolean {
+    if (!this.canBuyOut) return false;
+    this.food -= this.bid!.price;
+    this.bid = undefined;
+    this.bought++;
+    this.nextBid = NEXT_BID;
+    this.foodRate *= BIGGER;
+    this.applyTraits();
+    return true;
+  }
+  /** Offers come to head office once the story has run out of planets. */
+  private stepBid(dt: number): void {
+    if (this.bid || this.beat || this.visiting || !this.world.space) return;
+    this.nextBid -= dt;
+    if (this.nextBid > 0) return;
+    // She has seen the books, so the price is more than we have.
+    this.bid = { price: Math.ceil(this.food + Math.max(1, this.foodRate) * terms(this.bought).seconds), sorted: this.sorted };
+    this.onBid?.();
+  }
   /** What is going wrong, and where. */
   trouble?: Bother;
   /** How many the player has sorted out in person. */
@@ -242,7 +311,7 @@ export class Colony {
   get paid(): number {
     let more = 0;
     for (const at of this.chart) if (this.managers[at]) more += MANAGERS[this.managers[at]!] === WANTS[at] ? SUITED : UNSUITED;
-    return this.dividend * (1 + more + Math.min(LESSONS, this.sorted) * LESSON + this.supply) * (this.trouble ? 1 - TROUBLE_COST : 1);
+    return this.dividend * (1 + more + Math.min(LESSONS, this.sorted) * LESSON + this.supply) * (this.trouble ? 1 - TROUBLE_COST : 1) * this.grown;
   }
   /** Changes something about what the divisions pay, without the smoothed income lagging behind. */
   private shift(change: () => void): void {
@@ -281,7 +350,7 @@ export class Colony {
     const { trouble } = this;
     if (!trouble) {
       if (LADDER.indexOf(this.office) < LADDER.indexOf(TROUBLE_FROM)) return;
-      this.calm -= dt;
+      this.calm -= dt * (this.bid ? PRYING : 1);
       if (this.calm > 0) return;
       const spots = this.chart.filter((k) => TROUBLES[k] && k !== this.office && k !== this.world.region && k !== this.lastTrouble);
       this.calm = 30;
@@ -698,7 +767,7 @@ export class Colony {
     t.washout = this.weather === 'rain' ? 3 : t.marks ? 1 / 3 : 1;
     t.dig = DIG(this.ranks.dig) * DEEP[this.world.region];
     t.smell = SMELL(this.ranks.antennae);
-    t.value = VALUE(this.ranks.antennae) * this.craft('find') * (this.traits.has('farm') ? 1.3 : 1);
+    t.value = VALUE(this.ranks.antennae) * this.craft('find') * (this.traits.has('farm') ? 1.3 : 1) * this.grown;
     t.tandem = this.traits.has('tandem');
     t.trunk = this.traits.has('trunk');
     t.team = this.traits.has('team');
@@ -723,7 +792,7 @@ export class Colony {
     const w = this.world;
     this.played += dt;
     w.step();
-    const f = w.takeFood() + (this.elsewhere + (w.city?.rent ?? 0)) * dt;
+    const f = w.takeFood() + (this.elsewhere + (w.city?.rent ?? 0) * this.grown) * dt;
     const s = w.takeSoil();
     this.food += f;
     this.earned += f;
@@ -731,8 +800,8 @@ export class Colony {
     const treat = w.moon ?? w.space;
     if (treat?.bounty) {
       // A treat, not income.
-      this.food += treat.bounty;
-      this.earned += treat.bounty;
+      this.food += treat.bounty * this.grown;
+      this.earned += treat.bounty * this.grown;
       treat.bounty = 0;
     }
     if (w.earth?.changed) {
@@ -775,6 +844,7 @@ export class Colony {
     this.grow(dt);
     this.stepStory(dt);
     this.stepTrouble(dt);
+    this.stepBid(dt);
 
     if (this.crumbs < CRUMB_CHARGES) {
       this.crumbClock += dt;
@@ -811,6 +881,7 @@ export class Colony {
       larder: this.world.larder, crowd: this.crowd, crew: this.world.packCrew(),
       divisions: this.divisions, managers: { ...this.managers },
       routes: { ...this.routes }, trouble: this.trouble && { ...this.trouble }, sorted: this.sorted, calm: this.calm,
+      bought: this.bought, bid: this.bid && { ...this.bid }, nextBid: this.nextBid,
       front: this.front && { ...this.pack(this.front), larder: this.front.larder, crew: this.front.packCrew(), region: this.front.region, rate: this.frontRate },
     };
   }
@@ -914,6 +985,7 @@ export class Colony {
       const id = d.managers?.[at];
       if (typeof id === 'string' && c.candidates.includes(id) && !Object.values(c.managers).includes(id)) c.managers[at] = id;
     }
+    if (office === 'space' && c.chapter >= BEATS.length) c.bought = Math.floor(num(d.bought, 0, 60, 0));
     c.settle(d);
     // Older saves start with the ground they had.
     if (typeof d.known !== 'string' && c.chapter > 3) c.world.reveal(0, 0, 112);
@@ -935,13 +1007,15 @@ export class Colony {
       office.restoreCrew(front.crew);
       c.world = here;
       c.front = office;
-      c.frontRate = num(front.rate, 0, 1e18, 0);
+      c.frontRate = num(front.rate, 0, 1e60, 0);
     }
     for (const from of c.chart) {
       const to = d.routes?.[from];
       if (to && to !== from && from !== c.office && to !== c.office && c.chart.includes(to) && !c.barred(from, to)) c.routes[from] = to;
     }
     c.sorted = Math.floor(num(d.sorted, 0, 1e6, 0));
+    c.nextBid = num(d.nextBid, 0, NEXT_BID, FIRST_BID);
+    if (d.bid && typeof d.bid === 'object' && c.office === 'space' && !c.beat) c.bid = { price: num(d.bid.price, 1, 1e60, 1e60), sorted: Math.floor(num(d.bid.sorted, 0, c.sorted, c.sorted)) };
     c.calm = num(d.calm, 0, TROUBLE_AGAIN, TROUBLE_FIRST);
     const t = d.trouble;
     if (t && typeof t === 'object' && TROUBLES[t.at] && c.chart.includes(t.at) && t.at !== c.office) {

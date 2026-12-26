@@ -32,6 +32,8 @@ export interface Beat {
   /** Trouble that lasts until the offer is taken. */
   weather?: Weather;
   trouble?: string;
+  /** For memos that offer nothing to buy. */
+  fact?: string;
 }
 
 const queen: Person = { name: 'The Queen', job: 'Founder', color: '#7a2f1c', hat: 'crown' };

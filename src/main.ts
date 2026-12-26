@@ -1,3 +1,4 @@
+import { BIGGER, buyer, BUYERS, HEADS } from './sim/bids';
 import { DOCKS, SUPPLY } from './sim/supply';
 import { LESSON, LESSONS, TROUBLE_COST, TROUBLES } from './sim/trouble';
 import './style.css';
@@ -33,7 +34,8 @@ const pressed = (b: HTMLElement) => b.getAttribute('aria-pressed') === 'true';
 function fmt(n: number): string {
   if (n < 10 && n % 1 > 0.049) return n.toFixed(1);
   if (n < 10000) return Math.floor(n).toLocaleString();
-  const units = ['K', 'M', 'B', 'T', 'Q', 'Qi', 'Sx', 'Sp'];
+  const units = ['K', 'M', 'B', 'T', 'Q', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc'];
+  if (n >= 1e36) return n.toExponential(1).replace('+', '');
   let u = -1;
   while (n >= 1000 && u < units.length - 1) {
     n /= 1000;
@@ -122,6 +124,10 @@ function boot(): void {
     colony = c;
     traded = undefined;
     c.onMemo = openMemo;
+    c.onBid = () => {
+      seenBid = -1;
+      openMemo(bidMemo());
+    };
     c.onTrouble = (at, over) => {
       const t = TROUBLES[at]!;
       if (!over) say(`${t.call} Divisions pay ${Math.round(TROUBLE_COST * 100)}% less, and goods stop moving through there, until it is sorted out.`, 9000);
@@ -240,14 +246,14 @@ function boot(): void {
     }
     if (earth) {
       const c = CONTINENTS[earth.on[a.id]];
-      if (a.state === 'ours') return say(`${a.name} is ours. ${humans(a.votes)} humans, ${fmt(earth.pays(a))} food a second.`);
+      if (a.state === 'ours') return say(`${a.name} is ours. ${humans(a.votes)} humans, ${fmt(earth.pays(a) * colony.grown)} food a second.`);
       if (!earth.pick(a)) return say(c.name === 'Ant-arctica' && !colony.traits.has('antifreeze') ? 'Too cold. Nobody lands on Ant-arctica without a coat.' : `${a.name} is too far for a landing party. Take somewhere closer first.`);
       say(`Everyone to ${a.name}: ${humans(a.votes)} humans.${earth.cold(a.y) && !colony.traits.has('antifreeze') ? ' It is winter there, so this will be slow.' : ''}`);
       paint();
       return;
     }
     if (country) {
-      if (a.state === 'ours') return say(a.cut ? `${a.name} is ours, but no road of ours reaches it, so it pays ${w0(country.pays(a))}.` : `${a.name} is ours. ${a.votes} votes, ${fmt(country.pays(a))} food a second.`);
+      if (a.state === 'ours') return say(a.cut ? `${a.name} is ours, but no road of ours reaches it, so it pays ${w0(country.pays(a) * colony.grown)}.` : `${a.name} is ours. ${a.votes} votes, ${fmt(country.pays(a))} food a second.`);
       if (!country.pick(a)) return say(`No road of ours goes to ${a.name} yet. Take somewhere next to it first.`);
       say(`${country.approach === 'march' ? 'Marching on' : 'Campaigning in'} ${a.name}: ${a.votes} votes${perk(a) ? `. ${perk(a)}` : ''}.`);
       paint();
@@ -261,9 +267,9 @@ function boot(): void {
       paint();
       return;
     }
-    if (a.state === 'ours') return say(`${a.name} is ours. It pays ${fmt(a.rent)} food a second.`);
+    if (a.state === 'ours') return say(`${a.name} is ours. It pays ${fmt(a.rent * colony.grown)} food a second.`);
     colony.world.city!.pick(a);
-    say(`Squads sent to ${a.name}. ${PERKS[a.trade] ?? `Rent ${fmt(a.rent)} a second`}.`);
+    say(`Squads sent to ${a.name}. ${PERKS[a.trade] ?? `Rent ${fmt(a.rent * colony.grown)} a second`}.`);
     paint();
   };
   const w1 = (t: TraitId) => colony.traits.has(t);
@@ -292,11 +298,11 @@ function boot(): void {
       note.textContent = a.threat ? 'Being taken back' : `${a.state === 'open' ? 'Old staff being shown out' : city!.target === a ? 'Being restructured' : 'Old management'}. ${PERKS[a.trade] ?? `Worth ${fmt(campus.worth(a))}/s`}`;
     } else if (earth) {
       const cold = earth.cold(a.y);
-      note.textContent = a.threat ? 'Being taken back' : `${humans(a.votes)} humans. ${a.state === 'open' ? 'Borders open, emptying' : !earth.reachable(a) ? (earth.on[a.id] === 6 && !w1('antifreeze') ? 'Too cold without a coat' : 'Too far to land yet') : earth.target === a ? 'At the border now' : `${fmt(a.rent)}/s`}${cold ? '. Winter' : ''}`;
+      note.textContent = a.threat ? 'Being taken back' : `${humans(a.votes)} humans. ${a.state === 'open' ? 'Borders open, emptying' : !earth.reachable(a) ? (earth.on[a.id] === 6 && !w1('antifreeze') ? 'Too cold without a coat' : 'Too far to land yet') : earth.target === a ? 'At the border now' : `${fmt(a.rent * colony.grown)}/s`}${cold ? '. Winter' : ''}`;
     } else if (country) {
       const here = city!.target === a;
-      note.textContent = a.threat ? 'Being taken back' : a.cut ? `Cut off. Pays ${w0(country.pays(a))}` : `${a.votes} votes. ${a.state === 'open' ? 'Gates open, emptying' : !country.reachable(a) ? 'No road of ours yet' : here ? (country.approach === 'march' ? 'Marching on it' : `Campaigning, ${Math.floor((a.poll / country.quorum) * 100)}% there`) : a.poll > 0.02 ? `${Math.floor((a.poll / country.quorum) * 100)}% won over` : `${fmt(a.rent)}/s`}${perk(a) ? `. ${perk(a)}` : ''}`;
-    } else note.textContent = a.threat ? 'Being taken back' : `${a.state === 'open' ? 'Doors open, emptying' : city!.target === a ? 'Squads at the door' : 'Locked'}. ${PERKS[a.trade] ?? `Rent ${fmt(a.rent)}/s`}`;
+      note.textContent = a.threat ? 'Being taken back' : a.cut ? `Cut off. Pays ${w0(country.pays(a) * colony.grown)}` : `${a.votes} votes. ${a.state === 'open' ? 'Gates open, emptying' : !country.reachable(a) ? 'No road of ours yet' : here ? (country.approach === 'march' ? 'Marching on it' : `Campaigning, ${Math.floor((a.poll / country.quorum) * 100)}% there`) : a.poll > 0.02 ? `${Math.floor((a.poll / country.quorum) * 100)}% won over` : `${fmt(a.rent * colony.grown)}/s`}${perk(a) ? `. ${perk(a)}` : ''}`;
+    } else note.textContent = a.threat ? 'Being taken back' : `${a.state === 'open' ? 'Doors open, emptying' : city!.target === a ? 'Squads at the door' : 'Locked'}. ${PERKS[a.trade] ?? `Rent ${fmt(a.rent * colony.grown)}/s`}`;
     bar.style.setProperty('--p', String(left(a)));
     el.setAttribute('aria-pressed', String(city!.target === a));
     return el;
@@ -486,7 +492,7 @@ function boot(): void {
       $('held').textContent = String(space.taken);
       $('heldOf').textContent = `of ${space.list.length} worlds are ours`;
       const many = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-      $('rent').textContent = `Planets: ${space.planets} of 7. Profit: ${fmt(space.rent)} food every second.${space.charter ? ` ${many(space.count(1), 'shipyard')} and ${many(space.count(2), 'fort')}.` : ''}${space.comets ? ` ${many(space.caught, 'comet')} caught.` : ''}`;
+      $('rent').textContent = `Planets: ${space.planets} of 7. Profit: ${fmt(space.rent * colony.grown)} food every second.${space.charter ? ` ${many(space.count(1), 'shipyard')} and ${many(space.count(2), 'fort')}.` : ''}${space.comets ? ` ${many(space.caught, 'comet')} caught.` : ''}`;
       const open = space.list.filter((a) => w.isKnown(a.dx, a.dy) && (a.state !== 'ours' || a.threat));
       const rank = (a: Address) => (a.threat ? 0 : a === space.target ? 1 : space.reachable(a) ? 2 : 3);
       const rows = open.sort((a, b) => rank(a) - rank(b) || a.id - b.id).map((a) => lot(a) as HTMLElement);
@@ -499,7 +505,7 @@ function boot(): void {
       $('heldOf').textContent = `of ${moon.list.length} craters are ours`;
       const dark = moon.list.filter((a) => a.state === 'ours' && moon.dark(a)).length;
       const night = !dark ? '' : w1('moonlight') ? ` ${dark} on the night shift, at full pay.` : ` ${dark} in the dark, paying less than half.`;
-      $('rent').textContent = `Cheese: ${fmt(moon.rent)} food every second.${night}${moon.track ? moon.rail >= MOON.rails ? ' The launch rail is finished.' : ` Launch rail: ${moon.rail} of ${MOON.rails} lengths.` : ''}`;
+      $('rent').textContent = `Cheese: ${fmt(moon.rent * colony.grown)} food every second.${night}${moon.track ? moon.rail >= MOON.rails ? ' The launch rail is finished.' : ` Launch rail: ${moon.rail} of ${MOON.rails} lengths.` : ''}`;
       const open = moon.list.filter((a) => w.isKnown(a.dx, a.dy) && (a.state !== 'ours' || a.threat));
       const rank = (a: Address) => (a.threat ? 0 : a === moon.target ? 1 : moon.reachable(a) ? 2 : 3);
       fill($('addresses'), open.sort((a, b) => rank(a) - rank(b) || a.id - b.id).map((a) => lot(a)));
@@ -510,7 +516,7 @@ function boot(): void {
       $('heldOf').textContent = `votes of 538. ${COUNTRY.win} wins`;
       const cut = country.list.filter((a) => a.cut).length;
       const at = country.target;
-      $('rent').textContent = `Tax: ${fmt(country.rent)} food every second. ${Math.round(country.approval * 100)}% of the country likes us. ${country.approach === 'march' ? 'Marching is quick and pays loot, but people get angry and the government hurries.' : `Campaigning costs food${at ? `, ${fmt(country.lunch(at))} for ${at.name}` : ''}, but the city pays in full and people like it.`}${cut ? ` ${cut} cut off.` : ''}`;
+      $('rent').textContent = `Tax: ${fmt(country.rent * colony.grown)} food every second. ${Math.round(country.approval * 100)}% of the country likes us. ${country.approach === 'march' ? 'Marching is quick and pays loot, but people get angry and the government hurries.' : `Campaigning costs food${at ? `, ${fmt(country.lunch(at))} for ${at.name}` : ''}, but the city pays in full and people like it.`}${cut ? ` ${cut} cut off.` : ''}`;
       const show = country.list.filter((a) => w.isKnown(a.dx, a.dy) && (a.state !== 'ours' || a.threat || a.cut));
       const rank = (a: Address) => (a.threat ? 0 : a === at ? 1 : a.cut ? 2 : country.reachable(a) ? 3 : 4);
       fill($('addresses'), show.sort((a, b) => rank(a) - rank(b) || b.votes - a.votes).map((a) => lot(a)));
@@ -519,7 +525,7 @@ function boot(): void {
       const [north, south] = earth.winters;
       $('held').textContent = humans(earth.people);
       $('heldOf').textContent = 'of 8 billion humans on staff';
-      $('rent').textContent = `Tax: ${fmt(earth.rent)} food every second. ${north > 0.2 ? 'Winter in the north' : south > 0.2 ? 'Winter in the south' : 'Mild everywhere'}. ${colony.traits.has('antifreeze') ? 'We have coats, and nobody attacks a country in the snow.' : 'Winter slows our people and halves the push, but nobody attacks a country in the snow.'}`;
+      $('rent').textContent = `Tax: ${fmt(earth.rent * colony.grown)} food every second. ${north > 0.2 ? 'Winter in the north' : south > 0.2 ? 'Winter in the south' : 'Mild everywhere'}. ${colony.traits.has('antifreeze') ? 'We have coats, and nobody attacks a country in the snow.' : 'Winter slows our people and halves the push, but nobody attacks a country in the snow.'}`;
       const rank = (a: Address) => (a.threat ? 0 : a === earth.target ? 1 : earth.reachable(a) ? 2 : 3);
       fill($('addresses'), CONTINENTS.flatMap((c, k) => {
         const all = earth.members(k);
@@ -536,13 +542,13 @@ function boot(): void {
       $('heldOf').textContent = 'of 26 departments are ours';
       const stuck = campus.meetings.length ? ` ${campus.meetings.length} ${campus.meetings.length === 1 ? 'meeting' : 'meetings'} on, ${campus.stuck} staff stuck in ${campus.meetings.length === 1 ? 'it' : 'them'}.` : '';
       const eta = campus.pace > 0 ? `, done in about ${duration((1 - campus.rocket) / campus.pace)} at this rate` : '';
-      $('rent').textContent = `Profit: ${fmt(campus.rent)} food every second.${campus.pad ? ` Rocket: ${Math.floor(campus.rocket * 100)}%${campus.rocket < 1 ? eta : ', finished'}.` : ''}${stuck}`;
+      $('rent').textContent = `Profit: ${fmt(campus.rent * colony.grown)} food every second.${campus.pad ? ` Rocket: ${Math.floor(campus.rocket * 100)}%${campus.rocket < 1 ? eta : ', finished'}.` : ''}${stuck}`;
       const open = campus.list.filter((a) => w.isKnown(a.dx, a.dy) && (a.state !== 'ours' || a.threat));
       fill($('addresses'), [...open].sort((a, b) => Number(b.threat) - Number(a.threat) || Number(b === city!.target) - Number(a === city!.target) || a.id - b.id).map((a) => lot(a)));
     } else if (city) {
       $('heldOf').textContent = 'of 26 addresses held';
       $('held').textContent = String(city.taken);
-      $('rent').textContent = `Rent: ${fmt(city.rent)} food every second.${city.owns('exchange') ? ' Doubled by the Stock Exchange.' : ''}`;
+      $('rent').textContent = `Rent: ${fmt(city.rent * colony.grown)} food every second.${city.owns('exchange') ? ' Doubled by the Stock Exchange.' : ''}`;
       const open = city.list.filter((a) => w.isKnown(a.dx, a.dy) && (a.state !== 'ours' || a.threat));
       fill($('addresses'), [...open].sort((a, b) => Number(b.threat) - Number(a.threat) || Number(b === city.target) - Number(a === city.target) || a.id - b.id).map((a) => lot(a)));
     }
@@ -625,7 +631,33 @@ function boot(): void {
   let reading: Beat | undefined;
   let raiding = false;
   let footsteps = false;
+  /** The offer on the table, or one from before, as a memo. */
+  const bidMemo = (n = colony.bought): Beat => {
+    const { who, title, memo, fact } = buyer(n);
+    return { id: 'bid', act: 'Act fifteen: The offer', who, title, memo, fact, goal: '', progress: () => [0, 1] };
+  };
+  /** Which offers have been looked up at, so that reading one again leaves the camera alone. */
+  let seenBid = -1;
+  const buyOut = () => {
+    const b = buyer(colony.bought);
+    if (!colony.buyOut()) return;
+    seenBid = colony.bought;
+    if (reading) closeMemo();
+    openDept('');
+    if (view.inside) look(false);
+    follow(false);
+    view.lookUp(Math.min(colony.bought, BUYERS.length) - 1);
+    say(`${b.done} We are one size bigger: ${BIGGER} times the income, and ${fmt(HEADS)} times as many of us. Look up, she is waving.`, 12000);
+    paint();
+    save();
+  };
   const closeMemo = () => {
+    if (reading?.id === 'bid' && colony.world.space && seenBid !== colony.bought) {
+      seenBid = colony.bought;
+      if (view.inside) look(false);
+      follow(false);
+      view.lookBack(colony.bought);
+    }
     // Nobody should miss this because they were reading.
     if (reading?.id === 'liftoff' && colony.world.campus) {
       colony.world.campus.launched = colony.world.time;
@@ -656,7 +688,7 @@ function boot(): void {
     $('memoJob').textContent = b.who.job;
     $('memoTitle').textContent = b.title;
     $('memoText').textContent = b.memo;
-    $('memoFact').textContent = d ? `True story: ${d.fact}` : b.offer === 'digging' ? 'Diggers haul soil out to the mound. Spend it on new floors in the Nest department.' : b.id === 'start' ? 'Tap the ground to drop a crumb for your ant to find.' : '';
+    $('memoFact').textContent = d ? `True story: ${d.fact}` : b.offer === 'digging' ? 'Diggers haul soil out to the mound. Spend it on new floors in the Nest department.' : b.id === 'start' ? 'Tap the ground to drop a crumb for your ant to find.' : b.fact ? `True story: ${b.fact}` : '';
     $('memoClose').textContent = d ? 'Later' : 'On it';
     $('memo').hidden = false;
     $('memo').scrollTop = 0;
@@ -684,9 +716,20 @@ function boot(): void {
     if (view.inside) look(false);
     if (colony.scene) view.watch(colony.scene);
   });
+  $('buyOut').addEventListener('click', buyOut);
+  $('nowOut').addEventListener('click', buyOut);
+  $('bidMemo').addEventListener('click', () => {
+    if (!colony.bid) return;
+    seenBid = colony.bought;
+    openMemo(bidMemo());
+  });
   $('nowMore').addEventListener('click', () => {
     if (colony.visiting) {
       if (colony.visit(colony.office)) store(encode(colony));
+      return;
+    }
+    if (!colony.beat && colony.bid) {
+      openDept('yard');
       return;
     }
     if (colony.beat?.offer === 'digging' && !colony.visitor) openDept('nest');
@@ -725,9 +768,46 @@ function boot(): void {
     let out = 0;
     for (let i = 0; i < w.count; i++) if (w.isSoldier(i) && w.exposed(i)) out++;
     const holds = w.city ? ` ${fmt(w.city.repelled)} ${w.city.repelled === 1 ? 'attack' : 'attacks'} seen off, ${fmt(w.city.lost)} ${w.city.lost === 1 ? 'address' : 'addresses'} lost.` : '';
-    $('warNews').textContent = `${under.length ? `Under attack: ${under.map((a) => a.name).join(', ')}. Guards go there by themselves.` : foe ? `Nearest threat: ${the(foe)}, ${Math.max(1, Math.ceil((foe.hp / foe.max) * 100))}% strength.` : 'No threats in sight.'}${holds} ${c.soldiers ? `${fmt(out * c.crowd * (w.city?.squad ?? 1))} guards are out.` : 'Nobody is on guard. Put some staff on it below.'}`;
+    $('warNews').textContent = `${under.length ? `Under attack: ${under.map((a) => a.name).join(', ')}. Guards go there by themselves.` : foe ? `Nearest threat: ${the(foe)}, ${Math.max(1, Math.ceil((foe.hp / foe.max) * 100))}% strength.` : 'No threats in sight.'}${holds} ${c.soldiers ? `${fmt(out * c.crowd * c.each)} guards are out.` : 'Nobody is on guard. Put some staff on it below.'}`;
     $('visit').hidden = !under.length && !foe;
     $('visit').textContent = under.length ? 'See the attack' : 'See the threat';
+  };
+  /** One of her terms, in words. */
+  const termText = (t: Colony['terms'][number]): string => {
+    const { route } = buyer(colony.bought);
+    if (t.kind === 'people') return `Just the right person in charge of ${t.need} places (${t.have} now)`;
+    if (t.kind === 'supply') return `Supply lines that add ${percent(t.need)} (${percent(t.have)} now)`;
+    if (t.kind === 'route') return `${SUPPLY[route!.from].good[0].toUpperCase()}${SUPPLY[route!.from].good.slice(1)} going through ${t.need} places on its way to head office (${t.have} now)`;
+    if (t.kind === 'sorted') return `${t.need === 1 ? 'One trouble' : `${t.need} troubles`} sorted out in person since the offer (${t.have} now)`;
+    return `${fmt(t.need)} food in the bank (${fmt(t.have)} now)`;
+  };
+  const deal2 = (b: HTMLElement, text: string) => {
+    b.children[0].textContent = text;
+    b.children[1].textContent = `${fmt(colony.bid!.price)} food`;
+    b.classList.toggle('can', colony.canBuyOut);
+  };
+  const paintBid = () => {
+    const c = colony;
+    $('bid').hidden = !c.bid && !c.bought;
+    if ($('bid').hidden) return;
+    const owned = c.bought ? `We own ${Array.from({ length: Math.min(c.bought, BUYERS.length) }, (_, k) => BUYERS[k].firm).join(', ')}${c.bought > BUYERS.length ? `, and ourselves ${c.bought - BUYERS.length} more times` : ''}. Income is ${fmt(c.grown)} times what it was.` : '';
+    $('bidTitle').textContent = c.bid ? `An offer from ${buyer(c.bought).firm}` : 'Bought out';
+    $('bidText').textContent = c.bid ? `Nothing happens if you say no. Meet her terms and you can buy her. Trouble turns up twice as fast while her people go through the books. ${owned}` : owned;
+    for (const id of ['terms', 'buyOut', 'bidMemo']) $(id).hidden = !c.bid;
+    if (!c.bid) return;
+    const list = $('terms');
+    const { terms } = c;
+    while (list.children.length < terms.length) list.append(document.createElement('li'));
+    while (list.children.length > terms.length) list.lastElementChild!.remove();
+    terms.forEach((t, k) => {
+      const li = list.children[k];
+      const met = t.have >= t.need - 1e-9;
+      li.classList.toggle('met', met);
+      li.textContent = `${met ? 'Done: ' : ''}${met ? lower(termText(t)) : termText(t)}`;
+    });
+    deal2($('buyOut'), `Buy ${buyer(c.bought).firm}`);
+    ($('buyOut') as HTMLButtonElement).disabled = !c.canBuyOut;
+    $('buyOut').children[2].textContent = c.visiting ? 'Go back to head office to sign' : `${BIGGER} times the income, ${fmt(HEADS)} times the staff, and one size bigger`;
   };
   const paintStory = () => {
     const c = colony;
@@ -741,7 +821,7 @@ function boot(): void {
       $('nowFace').dataset.who = face?.name ?? '';
       $('nowFace').innerHTML = face ? portrait(face) : '';
     }
-    $('act').textContent = c.visiting ? 'The org chart' : b ? b.act : 'End of act fourteen';
+    $('act').textContent = c.visiting ? 'The org chart' : b ? b.act : c.bid || c.bought ? 'Act fifteen: The offer' : 'End of act fourteen';
     const steps = !!c.world.human?.walking;
     if (steps && !footsteps && !reading) say(c.world.human?.paw ? 'The purring has stopped.' : 'Footsteps. The Human is on its way to the fridge.');
     footsteps = steps;
@@ -752,7 +832,9 @@ function boot(): void {
       : c.unlocked('counting') ? `Food nearby is running out. Chart new ground${c.world.bugs ? ' or hunt a bug' : ''}.`
       : 'Food nearby is running out. Scouts are looking farther out.';
     paintDeal($('nowBuy'), open);
-    $('nowMore').hidden = !(open || v || c.visiting);
+    const bid = !b && !c.visiting && c.bid;
+    $('nowMore').hidden = !(open || v || c.visiting || bid);
+    $('nowOut').hidden = !(bid && c.canBuyOut);
     $('nowSee').hidden = !c.scene;
     let share = -1;
     if (c.trouble?.at === c.world.region) {
@@ -766,9 +848,18 @@ function boot(): void {
       const boss = c.managers[c.world.region];
       $('nowText').textContent = `${boss ? `Run by ${BEATS[beatIndex(boss)].who.name}. ` : ''}Head office is ${WHERE[c.office][1]}, carrying on without you. The story waits until you are back.`;
       $('nowMore').textContent = 'Back to head office';
+    } else if (bid) {
+      const { terms } = c;
+      const met = terms.filter((t) => t.have >= t.need - 1e-9).length;
+      const next = terms.find((t) => t.have < t.need - 1e-9);
+      $('nowTitle').textContent = `Buy ${buyer(c.bought).firm}`;
+      $('nowText').textContent = next ? `She wants to buy us. Buy her instead. ${met} of ${terms.length} terms met. Next: ${lower(termText(next))}` : 'Every term is met. She did not expect that.';
+      $('nowMore').textContent = 'See the terms';
+      share = met / terms.length;
+      deal2($('nowOut'), 'Buy her out');
     } else if (!b) {
-      $('nowTitle').textContent = 'That is everywhere';
-      $('nowText').textContent = 'One crumb, one hole, seven planets, and they all report to you. Everything goes on paying. That is the end of the story for now, unless somebody very big has other plans.';
+      $('nowTitle').textContent = c.bought ? 'One size bigger' : 'That is everywhere';
+      $('nowText').textContent = c.bought >= BUYERS.length ? 'You own the company that owns the company. It is you, all the way up, and somebody is bending down.' : c.bought ? `${buyer(c.bought - 1).firm} works for you now. Everything pays ${BIGGER} times as much. Somebody bigger will have noticed.` : 'One crumb, one hole, seven planets, and they all report to you. Somebody very big is reading your accounts.';
     } else if (v) {
       $('nowTitle').textContent = 'Someone is coming';
       $('nowText').textContent = 'A stranger is walking up to the nest.';
@@ -807,11 +898,12 @@ function boot(): void {
       raiding = war.underway;
     }
     paintGuard();
+    paintBid();
     paintYard();
     const alerts: Record<Dept, string> = {
       nest: !c.housingMaxed && c.soil >= c.housingCost ? '1' : '',
       team: String(RANKS.filter((r) => c.ranks[r.id] > 0 && c.food >= c.rankCost(r.id)).length || ''),
-      yard: c.world.strike || (c.trouble && c.trouble.at !== c.world.region) ? '!' : '',
+      yard: c.canBuyOut || c.world.strike || (c.trouble && c.trouble.at !== c.world.region) ? '!' : '',
       guard: war?.underway || war?.march || c.world.city?.siege(0, 0) ? '!' : '',
     };
     const ready: Record<Dept, boolean> = {
@@ -882,15 +974,14 @@ function boot(): void {
   const paint = () => {
     paintStory();
     const c = colony;
-    const w = c.world;
     $('food').textContent = fmt(c.food);
     $('soil').textContent = fmt(c.soil);
     $('foodRate').textContent = `+${fmt(c.foodRate)}/s`;
     $('soilRate').textContent = `+${fmt(c.soilRate)}/s`;
-    $('ants').textContent = `${fmt(c.staff * (w.city?.squad ?? 1))} / ${fmt(c.capacity * (w.city?.squad ?? 1))}`;
+    $('ants').textContent = `${fmt(c.staff * c.each)} / ${fmt(c.capacity * c.each)}`;
     $('eggs').textContent = c.staff < c.capacity && c.full && c.laying && c.food >= EGG_COST ? 'Hiring for new floors' : c.eggs.length ? `${c.eggs.length} egg${c.eggs.length === 1 ? '' : 's'}` : c.full ? 'Nest is full' : !c.laying ? 'Not laying' : c.food < EGG_COST ? 'Needs food' : 'Laying';
 
-    const each = w.city?.squad ?? 1;
+    const { each } = c;
     $('digEffect').textContent = c.housingMaxed ? 'The nest is as big as it gets' : `Room for ${fmt(c.capacity * each)} → ${fmt(Math.floor(c.capacity * 1.6) * each)} ants. More ants, bigger loads`;
     $('digCost').textContent = c.housingMaxed ? '' : `${fmt(c.housingCost)} soil`;
     price($('dig'), c.housingMaxed ? 0 : c.soil, c.housingCost);
@@ -1009,6 +1100,11 @@ function boot(): void {
           Object.assign(document.createElement('summary'), { textContent: `${b.who.name}: ${b.title}` }),
           Object.assign(document.createElement('p'), { textContent: b.memo }),
         );
+        return d;
+      }),
+      ...Array.from({ length: Math.min(BUYERS.length, colony.bought + (colony.bid ? 1 : 0)) }, (_, k) => {
+        const d = document.createElement('details');
+        d.append(Object.assign(document.createElement('summary'), { textContent: `${BUYERS[k].who.name}: ${BUYERS[k].title}` }), Object.assign(document.createElement('p'), { textContent: BUYERS[k].memo }));
         return d;
       }),
     );

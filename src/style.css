@@ -213,3 +213,12 @@ body.looking > :not(canvas, script, .keep) {
 #chartPlaces .bad button { background: #c8282d; color: #fff; }
 #chartPlaces button[aria-pressed='true'] { background: var(--blue); color: #fff; }
 #chartPlaces select { min-height: 44px; min-width: 0; width: 100%; padding: 4px 6px; border: 2px solid #c5cfea; border-radius: 8px; background: #fff; color: inherit; font: inherit; font-size: 14px; }
+
+#bid { margin-bottom: 14px; }
+#bid[hidden] { display: none; }
+#bid p { margin: 0 0 8px; font-size: 14px; }
+#terms { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; font-size: 14px; }
+#terms[hidden] { display: none; }
+#terms li { padding: 8px 10px; border-radius: 8px; background: #e4eaf7; border-left: 4px solid var(--red, #c4262e); }
+#terms li.met { border-left-color: #2f8f6b; }
+#bid button { width: 100%; margin-bottom: 8px; }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buyer, BUYERS } from '../sim/bids';
 import type { Address } from '../sim/city';
 import { Rng } from '../sim/rng';
 import type { World } from '../sim/world';
@@ -327,6 +328,9 @@ export class Cosmos {
   readonly group = new THREE.Group();
   /** While looking back: 0 here, 1 as far away as it gets. */
   pull = 0;
+  /** Whose doorstep is out there, or -1 for somebody we have not met. */
+  bidder = -1;
+  private readonly payroll = new Payroll();
   private readonly sky = heavens();
   private readonly land: THREE.Mesh;
   private readonly shades: THREE.InstancedMesh;
@@ -394,7 +398,7 @@ export class Cosmos {
   }
 
   /** Returns true when something that casts a shadow has changed. */
-  update(world: World, alpha: number, time: number, camera: THREE.Vector3, near: boolean): boolean {
+  update(world: World, alpha: number, time: number, camera: THREE.Vector3, near: boolean, bought = 0): boolean {
     const { space } = world;
     this.group.visible = !!space;
     if (!space) {
@@ -402,6 +406,9 @@ export class Cosmos {
       return false;
     }
     const now = world.time + (alpha - 1) / 30;
+    if (!this.payroll.group.parent) this.group.add(this.payroll.group);
+    this.payroll.update(bought, time);
+    this.payroll.group.visible = this.pull < 0.2;
     this.sky.group.position.set(camera.x, 0, camera.z);
     this.sky.earth.rotation.y = -1.2 + time * 0.02;
     this.sky.fade(1 - smoothstep(this.pull, 0.24, 0.4));
@@ -409,6 +416,7 @@ export class Cosmos {
     this.land.visible = this.pull < 0.36;
     if (this.pull > 0) {
       if (!this.yard) this.group.add((this.yard = new Yard()).group);
+      this.yard.dress(this.bidder);
       this.yard.update(this.pull, time);
     }
     if (this.yard) this.yard.group.visible = this.pull > 0.12;
@@ -578,6 +586,98 @@ const solid2 = (color: string) => misty(new THREE.MeshLambertMaterial({ color, f
 
 /** How far down the ground is, from on top of a crumb. */
 const LAWN = -520;
+/** Somebody very big, bending down to look at us. */
+function giant(mat: THREE.Material, head: THREE.Group, arm: THREE.Group): THREE.Group {
+  const add = (g: Geo[], to: THREE.Object3D) => {
+  const m = new THREE.Mesh(merged(g), mat);
+  m.frustumCulled = false;
+  to.add(m);
+  };
+  const [B, L, H] = ['#4a2f22', '#38231a', '#5c3a2a'];
+  const blob = (rx: number, ry: number, rz: number, x: number, y: number, z: number, c: string, tilt = 0) => paint(new THREE.IcosahedronGeometry(1, 4).scale(rx, ry, rz).rotateZ(tilt).translate(x, y, z), c);
+  const all = new THREE.Group();
+  const leg = (side: number, x: number, foot: number, out: number): Geo[] => {
+    const knee = [x + (foot - x) * 0.45, 4300, side * out * 0.62];
+    return [tube([x, 2500, side * 420], knee, 170, L, 7), tube(knee, [foot, 900, side * out], 130, B, 7), tube([foot, 900, side * out], [foot + (foot > x ? 520 : -520), 40, side * (out + 260)], 95, L, 6), blob(210, 210, 210, knee[0], knee[1], knee[2], L)];
+  };
+  add([
+    blob(2050, 1500, 1450, -3500, 3500, 0, B, -0.32), ...[-2500, -3300, -4150].map((x, k) => paint(new THREE.TorusGeometry(1390 - k * 60, 70, 5, 30).rotateY(Math.PI / 2).rotateZ(-0.32).translate(x, 3250 + k * 270, 0), '#6b4430')), blob(430, 560, 420, -1300, 2750, 0, L), blob(1450, 780, 720, 250, 2700, 0, H, -0.16), blob(560, 500, 520, 1500, 2320, 0, L),
+    ...leg(1, 900, 2500, 2700), ...leg(1, 200, -300, 3100), ...leg(-1, 200, -300, 3100), ...leg(1, -500, -3200, 2900), ...leg(-1, -500, -3200, 2900),
+  ], all);
+  // The one that is waving.
+  arm.position.set(900, 2500, -420);
+  all.add(arm);
+  add([tube([0, 0, 0], [700, 1900, -1500], 170, L, 7), blob(210, 210, 210, 700, 1900, -1500, L), tube([700, 1900, -1500], [1300, 4300, -1500], 130, B, 7), tube([1300, 4300, -1500], [1800, 5100, -1300], 95, L, 6)], arm);
+  head.position.set(1900, 2350, 0);
+  all.add(head);
+  add([
+    blob(1150, 960, 1080, 820, -160, 0, H, -0.5),
+    // Two very interested eyes.
+    ...[-1, 1].flatMap((s) => [blob(330, 430, 300, 900, 260, s * 830, '#15110f'), blob(110, 130, 90, 1040, 460, s * 1050, '#ffffff')]),
+    ...[-1, 1].flatMap((s) => [tube([1500, 260, s * 380], [2250, 1500, s * 900], 95, L, 6), tube([2250, 1500, s * 900], [3500, 300, s * 620], 80, B, 6), blob(140, 140, 140, 2250, 1500, s * 900, L), paint(new THREE.ConeGeometry(200, 900, 6).rotateZ(-2.1).rotateY(s * 0.5).translate(1720, -880, s * 260), '#2a1a13')]),
+  ], head);
+  return all;
+}
+
+/** What each of them wears, on a head about 2,000 across. */
+function hat(k: number): THREE.Object3D {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  const cyl = (top: number, r: number, h: number, y: number, c: string) => paint(new THREE.CylinderGeometry(top, r, h, 20).translate(0, y, 0), c);
+  const spikes = (n: number, r: number, h: number, c: string) => Array.from({ length: n }, (_, i) => paint(new THREE.ConeGeometry(r * 0.32, h, 5).translate(Math.cos((i / n) * 6.283) * r * 0.9, h / 2, Math.sin((i / n) * 6.283) * r * 0.9), c));
+  const parts = [
+    () => [cyl(1500, 1650, 120, 0, '#f2d5dc'), cyl(700, 850, 620, 340, '#f2d5dc'), cyl(860, 870, 200, 170, '#b8322b'), ball(260, 760, 330, 300, '#ffc81f'), ball(200, 560, 330, 640, '#ffffff')],
+    () => [cyl(760, 720, 160, 40, '#d8e2ee'), ...spikes(7, 760, 700, '#d8e2ee'), ball(190, 700, 420, 0, '#5b92e5')],
+    () => [cyl(1150, 1150, 110, 0, '#1a1613'), cyl(820, 720, 1500, 780, '#1a1613'), cyl(745, 735, 260, 200, '#d8324a')],
+    () => [cyl(1700, 1800, 130, 0, '#d9b04c'), cyl(640, 860, 520, 300, '#d9b04c'), cyl(870, 880, 190, 150, '#2f8f6b')],
+    () => Array.from({ length: 16 }, (_, i) => ball(90 + (i % 3) * 70, Math.cos(i * 0.3927) * 1450, 500 + Math.sin(i * 1.1) * 160, Math.sin(i * 0.3927) * 1450, ['#fff3c4', '#b9a6ff', '#8fc4dd'][i % 3])),
+    () => [cyl(800, 740, 420, 170, '#ffc81f'), ...spikes(6, 800, 1050, '#ffc81f'), ball(200, 790, 230, 0, '#d8324a')],
+  ][k]();
+  const m = new THREE.Mesh(merged(parts), mat);
+  m.frustumCulled = false;
+  g.add(m);
+  g.position.set(560, 760, 0);
+  g.rotation.z = 0.12;
+  return g;
+}
+
+/** Which way each of them is from the nest. */
+export const post = (k: number): number => -Math.PI / 2 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.42 - 0.25;
+
+/** Everybody we have bought, standing round the edge of space, looking in. They work here now. */
+class Payroll {
+  readonly group = new THREE.Group();
+  private readonly heads: THREE.Group[] = [];
+  private readonly arms: THREE.Group[] = [];
+
+  update(bought: number, time: number): void {
+    const n = Math.min(bought, BUYERS.length);
+    while (this.heads.length < n) {
+      const k = this.heads.length;
+      const [head, arm] = [new THREE.Group(), new THREE.Group()];
+      const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+      mat.color.set(BUYERS[k].shell).multiplyScalar(k ? 2.4 : 1.8);
+      const all = giant(mat, head, arm);
+      head.add(hat(k));
+      // Behind the nest first, then one to each side in turn.
+      const a = post(k);
+      all.scale.setScalar(0.028 + k * 0.002);
+      all.position.set(Math.cos(a) * 820, 6, Math.sin(a) * 820);
+      all.rotation.y = Math.PI - a;
+      this.group.add(all);
+      this.heads.push(head);
+      this.arms.push(arm);
+    }
+    this.heads.forEach((h, k) => {
+      h.rotation.z = -0.3 + Math.sin(time * 0.5 + k * 2) * 0.06;
+      h.rotation.x = Math.sin(time * 0.3 + k) * 0.14;
+      this.arms[k].rotation.x = Math.sin(time * 1.6 + k * 1.3) * 0.14;
+      // A new game starts without them.
+      h.parent!.visible = k < n;
+    });
+  }
+}
+
 /** The first hole. It is all still here. Everything is about a thousand times bigger than it was when we lived in it. */
 class Yard {
   readonly group = new THREE.Group();
@@ -585,6 +685,9 @@ class Yard {
   private readonly head = new THREE.Group();
   private readonly arm = new THREE.Group();
   private readonly blades: THREE.InstancedMesh;
+  private readonly shell = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  private readonly door = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  private readonly hats: THREE.Object3D[];
 
   constructor() {
     const rng = new Rng(4);
@@ -681,11 +784,33 @@ class Yard {
     const house = add([
       box(150000, 5000, 34000, 0, LAWN + 2500, -57000, '#b9b2a6'), box(153000, 1300, 36000, 0, LAWN + 5400, -56600, '#d3ccbf'),
       box(400000, 150000, 6000, 0, LAWN + 75000, -78000, '#e9dcc0'), ...Array.from({ length: 11 }, (_, k) => box(400000, 700, 6400, 0, LAWN + 14000 + k * 11000, -77900, '#cbbd9f')),
-      box(66000, 120000, 5000, 0, LAWN + 66000, -74500, '#f7f3e8'), box(56000, 114000, 5600, 0, LAWN + 63000, -74000, '#b8322b'), ...[-1, 1].flatMap((s) => [box(20000, 38000, 700, s * 13500, LAWN + 33000, -71100, '#9c2822')]), box(36000, 900, 13000, 0, LAWN + 6400, -52000, '#8a6a3c'),
+      box(66000, 120000, 5000, 0, LAWN + 66000, -74500, '#f7f3e8'), box(36000, 900, 13000, 0, LAWN + 6400, -52000, '#8a6a3c'),
       box(20000, 6000, 900, 0, LAWN + 78000, -71000, '#d8b04a'),
     ]);
     house.position.z = 27000;
-    this.ant(add);
+    const door = add([box(56000, 114000, 5600, 0, LAWN + 63000, -74000, '#ffffff'), ...[-1, 1].map((s) => box(20000, 38000, 700, s * 13500, LAWN + 33000, -71100, '#d9d2d2'))]);
+    door.material = this.door;
+    door.position.z = 27000;
+    const her = giant(this.shell, this.head, this.arm);
+    // Facing east to west is no good to anybody: turned a little to the camera.
+    her.position.set(5300, LAWN, -3300);
+    her.rotation.y = Math.PI + 0.62;
+    this.group.add(her);
+    this.hats = BUYERS.map((_, k) => {
+      const h = hat(k);
+      this.head.add(h);
+      return h;
+    });
+  }
+
+  /** Whose doorstep it is: nobody we know yet, or whoever made an offer. */
+  dress(n: number): void {
+    const b = n < 0 ? undefined : buyer(n);
+    this.hats.forEach((h, k) => (h.visible = !!b && k === Math.min(n, BUYERS.length - 1)));
+    // Brown to start with, so a tint has to be bright to show.
+    this.shell.color.set(b?.shell ?? '#ffffff').multiplyScalar(n > 0 ? 1.7 : 1);
+    this.door.color.set(b?.door ?? '#b8322b');
+    (this.blades.material as THREE.MeshLambertMaterial).color.set(b?.lawn ?? '#ffffff');
   }
 
   /** Size eleven. Our first landlord. */
@@ -703,37 +828,6 @@ class Yard {
     const m = add(parts);
     m.position.set(-9800, LAWN, -2200);
     m.rotation.y = -0.22;
-  }
-
-  /** Somebody very big, bending down to look at us. */
-  private ant(add: (g: Geo[], to?: THREE.Object3D) => THREE.Mesh): void {
-    const [B, L, H] = ['#4a2f22', '#38231a', '#5c3a2a'];
-    const blob = (rx: number, ry: number, rz: number, x: number, y: number, z: number, c: string, tilt = 0) => paint(new THREE.IcosahedronGeometry(1, 4).scale(rx, ry, rz).rotateZ(tilt).translate(x, y, z), c);
-    const all = new THREE.Group();
-    // Facing east to west is no good to anybody: turned a little to the camera.
-    all.position.set(5300, LAWN, -3300);
-    all.rotation.y = Math.PI + 0.62;
-    this.group.add(all);
-    const leg = (side: number, x: number, foot: number, out: number): Geo[] => {
-      const knee = [x + (foot - x) * 0.45, 4300, side * out * 0.62];
-      return [tube([x, 2500, side * 420], knee, 170, L, 7), tube(knee, [foot, 900, side * out], 130, B, 7), tube([foot, 900, side * out], [foot + (foot > x ? 520 : -520), 40, side * (out + 260)], 95, L, 6), blob(210, 210, 210, knee[0], knee[1], knee[2], L)];
-    };
-    add([
-      blob(2050, 1500, 1450, -3500, 3500, 0, B, -0.32), ...[-2500, -3300, -4150].map((x, k) => paint(new THREE.TorusGeometry(1390 - k * 60, 70, 5, 30).rotateY(Math.PI / 2).rotateZ(-0.32).translate(x, 3250 + k * 270, 0), '#6b4430')), blob(430, 560, 420, -1300, 2750, 0, L), blob(1450, 780, 720, 250, 2700, 0, H, -0.16), blob(560, 500, 520, 1500, 2320, 0, L),
-      ...leg(1, 900, 2500, 2700), ...leg(1, 200, -300, 3100), ...leg(-1, 200, -300, 3100), ...leg(1, -500, -3200, 2900), ...leg(-1, -500, -3200, 2900),
-    ], all);
-    // The one that is waving.
-    this.arm.position.set(900, 2500, -420);
-    all.add(this.arm);
-    add([tube([0, 0, 0], [700, 1900, -1500], 170, L, 7), blob(210, 210, 210, 700, 1900, -1500, L), tube([700, 1900, -1500], [1300, 4300, -1500], 130, B, 7), tube([1300, 4300, -1500], [1800, 5100, -1300], 95, L, 6)], this.arm);
-    this.head.position.set(1900, 2350, 0);
-    all.add(this.head);
-    add([
-      blob(1150, 960, 1080, 820, -160, 0, H, -0.5),
-      // Two very interested eyes.
-      ...[-1, 1].flatMap((s) => [blob(330, 430, 300, 900, 260, s * 830, '#15110f'), blob(110, 130, 90, 1040, 460, s * 1050, '#ffffff')]),
-      ...[-1, 1].flatMap((s) => [tube([1500, 260, s * 380], [2250, 1500, s * 900], 95, L, 6), tube([2250, 1500, s * 900], [3500, 300, s * 620], 80, B, 6), blob(140, 140, 140, 2250, 1500, s * 900, L), paint(new THREE.ConeGeometry(200, 900, 6).rotateZ(-2.1).rotateY(s * 0.5).translate(1720, -880, s * 260), '#2a1a13')]),
-    ], this.head);
   }
 
   update(pull: number, time: number): void {
