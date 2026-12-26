@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { RANKS, TRAITS } from '../src/sim/abilities';
+import { PERKS, RANKS, TRAITS } from '../src/sim/abilities';
 import { Colony, OFFLINE_CAP } from '../src/sim/colony';
 import { BEATS } from '../src/sim/story';
 import { CFG } from '../src/sim/config';
@@ -38,7 +38,8 @@ it('charges for things once, and refuses what it cannot afford', () => {
   }
   for (const r of RANKS) {
     while (c.buyRank(r.id));
-    expect(c.ranks[r.id]).toBe(r.max);
+    // Nobody has sold us the companies that these come with.
+    expect(c.ranks[r.id]).toBe(PERKS.includes(r.id as never) ? 0 : r.max);
   }
   expect(c.food).toBeGreaterThanOrEqual(0);
 });

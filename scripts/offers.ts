@@ -4,6 +4,7 @@
  * The ants themselves are played for a few minutes to see what they bring in, and after that only the money, the trouble and the offers are.
  */
 import { readFileSync } from 'node:fs';
+import { PERKS } from '../src/sim/abilities';
 import { buyer } from '../src/sim/bids';
 import { Colony } from '../src/sim/colony';
 import { CFG, type RegionId } from '../src/sim/config';
@@ -57,7 +58,9 @@ w.takeFood = () => ants * c.grown * CFG.dt;
 const settle = () => (c as unknown as { settleTrouble(ours: boolean): void }).settleTrouble(true);
 let seen = -1;
 let came = c.played;
-let read = 0;
+/** Seconds of income this player will spend on one lesson. */
+const SPLURGE = Number(process.argv[5] ?? 300);
+let learned = 0;
 let tidy = 0;
 let done = c.sorted;
 let bids = 0;
@@ -76,7 +79,8 @@ for (let s = 0; s < 12 * 3600 && c.bought < rounds; s++) {
     c.step();
     if (i === 0) w.space!.bounty += comets;
   }
-  while (how !== 'idle' && !c.bid && autoplay(c)) read++;
+  // Whatever pays for itself quickly, whether or not there is an offer on.
+  for (const id of PERKS) if (c.unlocked(id) && c.rankCost(id) < c.foodRate * SPLURGE && c.buyRank(id)) learned++;
   if (c.trouble && seen < 0) seen = c.played;
   if (!c.trouble) seen = -1;
   if (sort && c.trouble && c.played - seen >= sort) settle();
@@ -97,4 +101,4 @@ for (let s = 0; s < 12 * 3600 && c.bought < rounds; s++) {
     console.log(`  ${n}. ${buyer(n - 1).firm.padEnd(24)} took ${min(c.played - came).padStart(5)} min: terms met at ${min(last)}, price at ${min(met.price)}, ${c.sorted - done} troubles, price ${price.toExponential(1)}`);
   }
 }
-console.log(`  ${c.bought} buyouts in ${((c.played - from) / 3600).toFixed(1)} hours, ${read} upgrades bought in between${c.bid ? `, still waiting for ${c.terms.filter((t) => t.have < t.need).map((t) => t.kind).join(', ')}` : ''}`);
+console.log(`  ${c.bought} buyouts in ${((c.played - from) / 3600).toFixed(1)} hours, ${learned} upgrades bought in between, ${PERKS.map((k) => `${k} ${c.ranks[k]}`).join(', ')}${c.bid ? `, still waiting for ${c.terms.filter((t) => t.have < t.need).map((t) => t.kind).join(', ')}` : ''}`);

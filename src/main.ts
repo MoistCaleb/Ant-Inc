@@ -1,6 +1,6 @@
-import { BIGGER, buyer, BUYERS, HAGGLE, HAGGLES, HEADS, PRYING } from './sim/bids';
+import { BIGGER, buyer, BUYERS, seller, HAGGLE, HAGGLES, HEADS, PRYING } from './sim/bids';
 import { DOCKS, SUPPLY } from './sim/supply';
-import { LESSON, LESSONS, TROUBLE_COST, TROUBLES } from './sim/trouble';
+import { LESSON, LESSONS, TROUBLES } from './sim/trouble';
 import './style.css';
 import { RANKS, TRAITS, type RankId, type TraitId } from './sim/abilities';
 import { Colony, EGG_COST, isDoor, MOVE_COST } from './sim/colony';
@@ -124,13 +124,17 @@ function boot(): void {
     colony = c;
     traded = undefined;
     c.onMemo = openMemo;
+    c.onPerk = () => {
+      const b = perkMemo();
+      if (b) openMemo(b);
+    };
     c.onBid = () => {
       seenBid = -1;
       openMemo(bidMemo());
     };
     c.onTrouble = (at, over) => {
       const t = TROUBLES[at]!;
-      if (!over) say(`${t.call} Divisions pay ${Math.round(TROUBLE_COST * 100)}% less, and goods stop moving through there, until it is sorted out.`, 9000);
+      if (!over) say(`${t.call} Divisions pay ${Math.round(colony.toll * 100)}% less, and goods stop moving through there, until it is sorted out.`, 9000);
       else if (over.ours) say(`${t.done} A bonus of ${fmt(over.food)} food${c.sorted <= LESSONS ? `, and divisions pay ${Math.round(LESSON * 100)}% more for good` : ''}.${c.bid && c.sorted - c.bid.sorted <= HAGGLES ? ` ${buyer(c.bought).firm} is now ${Math.round(HAGGLE * 100 * (c.sorted - c.bid.sorted))}% off.` : ''}`, 9000);
       else say(`${BEATS[beatIndex(c.managers[at]!)].who.name} has dealt with it: ${lower(t.title)}. No bonus, but no trip either.`, 7000);
       paint();
@@ -380,7 +384,7 @@ function boot(): void {
     $('troubleNews').hidden = !bad;
     if (bad) {
       const boss = colony.managers[trouble.at];
-      $('troubleNews').textContent = `${bad.title}. ${trouble.at === w.region ? 'You are on it' : handling ? `${BEATS[beatIndex(boss!)].who.name} is on it, about ${Math.max(1, Math.ceil((handling * (1 - trouble.work)) / 60))} min to go` : 'Nobody is on it: go yourself, or put a manager there'}. Divisions pay ${Math.round(TROUBLE_COST * 100)}% less meanwhile.`;
+      $('troubleNews').textContent = `${bad.title}. ${trouble.at === w.region ? 'You are on it' : handling ? `${BEATS[beatIndex(boss!)].who.name} is on it, about ${Math.max(1, Math.ceil((handling * (1 - trouble.work)) / 60))} min to go` : 'Nobody is on it: go yourself, or put a manager there'}. Divisions pay ${Math.round(colony.toll * 100)}% less meanwhile.`;
     } else if (colony.sorted) {
       $('troubleNews').hidden = false;
       $('troubleNews').textContent = `No trouble anywhere. ${colony.sorted} sorted out in person, so divisions pay ${Math.round(Math.min(LESSONS, colony.sorted) * LESSON * 100)}% more.`;
@@ -637,6 +641,13 @@ function boot(): void {
     const { who, title, memo, fact } = buyer(n);
     return { id: 'bid', act: 'Act fifteen: The offer', who, title, memo, fact, goal: '', progress: () => [0, 1] };
   };
+  /** What whoever we bought last would like to teach us. */
+  const perkMemo = (): Beat | undefined => {
+    const { perk } = colony;
+    if (!perk) return undefined;
+    const { who, start } = seller(perk)!;
+    return { id: `perk-${perk}`, act: 'Act fifteen: The offer', who: { ...who, job: `New here. Used to own ${seller(perk)!.firm}` }, ...start, goal: '', progress: () => [0, 1], offer: { rank: perk } };
+  };
   /** Which offers have been looked up at, so that reading one again leaves the camera alone. */
   let seenBid = -1;
   const buyOut = () => {
@@ -702,7 +713,7 @@ function boot(): void {
     const d = b && deal(b);
     if (!d || !d.buy()) return;
     closeMemo();
-    if (!isDoor(b.offer)) say(`${b.who.name} is on the payroll.`);
+    if (!isDoor(b.offer)) say(b.id.startsWith('perk') ? `${b.who.name} has shown everybody how it is done. Promote her in the Team department.` : `${b.who.name} is on the payroll.`);
     paint();
     save();
   };
@@ -716,7 +727,7 @@ function boot(): void {
   });
   $('memoClose').addEventListener('click', closeMemo);
   $('memoBuy').addEventListener('click', () => accept(reading));
-  $('nowBuy').addEventListener('click', () => accept(colony.beat));
+  $('nowBuy').addEventListener('click', () => accept(colony.beat ?? perkMemo()));
   $('nowSee').addEventListener('click', () => {
     follow(false);
     if (view.inside) look(false);
@@ -736,6 +747,11 @@ function boot(): void {
     }
     if (!colony.beat && colony.bid) {
       openDept('yard');
+      return;
+    }
+    const start = colony.beat ? undefined : perkMemo();
+    if (start) {
+      openMemo(start);
       return;
     }
     if (colony.beat?.offer === 'digging' && !colony.visitor) openDept('nest');
@@ -796,7 +812,7 @@ function boot(): void {
     const c = colony;
     $('bid').hidden = !c.bid && !c.bought;
     if ($('bid').hidden) return;
-    const owned = c.bought ? `We own ${Array.from({ length: Math.min(c.bought, BUYERS.length) }, (_, k) => BUYERS[k].firm).join(', ')}${c.bought > BUYERS.length ? `, and ourselves ${c.bought - BUYERS.length} more times` : ''}. Income is ${fmt(c.grown)} times what it was.` : '';
+    const owned = c.bought ? `We own ${Array.from({ length: Math.min(c.bought, BUYERS.length) }, (_, k) => BUYERS[k].firm).join(', ')}${c.bought > BUYERS.length ? `, and ourselves ${c.bought - BUYERS.length} more times` : ''}. Income is ${fmt(BIGGER ** c.bought)} times what it was.` : '';
     $('bidTitle').textContent = c.bid ? `An offer from ${buyer(c.bought).firm}` : 'Bought out';
     $('bidText').textContent = c.bid ? `Nothing happens if you say no. Meet her terms and you can buy her. Trouble turns up ${PRYING} times as fast while her people go through the books, and each one you sort out in person takes ${Math.round(HAGGLE * 100)}% off her price, up to ${Math.round(HAGGLE * HAGGLES * 100)}%. ${owned}` : owned;
     for (const id of ['terms', 'buyOut', 'bidMemo']) $(id).hidden = !c.bid;
@@ -821,7 +837,7 @@ function boot(): void {
     const v = c.visitor;
     if (reading && deal(reading)?.owned()) closeMemo();
     if (reading) paintDeal($('memoBuy'), reading);
-    const open = !c.visiting && b && c.offered && b.offer ? b : undefined;
+    const open = c.visiting ? undefined : b ? c.offered && b.offer ? b : undefined : c.bid ? undefined : perkMemo();
     const face = open ? open.who : undefined;
     if ($('nowFace').dataset.who !== (face?.name ?? '')) {
       $('nowFace').dataset.who = face?.name ?? '';
@@ -854,6 +870,10 @@ function boot(): void {
       const boss = c.managers[c.world.region];
       $('nowText').textContent = `${boss ? `Run by ${BEATS[beatIndex(boss)].who.name}. ` : ''}Head office is ${WHERE[c.office][1]}, carrying on without you. The story waits until you are back.`;
       $('nowMore').textContent = 'Back to head office';
+    } else if (open && !b) {
+      $('nowTitle').textContent = open.title;
+      $('nowText').textContent = `${open.who.name}. ${open.who.job}`;
+      $('nowMore').textContent = 'Memo';
     } else if (bid) {
       const { terms } = c;
       const met = terms.filter((t) => t.have >= t.need - 1e-9).length;
@@ -938,7 +958,7 @@ function boot(): void {
   // ------------------------------------------------------------- panel
   /** A staff badge for whoever taught an ability. */
   const badge = (id: RankId | TraitId, title: string) => {
-    const { who } = BEATS[introducedBy(id)];
+    const { who } = seller(id) ?? BEATS[introducedBy(id)];
     const row = document.createElement('div');
     row.className = 'badge';
     const face = document.createElement('div');
@@ -954,7 +974,8 @@ function boot(): void {
     const c = badge(r.id, r.name);
     const pips = document.createElement('div');
     pips.className = 'pips';
-    for (let k = 0; k < r.max; k++) pips.append(document.createElement('i'));
+    // Some have no top, and nobody wants to count to it.
+    for (let k = 0; k < r.max && r.max <= 10; k++) pips.append(document.createElement('i'));
     c.effect.after(pips);
     const el = document.createElement('button');
     el.className = 'buy';
@@ -996,7 +1017,9 @@ function boot(): void {
     press($('laying'), c.laying);
     $('layingText').textContent = c.laying ? 'Queen is hiring' : 'Hiring freeze';
 
-    const seen = rankCards.filter((k) => c.ranks[k.r.id] > 0);
+    // Whatever can still go up comes first.
+    const top = (k: (typeof rankCards)[number]) => Number(c.ranks[k.r.id] >= k.r.max);
+    const seen = rankCards.filter((k) => c.ranks[k.r.id] > 0).sort((a, b) => top(a) - top(b));
     fill($('ranks'), seen.map((k) => k.row));
     for (const k of seen) {
       const rank = c.ranks[k.r.id];
@@ -1111,6 +1134,7 @@ function boot(): void {
       ...Array.from({ length: Math.min(BUYERS.length, colony.bought + (colony.bid ? 1 : 0)) }, (_, k) => {
         const d = document.createElement('details');
         d.append(Object.assign(document.createElement('summary'), { textContent: `${BUYERS[k].who.name}: ${BUYERS[k].title}` }), Object.assign(document.createElement('p'), { textContent: BUYERS[k].memo }));
+        if (k < colony.bought) d.append(Object.assign(document.createElement('p'), { textContent: BUYERS[k].start.memo }));
         return d;
       }),
     );

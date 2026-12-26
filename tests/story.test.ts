@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { autoplay } from '../scripts/autoplay';
-import { RANKS, TRAITS } from '../src/sim/abilities';
+import { PERKS, RANKS, TRAITS } from '../src/sim/abilities';
 import { Colony } from '../src/sim/colony';
 import { CFG } from '../src/sim/config';
 import { BEATS, beatIndex, introducedBy } from '../src/sim/story';
@@ -10,7 +10,8 @@ const second = (c: Colony) => {
 };
 
 it('introduces every ability exactly once', () => {
-  for (const a of [...RANKS, ...TRAITS]) {
+  // Those that come with a company we buy have their own way in.
+  for (const a of [...RANKS, ...TRAITS].filter((k) => !PERKS.includes(k.id as never))) {
     expect(introducedBy(a.id), a.id).toBeGreaterThan(0);
     expect(BEATS.filter((b) => JSON.stringify(b.offer)?.includes(`"${a.id}"`)).length, a.id).toBe(1);
   }

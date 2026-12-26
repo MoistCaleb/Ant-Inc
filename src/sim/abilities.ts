@@ -1,6 +1,9 @@
 /** Everything the colony can evolve. Each one is a real ant trait. Data only: effects live in Colony.applyTraits. */
 
-export type RankId = 'jaws' | 'stride' | 'queen' | 'dig' | 'antennae' | 'soldier' | 'size' | 'neck' | 'scaffold' | 'honeydew' | 'freight' | 'assembly' | 'drill' | 'garden';
+export type RankId = 'jaws' | 'stride' | 'queen' | 'dig' | 'antennae' | 'soldier' | 'size' | 'neck' | 'scaffold' | 'honeydew' | 'freight' | 'assembly' | 'drill' | 'garden' | PerkId;
+/** What comes with each company we buy, in the order we buy them. */
+export type PerkId = 'ladder' | 'shared' | 'scent' | 'ambush' | 'remedies' | 'reign';
+export const PERKS: PerkId[] = ['ladder', 'shared', 'scent', 'ambush', 'remedies', 'reign'];
 export type TraitId = 'wings' | 'trap' | 'queens' | 'plug' | 'thorns' | 'tandem' | 'sun' | 'crop' | 'trunk' | 'bivouac' | 'team' | 'acid' | 'medics' | 'snap' | 'bomb' | 'super' | 'counting' | 'mob' | 'depot' | 'marks' | 'alarm' | 'grip' | 'farm' | 'sting' | 'swarm' | 'raft' | 'propaganda' | 'budding' | 'bridges' | 'shorts' | 'quorum' | 'candidates' | 'stitched' | 'larder' | 'union' | 'gardens' | 'drivers' | 'bulldog' | 'antifreeze' | 'links' | 'desk' | 'reserve' | 'email' | 'naps' | 'shredder' | 'glide' | 'bubble' | 'hop' | 'moonlight' | 'armour' | 'compass' | 'squeak';
 
 export interface Rank {
@@ -45,6 +48,20 @@ export const ASSEMBLY = (r: number) => 1 + 0.25 * r;
 /** What a human is worth once we can carry all of it. */
 export const NECK = (r: number) => 1 + 0.25 * r;
 export const SMELL = (r: number) => 1 + 0.35 * r;
+
+/** What managers add to what the divisions pay. */
+export const LADDER_UP = (r: number) => 1 + 0.25 * r;
+/** What supply lines add. */
+export const SHARED = (r: number) => 1 + 0.25 * r;
+/** What the next company costs. */
+export const SCENT = (r: number) => 1 - 0.05 * r;
+/** What a comet is worth. */
+export const AMBUSH = (r: number) => 1 + 0.3 * r;
+/** What trouble costs, and what sorting it out pays. */
+export const REMEDY = (r: number) => 1 - 0.2 * r;
+export const TONIC = (r: number) => 1 + 0.5 * r;
+/** Everything. */
+export const REIGN = (r: number) => 1 + 0.1 * r;
 
 const times = (n: number) => `${n.toFixed(2).replace(/0$/, '')}×`;
 
@@ -118,6 +135,36 @@ export const RANKS: Rank[] = [
     id: 'assembly', name: 'Assembly line', species: 'Leafcutter ant, Atta',
     fact: 'Leafcutters work in a line. One drops the leaf, others cut it smaller and smaller, and more press the pieces into the garden.',
     cost: 40000000000, growth: 1.9, max: 8, effect: (r) => `${times(ASSEMBLY(r))} work from every department`,
+  },
+  {
+    id: 'ladder', name: 'Career ladder', species: 'Carpenter ant, Camponotus fellah',
+    fact: 'Scientists glued tiny barcodes to carpenter ants and followed them for 41 days. The young ones nurse, then they clean, and the old ones go out for the food.',
+    cost: 2e14, growth: 1.35, max: 5, effect: (r) => `${times(LADDER_UP(r))} what managers add to the divisions`,
+  },
+  {
+    id: 'shared', name: 'Shared larders', species: 'Hairy wood ant, Formica lugubris',
+    fact: 'One colony of these wood ants can live in many nests at once. Workers walk the trails between them, carrying food from a nest that has it to a neighbour that does not.',
+    cost: 6e14, growth: 1.35, max: 5, effect: (r) => `${times(SHARED(r))} what supply lines add`,
+  },
+  {
+    id: 'scent', name: 'Smells like the boss', species: 'Amazon ant, Polyergus',
+    fact: 'A young Amazon ant queen walks into the nest of another species, kills the queen, and takes on her smell. The workers then treat her as their own.',
+    cost: 1.8e15, growth: 1.35, max: 5, effect: (r) => `${Math.round((1 - SCENT(r)) * 100)}% off every company we buy`,
+  },
+  {
+    id: 'ambush', name: 'Under the leaf', species: 'Cecropia ant, Azteca andreae',
+    fact: 'These ants hide side by side under the edge of a velvety leaf, jaws out. Their claws hook into it like Velcro, and together they have held a locust about 7,000 times the weight of one of them.',
+    cost: 5e15, growth: 1.35, max: 5, effect: (r) => `${times(AMBUSH(r))} the food from every comet`,
+  },
+  {
+    id: 'remedies', name: 'Home remedies', species: 'Leafcutter ant, Acromyrmex',
+    fact: 'Many leafcutters wear a white coat of living bacteria. It makes medicine that keeps mould out of their gardens.',
+    cost: 1.6e16, growth: 1.35, max: 5, effect: (r) => `${Math.round((1 - REMEDY(r)) * 100)}% off what trouble costs us, and ${times(TONIC(r))} the bonus for sorting it out in person`,
+  },
+  {
+    id: 'reign', name: 'Long reign', species: 'Black garden ant, Lasius niger',
+    fact: 'One black garden ant queen is said to have lived for almost 29 years in captivity. No grown insect is on record as living longer.',
+    cost: 5e16, growth: 1.45, max: 99, effect: (r) => `${times(REIGN(r))} all income`,
   },
 ];
 

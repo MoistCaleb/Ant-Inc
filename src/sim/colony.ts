@@ -1,12 +1,12 @@
 import { packBits, unpackBits } from './pack';
 import {
-  ASSEMBLY, DRILL, GARDEN, FREIGHT, HONEY, NECK, SCAFFOLD, SIZE, CARRY, DIG, LAY, POWER, RANKS, SMELL, SPEED, TRAITS, VALUE, type RankId, type TraitId,
+  ASSEMBLY, DRILL, GARDEN, FREIGHT, HONEY, NECK, SCAFFOLD, SIZE, CARRY, DIG, LAY, POWER, RANKS, SMELL, SPEED, TRAITS, VALUE, type RankId, type TraitId, AMBUSH, LADDER_UP, PERKS, REIGN, REMEDY, SCENT, SHARED, TONIC, type PerkId,
 } from './abilities';
 import type { Bugs } from './bugs';
 import { MANAGERS, PERK, SUITED, UNSUITED, WANTS, type Craft } from './managers';
 import { CFG, type RegionId, REGIONS, MOON } from './config';
 import type { Address } from './city';
-import { BIGGER, buyer, FIRST_BID, HAGGLE, HAGGLES, HEADS, NEXT_BID, PRYING, terms } from './bids';
+import { BIGGER, buyer, FIRST_BID, FIRST_DAY, HAGGLE, HAGGLES, HEADS, NEXT_BID, PRYING, terms } from './bids';
 import { blocked, LOAD, loads, suppliers, type Routes } from './supply';
 import { LESSON, LESSONS, REWARD, TROUBLE_AGAIN, TROUBLE_COST, TROUBLE_FIRST, TROUBLE_FROM, TROUBLE_REST, TROUBLE_SUITED, TROUBLE_UNSUITED, TROUBLES } from './trouble';
 import { ADDED_IN_3, ADDED_IN_4, BEATS, BISCUIT_CHUNKS, beatIndex, introducedBy, type Beat, type Door, type Weather } from './story';
@@ -153,7 +153,7 @@ export class Colony {
   laying = true;
   /** Seconds until each egg hatches, oldest first. */
   eggs: number[] = [];
-  readonly ranks: Record<RankId, number> = { jaws: 0, stride: 0, queen: 0, dig: 0, antennae: 0, soldier: 0, size: 0, neck: 0, scaffold: 0, honeydew: 0, freight: 0, assembly: 0, drill: 0, garden: 0 };
+  readonly ranks: Record<RankId, number> = { jaws: 0, stride: 0, queen: 0, dig: 0, antennae: 0, soldier: 0, size: 0, neck: 0, scaffold: 0, honeydew: 0, freight: 0, assembly: 0, drill: 0, garden: 0, ladder: 0, shared: 0, scent: 0, ambush: 0, remedies: 0, reign: 0 };
   readonly traits = new Set<TraitId>();
   crumbs = CRUMB_CHARGES;
   private crumbClock = 0;
@@ -200,7 +200,7 @@ export class Colony {
   }
   /** The same, with one place shut. */
   supplyWith(shut?: RegionId): number {
-    return this.trading ? loads(this.chart, this.office, this.routes, this.office, shut) * LOAD : 0;
+    return this.trading ? loads(this.chart, this.office, this.routes, this.office, shut) * LOAD * SHARED(this.ranks.shared) : 0;
   }
   suppliersOf(at: RegionId): RegionId[] {
     return suppliers(this.chart, this.office, this.routes, at);
@@ -226,9 +226,11 @@ export class Colony {
   private nextBid = FIRST_BID;
   /** Called when somebody makes an offer. */
   onBid?: () => void;
+  /** Called when the last company we bought has something to teach us. */
+  onPerk?: () => void;
   /** How many times bigger all income is for what we have bought. */
   get grown(): number {
-    return BIGGER ** this.bought;
+    return BIGGER ** this.bought * REIGN(this.ranks.reign);
   }
   /** How many of us one ant on screen stands for. Going back to an old place, we see it as it was. */
   get each(): number {
@@ -240,9 +242,14 @@ export class Colony {
     for (let k = this.routes[from]; k && k !== this.office; k = this.routes[k]) n++;
     return n;
   }
+  /** What came with the last company we bought, if nobody has taken it up. */
+  get perk(): PerkId | undefined {
+    const id = PERKS[this.bought - 1];
+    return id && !this.ranks[id] ? id : undefined;
+  }
   /** What she wants for her company. Less, the more trouble she has watched us deal with. */
   get asking(): number {
-    return this.bid ? this.bid.price * (1 - HAGGLE * Math.min(HAGGLES, this.sorted - this.bid.sorted)) : 0;
+    return this.bid ? this.bid.price * (1 - HAGGLE * Math.min(HAGGLES, this.sorted - this.bid.sorted)) * SCENT(this.ranks.scent) : 0;
   }
   /** Sends everything straight to head office, to start again. */
   straighten(): void {
@@ -259,7 +266,7 @@ export class Colony {
     return [
       { kind: 'people', have: this.chart.filter((k) => this.managers[k] && MANAGERS[this.managers[k]!] === WANTS[k]).length, need: t.people },
       // Trouble is not held against the plan.
-      { kind: 'supply', have: this.supplyWith(), need: t.supply },
+      { kind: 'supply', have: this.supplyWith(), need: t.supply * SHARED(this.ranks.shared) },
       ...(route ? [{ kind: 'route' as const, have: this.stops(route.from), need: route.stops }] : []),
       { kind: 'sorted', have: this.sorted - bid.sorted, need: t.sorted },
       { kind: 'price', have: this.food, need: this.asking },
@@ -282,7 +289,9 @@ export class Colony {
   /** Offers come to head office once the story has run out of planets. */
   private stepBid(dt: number): void {
     if (this.bid || this.beat || this.visiting || !this.world.space) return;
+    const was = this.nextBid;
     this.nextBid -= dt;
+    if (this.perk && was > NEXT_BID - FIRST_DAY && this.nextBid <= NEXT_BID - FIRST_DAY) this.onPerk?.();
     if (this.nextBid > 0) return;
     // She has seen the books, so the price is more than we have.
     this.bid = { price: Math.ceil(this.food + Math.max(1, this.foodRate) * terms(this.bought).seconds), sorted: this.sorted };
@@ -321,7 +330,11 @@ export class Colony {
   get paid(): number {
     let more = 0;
     for (const at of this.chart) if (this.managers[at]) more += MANAGERS[this.managers[at]!] === WANTS[at] ? SUITED : UNSUITED;
-    return this.dividend * (1 + more + Math.min(LESSONS, this.sorted) * LESSON + this.supply) * (this.trouble ? 1 - TROUBLE_COST : 1) * this.grown;
+    return this.dividend * (1 + more * LADDER_UP(this.ranks.ladder) + Math.min(LESSONS, this.sorted) * LESSON + this.supply) * (this.trouble ? 1 - this.toll : 1) * this.grown;
+  }
+  /** Share of what the divisions pay that trouble costs. */
+  get toll(): number {
+    return TROUBLE_COST * REMEDY(this.ranks.remedies);
   }
   /** Changes something about what the divisions pay, without the smoothed income lagging behind. */
   private shift(change: () => void): void {
@@ -351,7 +364,7 @@ export class Colony {
     });
     this.out = [];
     this.calm = ours ? TROUBLE_REST : TROUBLE_AGAIN;
-    const food = ours ? this.elsewhere * REWARD : 0;
+    const food = ours ? this.elsewhere * REWARD * TONIC(this.ranks.remedies) : 0;
     this.food += food;
     this.earned += food;
     this.onTrouble?.(at, { ours, food });
@@ -482,6 +495,9 @@ export class Colony {
   }
   /** Things are on offer from the beat that introduces them. */
   unlocked(id: RankId | TraitId | 'digging' | Door): boolean {
+    // These come with a company, not with the story.
+    const company = PERKS.indexOf(id as PerkId);
+    if (company >= 0) return this.bought > company;
     const at = introducedBy(id);
     return this.chapter > at || (this.chapter === at && this.offered);
   }
@@ -656,7 +672,14 @@ export class Colony {
     const cost = this.rankCost(id);
     if (!this.unlocked(id) || this.food < cost) return false;
     this.food -= cost;
+    const [grown, paid] = [this.grown, this.paid];
     this.ranks[id]++;
+    // Only these change what is already coming in.
+    if (PERKS.includes(id as PerkId)) {
+      const front = this.foodRate - paid;
+      this.frontRate *= this.grown / grown;
+      this.foodRate = Math.max(0, front) * (this.grown / grown) + this.paid;
+    }
     if (id === 'soldier' && this.soldiers === 0) {
       this.diggers = Math.min(this.diggers, 0.65);
       this.soldiers = 0.15;
@@ -810,8 +833,9 @@ export class Colony {
     const treat = w.moon ?? w.space;
     if (treat?.bounty) {
       // A treat, not income.
-      this.food += treat.bounty * this.grown;
-      this.earned += treat.bounty * this.grown;
+      const worth = treat.bounty * this.grown * (w.space ? AMBUSH(this.ranks.ambush) : 1);
+      this.food += worth;
+      this.earned += worth;
       treat.bounty = 0;
     }
     if (w.earth?.changed) {
@@ -996,6 +1020,9 @@ export class Colony {
       if (typeof id === 'string' && c.candidates.includes(id) && !Object.values(c.managers).includes(id)) c.managers[at] = id;
     }
     if (office === 'space' && c.chapter >= BEATS.length) c.bought = Math.floor(num(d.bought, 0, 60, 0));
+    PERKS.forEach((id, k) => {
+      if (k >= c.bought) c.ranks[id] = 0;
+    });
     c.settle(d);
     // Older saves start with the ground they had.
     if (typeof d.known !== 'string' && c.chapter > 3) c.world.reveal(0, 0, 112);

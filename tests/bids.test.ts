@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest';
-import { BIGGER, buyer, BUYERS, HAGGLE, HAGGLES, HEADS, NEXT_BID, terms } from '../src/sim/bids';
+import { AMBUSH, PERKS, RANKS, REIGN, SCENT, type PerkId } from '../src/sim/abilities';
+import { BIGGER, buyer, BUYERS, FIRST_DAY, HAGGLE, HAGGLES, HEADS, NEXT_BID, terms } from '../src/sim/bids';
 import { Colony, LADDER } from '../src/sim/colony';
 import { MANAGERS } from '../src/sim/managers';
+import { SPACE } from '../src/sim/config';
 import { BEATS, beatIndex } from '../src/sim/story';
 
 const routes = { yard: 'pantry', pantry: 'kitchen', city: 'yard', kitchen: 'street', street: 'country', country: 'earth', earth: 'campus', campus: 'moon' };
@@ -108,4 +110,56 @@ it('gets cheaper the more trouble we sort out in person, up to a point', () => {
   c.straighten();
   expect(c.routes).toEqual({});
   expect(c.suppliersOf('space')).toHaveLength(9);
+});
+
+it('learns one new thing from each company, and only from those it owns', () => {
+  expect(PERKS).toHaveLength(BUYERS.length);
+  const c = base({ food: 1e30, bought: 1, nextBid: NEXT_BID });
+  const calls: (string | undefined)[] = [];
+  c.onPerk = () => calls.push(c.perk);
+  run(c, FIRST_DAY - 2);
+  expect(calls).toEqual([]);
+  run(c, 6);
+  expect(calls).toEqual(['ladder']);
+  expect(c.buyRank('shared')).toBe(false);
+  expect(c.buyRank('ladder')).toBe(true);
+  expect(c.perk).toBeUndefined();
+  // Ranks from companies we never bought do not survive a load.
+  expect(copy(c, { ranks: { ladder: 2, reign: 40 } }).ranks).toMatchObject({ ladder: 2, reign: 0 });
+}, 60000);
+
+it('makes every one of them worth having', () => {
+  const having = (id: PerkId, rank: number) => base({ bought: 6, managers, routes, sorted: 4, bid: { price: 1e20, sorted: 4 }, ranks: { soldier: 8, [id]: rank } });
+  for (const id of ['ladder', 'shared', 'reign'] as const) {
+    const [none, one, five] = [0, 1, 5].map((k) => having(id, k).paid);
+    expect(one, id).toBeGreaterThan(none * 1.04);
+    expect(five, id).toBeGreaterThan(one * 1.15);
+  }
+  expect(having('scent', 5).asking).toBeCloseTo(1e20 * SCENT(5), -14);
+  // Dearer supply lines do not make her terms any easier.
+  const share = (c: Colony) => c.terms.find((t) => t.kind === 'supply')!;
+  const [a, b] = [share(having('shared', 0)), share(having('shared', 5))];
+  expect(b.have / b.need).toBeCloseTo(a.have / a.need);
+  // Trouble in the yard, where nothing comes through.
+  const [ill, well] = [having('remedies', 0), having('remedies', 5)];
+  for (const c of [ill, well]) c.bother('yard');
+  expect(well.paid).toBeGreaterThan(ill.paid * 1.1);
+  const [far, near] = [0, 5].map((k) => {
+    const c = having('ambush', k);
+    c.world.space!.bounty = SPACE.rent;
+    const was = c.food;
+    c.step();
+    return c.food - was;
+  });
+  expect(near - far).toBeCloseTo(SPACE.rent * BIGGER ** 6 * (AMBUSH(5) - 1), -8);
+  // Income moves at once, and so does what head office makes while we are away.
+  const c = having('reign', 0);
+  c.food = 1e30;
+  c.foodRate = c.paid * 1.1;
+  c.visit('kitchen');
+  const [rate, elsewhere] = [c.foodRate, c.elsewhere];
+  expect(c.buyRank('reign')).toBe(true);
+  expect(c.foodRate).toBeCloseTo(rate * REIGN(1), -8);
+  expect(c.elsewhere).toBeCloseTo(elsewhere * REIGN(1), -8);
+  expect(RANKS.find((r) => r.id === 'reign')!.max).toBeGreaterThan(50);
 });
