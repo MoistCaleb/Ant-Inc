@@ -107,3 +107,15 @@ it('lights the rocket when it is finished and he is down, once', () => {
   const again = Colony.load(JSON.parse(JSON.stringify(c.save(0))))!;
   expect(again.world.campus!.launched).toBeLessThan(-100);
 });
+
+it('sees the whole of a room from the door, and nothing of one it has not reached', () => {
+  const c = office();
+  const w = c.world;
+  const [near, far] = w.campus!.list;
+  w.known.fill(0);
+  w.reveal(near.dx, near.dy, 8);
+  expect(w.isKnown(near.x, near.y)).toBe(false);
+  run(c, 1);
+  for (const [x, y] of [[0, 0], [-9, -9], [9, 9]]) expect(w.isKnown(near.x + x, near.y + y)).toBe(true);
+  expect(w.isKnown(far.x, far.y)).toBe(false);
+});

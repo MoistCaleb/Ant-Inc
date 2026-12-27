@@ -187,6 +187,9 @@ export class Campus extends City {
     super.step(dt);
     if (this.world.tick % 10) return;
     this.meet();
+    // Nobody walks through the walls, so whoever looks in at the door sees the whole room.
+    for (const r of this.list) if (this.world.isKnown(r.dx, r.dy)) this.world.reveal(r.x, r.y, CITY.radius * 1.5);
+    if (this.world.isKnown(CITY.hall.x, CITY.hall.y + CITY.block)) this.world.reveal(CITY.hall.x, CITY.hall.y, CITY.block);
     const part = Math.floor(this.rocket * PARTS.length);
     this.rocket = Math.min(1, this.rocket + this.pace * dt * 10);
     const now = Math.floor(this.rocket * PARTS.length + 1e-9);
