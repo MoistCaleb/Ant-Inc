@@ -30,6 +30,8 @@ button:active { translate: 0 1px; }
 
 /* The one thing to do next */
 #now { position: fixed; top: calc(44px + var(--t)); right: var(--r); width: 300px; padding: 13px 14px 14px; border-radius: 12px; background: var(--paper); display: grid; gap: 9px; box-shadow: 0 3px 0 #0b1a3a40; }
+#actRow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#ahead { margin: -7px -6px -7px 0; padding: 4px 8px; min-height: 32px; background: none; color: var(--blue); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
 #act { font-size: 13px; font-weight: 700; color: var(--red); }
 #nowCard { display: flex; gap: 11px; align-items: center; }
 #nowFace { flex: none; width: 54px; }
@@ -163,6 +165,20 @@ dialog { width: min(440px, calc(100% - 24px)); border: 0; border-radius: 14px; p
 dialog[open] { display: grid; gap: 10px; max-height: calc(100% - 24px); overflow-y: auto; }
 dialog::backdrop { background: #0b1a3a99; }
 dialog h2 { font-size: 30px; }
+#roadClose { position: sticky; bottom: -8px; box-shadow: 0 0 0 10px var(--paper); }
+#stops { list-style: none; margin: 0; padding: 4px 0 0 4px; }
+#stops li { position: relative; padding: 0 0 18px 30px; }
+#stops li::before { content: ''; position: absolute; left: 3px; top: 3px; width: 15px; height: 15px; border-radius: 50%; background: var(--blue); }
+#stops li:not(:last-child)::after { content: ''; position: absolute; left: 9px; top: 18px; bottom: -3px; width: 3px; background: var(--blue); }
+#stops .here::before { background: var(--red); box-shadow: 0 0 0 4px #c4262e40; }
+#stops .here:not(:last-child)::after, #stops .next:not(:last-child)::after, #stops .far:not(:last-child)::after { background: var(--mid); }
+#stops .next::before, #stops .far::before { background: var(--paper); box-shadow: inset 0 0 0 3px var(--mid); }
+#stops small { display: block; color: #40507a; font-size: 13px; }
+#stops .here small { color: var(--red); font-weight: 700; }
+#stops b { display: block; width: max-content; font: 800 22px/1.2 var(--loud); }
+#stops .far b { overflow: hidden; background: #1a1613; color: transparent; border-radius: 2px; height: 20px; margin: 3px 0; user-select: none; }
+#stops p { font-size: 14px; line-height: 1.4; }
+#stops i { display: block; height: 8px; margin-top: 7px; border-radius: 4px; background: linear-gradient(90deg, var(--red) calc(var(--p) * 100%), var(--soft) 0); }
 dialog button[aria-pressed=true] { background: var(--blue); color: #fff; }
 #history { display: grid; gap: 5px; max-height: 190px; overflow-y: auto; }
 textarea { width: 100%; padding: 8px; border: 1px solid #8798c0; border-radius: 8px; font: 16px/1.3 ui-monospace, monospace; background: #fff; color: var(--ink); }

@@ -15,6 +15,7 @@ import { BUGS } from './sim/bugs';
 import { headline, sharePrice } from './news';
 import { View } from './render/view';
 import { portrait } from './portrait';
+import { road } from './sim/road';
 import { NAPS, NIGHT, nightAt } from './report';
 import { Sound } from './sound';
 
@@ -860,6 +861,10 @@ function boot(): void {
       $('nowFace').innerHTML = face ? portrait(face) : '';
     }
     $('act').textContent = c.visiting ? 'The org chart' : b ? b.act : c.bid || c.bought ? 'Act fifteen: The offer' : 'End of act fourteen';
+    // Not before there is anywhere to have come from.
+    const next = c.chapter < 8 || c.visiting || !b ? undefined : road(c).find((s) => s.state === 'next');
+    $('ahead').hidden = !next;
+    if (next) $('ahead').textContent = `Next: ${next.name.replace(/^The /, 'the ')}`;
     const steps = !!c.world.human?.walking;
     if (steps && !footsteps && !reading) say(c.world.human?.paw ? 'The purring has stopped.' : 'Footsteps. The Human is on its way to the fridge.');
     footsteps = steps;
@@ -1181,6 +1186,33 @@ function boot(): void {
     menu.showModal();
   });
   $('menuClose').addEventListener('click', () => menu.close());
+  const map = $<HTMLDialogElement>('road');
+  const openRoad = () => {
+    menu.close();
+    $('stops').replaceChildren(
+      ...road(colony).map((s) => {
+        const row = document.createElement('li');
+        row.className = s.state;
+        const add = (tag: string, text: string) => row.appendChild(Object.assign(document.createElement(tag), { textContent: text }));
+        add('small', s.state === 'here' ? `${s.acts}. You are here` : s.state === 'next' ? `${s.acts}. Next` : s.acts);
+        const name = add('b', s.state === 'far' ? 'Classified' : s.name);
+        if (s.state === 'far') name.style.width = `${s.name.length + 1}ch`;
+        const goal = colony.beat?.goal;
+        add('p', s.state === 'done' ? s.done : s.state === 'here' ? (colony.beat ? (colony.offered ? `${colony.beat.who.name} is waiting for an answer.` : goal ? `Right now: ${goal}.` : 'Somebody is walking up to the nest.') : s.done) : s.hint);
+        if (s.need) {
+          const bar = document.createElement('i');
+          bar.style.setProperty('--p', String(s.have / s.need));
+          row.append(bar);
+        }
+        return row;
+      }),
+    );
+    map.showModal();
+    $('stops').querySelector('.here')?.scrollIntoView({ block: 'center' });
+  };
+  $('ahead').addEventListener('click', openRoad);
+  $('roadOpen').addEventListener('click', openRoad);
+  $('roadClose').addEventListener('click', () => map.close());
   $('scent').addEventListener('click', () => {
     press($('scent'), !pressed($('scent')));
     view.showScent = pressed($('scent'));
@@ -1399,7 +1431,7 @@ function boot(): void {
     simMs += performance.now() - t0;
     view.inset = innerWidth > 760 && dept ? 352 : 0;
     view.render(colony, pending / CFG.dt, real, speed > 0);
-    const scene = { inside: view.inside, onHold: view.inside || !!reading || menu.open, far: view.camera.position.distanceTo(view.controls.target), running: speed > 0 };
+    const scene = { inside: view.inside, onHold: view.inside || !!reading || menu.open || $<HTMLDialogElement>('road').open, far: view.camera.position.distanceTo(view.controls.target), running: speed > 0 };
     sound.frame(colony, scene, real);
     const tag = $('tag');
     tag.hidden = !view.guestAt || view.inside;

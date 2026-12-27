@@ -26,7 +26,7 @@
   <div><svg class="ic" aria-hidden="true"><use href="#i-ants"/></svg><dt>Staff</dt><dd id="ants">1</dd><small id="eggs"></small></div>
 </dl>
 <section id="now" aria-live="polite">
-  <p id="act"></p>
+  <div id="actRow"><p id="act"></p><button id="ahead" hidden></button></div>
   <div id="nowCard"><div id="nowFace"></div><div><h2 id="nowTitle"></h2><p id="nowText"></p></div></div>
   <div id="bar"><i></i></div>
   <p id="trouble"></p>
@@ -109,9 +109,15 @@
   <button id="shadow" aria-pressed="false" aria-label="Follow an ant" title="Follow an ant"><svg class="ic" aria-hidden="true"><use href="#i-follow"/></svg></button>
   <button id="home" aria-label="Recentre the view" title="Recentre"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg></button>
 </nav>
+<dialog id="road" aria-labelledby="roadTitle">
+  <h2 id="roadTitle">The road ahead</h2>
+  <ol id="stops"></ol>
+  <button id="roadClose">Back to work</button>
+</dialog>
 <dialog id="menu" aria-label="Menu">
   <h2>Menu</h2>
   <div class="row"><button id="sound" aria-pressed="true">Sound</button><button id="music" aria-pressed="true">Hold music</button><button id="scent" aria-pressed="true">Show scent</button><button id="reset">Start over</button></div>
+  <button id="roadOpen">The road ahead</button>
   <h3>Company history</h3>
   <div id="history"></div>
   <h3>Save code</h3>

@@ -602,6 +602,8 @@ Interface panels appear only when they become relevant.
 - Footsteps swell with the colony; deliveries sound satisfying.
 - **Sound (built, `src/sound.ts`).** Every noise is made in code, so there are no files to load. A cash register rings higher with each rank, the
   intercom announces memos, the phone rings for trouble. Feet sound bare, then like shoes in the office, then like boots in space. Each place has its own background.
+- **The road ahead (built, `src/sim/road.ts`).** The card names the next place, and tapping it shows every stop: what is ours, where we are and how far along, what is
+  next, and the rest blacked out with a hint. Nobody should wonder whether there is more to come.
 - **Hold music** plays down a telephone line whenever you are waiting: in memos, in the menu and inside the nest. It starts from the top every time.
 - Sound and hold music switch off separately in the menu. Nothing plays before the first touch, or in a hidden tab.
 
