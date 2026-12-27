@@ -100,5 +100,5 @@ export const terms = (n: number) => ({
   people: Math.min(9, 3 + 2 * n),
   supply: Math.min(0.4, 0.18 + 0.06 * n),
   sorted: Math.min(3, 1 + Math.floor(n / 2)),
-  seconds: Math.min(3600, 900 + 450 * n),
+  seconds: Math.min(2700, 900 + 200 * n),
 });

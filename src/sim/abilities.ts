@@ -99,12 +99,12 @@ export const RANKS: Rank[] = [
   {
     id: 'size', name: 'Mass gainer', species: 'Big-headed ant, Pheidole',
     fact: 'Big-headed ants all carry an old, sleeping plan for giant "supersoldiers". Scientists woke it up with one hormone, and very well-fed colonies sometimes do it by themselves.',
-    cost: 700000, growth: 2, max: 5, effect: (r) => `${times(SIZE(r))} the size, with carrying, biting and toughness to match`,
+    cost: 500000, growth: 1.8, max: 5, effect: (r) => `${times(SIZE(r))} the size, with carrying, biting and toughness to match`,
   },
   {
     id: 'neck', name: 'Neck day', species: 'Allegheny mound ant, Formica exsectoides',
     fact: 'Engineers pulled on the neck joint of this ant until it gave way. It held up to about 5,000 times the weight of the ant.',
-    cost: 3000000, growth: 1.7, max: 8, effect: (r) => `Nothing gets dropped on the way home. Every human is worth ${times(NECK(r))} the food`,
+    cost: 2000000, growth: 1.6, max: 8, effect: (r) => `Nothing gets dropped on the way home. Every human is worth ${times(NECK(r))} the food`,
   },
   {
     id: 'scaffold', name: 'Living scaffold', species: 'Army ant, Eciton burchellii',
@@ -262,27 +262,27 @@ export const TRAITS: Trait[] = [
   {
     id: 'farm', name: 'Company farm', species: 'Leafcutter ant, Atta',
     fact: 'Leafcutter ants do not eat the leaves they cut. They feed them to a fungus garden, and eat the fungus.',
-    cost: 2500000, effect: 'Scraps go to the fungus garden first. Everything brought home is worth 30% more.',
+    cost: 1500000, effect: 'Scraps go to the fungus garden first. Everything brought home is worth 30% more.',
   },
   {
     id: 'sting', name: 'Exit interview', species: 'Bullet ant, Paraponera clavata',
     fact: 'The bullet ant has the most painful sting on the Schmidt index. It hurts for 12 to 36 hours.',
-    cost: 4000000, effect: 'Every bite comes with a sting. All staff do double damage.',
+    cost: 2500000, effect: 'Every bite comes with a sting. All staff do double damage.',
   },
   {
     id: 'swarm', name: 'Swarm raid', species: 'Army ant, Eciton burchellii',
     fact: 'Army ants hunt as one moving front, up to 200,000 of them, 10 to 20 metres wide.',
-    cost: 15000000, effect: 'Staff notice humans from much farther away, and run a good deal faster after them.',
+    cost: 9000000, effect: 'Staff notice humans from much farther away, and run a good deal faster after them.',
   },
   {
     id: 'raft', name: 'Life raft', species: 'Red imported fire ant, Solenopsis invicta',
     fact: 'In a flood, fire ants grip each other by jaw and claw and become a waterproof raft. It can float for weeks.',
-    cost: 40000000, effect: 'Hoses do nothing at all any more, and soap does less.',
+    cost: 22000000, effect: 'Hoses do nothing at all any more, and soap does less.',
   },
   {
     id: 'propaganda', name: 'Propaganda', species: 'Slave-maker ant, Formica subintegra',
     fact: 'When these ants raid a nest they spray a scent at the defenders that makes them panic and scatter. The scientists who found it named it "propaganda".',
-    cost: 80000000, effect: 'Nobody believes a screaming human any more. Panic stops spreading from one to the next.',
+    cost: 40000000, effect: 'Nobody believes a screaming human any more. Panic stops spreading from one to the next.',
   },
   {
     id: 'budding', name: 'Budding', species: "Pharaoh's ant, Monomorium pharaonis",

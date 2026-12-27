@@ -1,6 +1,6 @@
 /**
  * Plays the whole game in one go, from one ant to the buyouts, and reports how long each act takes and every stretch where nothing happened.
- * Usage: bundle with esbuild, then node playthrough.cjs <seed> <seconds between looks> <buyouts> <folder for saves> [save to carry on from].
+ * Usage: bundle with esbuild, then node playthrough.cjs <seed> <seconds between looks> <buyouts> <folder for saves> [save to carry on from] [place to stop at].
  * Trouble in old places is sorted out after a set time, not played.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -73,7 +73,7 @@ let was = owned();
 let trouble = -1;
 let told = c.played;
 const wall = Date.now();
-while (c.bought < rounds && c.played < 40 * 3600) {
+while (c.bought < rounds && c.office !== process.argv[7] && c.played < 40 * 3600) {
   for (let i = 0; i < look / CFG.dt; i++) c.step();
   // A look is a look: one purchase a second at most, however long it has been.
   for (let k = 0; k < Math.min(look, 5) && autoplay(c); k++);
