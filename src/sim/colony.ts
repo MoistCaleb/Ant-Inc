@@ -19,7 +19,7 @@ const DEEP: Record<RegionId, number> = { yard: 1, kitchen: 1, pantry: 1.5, stree
 /** What a squad brings home, in single ants' loads. */
 const HAUL = { city: 60, country: 400, earth: 4000, campus: 40000, moon: 200000, space: 1000000 };
 /** What it costs to move head office into each place. */
-export const MOVE_COST = { kitchen: 300000, pantry: 900000, street: 5000000, city: 55000000, country: 1000000000, earth: 8000000000, campus: 100000000000, moon: 2000000000000, space: 20000000000000 };
+export const MOVE_COST = { kitchen: 300000, pantry: 900000, street: 5000000, city: 55000000, country: 500000000, earth: 8000000000, campus: 100000000000, moon: 2000000000000, space: 20000000000000 };
 const DOORS = { move: 'kitchen', enter: 'pantry', outside: 'street', commute: 'city', nationwide: 'country', worldwide: 'earth', upright: 'campus', launch: 'moon', depart: 'space' } as const satisfies Record<Door, RegionId>;
 export const isDoor = (offer: Beat['offer']): offer is Door => typeof offer === 'string' && offer !== 'digging';
 /** Who runs each place, and when they turn up. */

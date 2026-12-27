@@ -569,7 +569,7 @@ player goes back instead.
   thousand, and puts her to work at the edge of space. Three minutes later somebody one size bigger bends down. `scripts/offers.ts` measures how long it all takes.
 - **Lessons (built).** Every company bought brings one new upgrade with ranks, taught by its old owner a few seconds after she starts: managers count for
   more, supply lines count for more, the next company is cheaper, comets are worth more, trouble costs less, and last a Long reign that raises all income and has no top. They
-  compete with the next buyout for the same food. Buying sensibly gets through nine buyouts in about 2.5 hours, never buying in 2.9, and overspending in 3. The sixth is us, and so is everybody after.
+  compete with the next buyout for the same food. Buying sensibly gets through nine buyouts in about 2.4 hours. `scripts/playthrough.ts` plays the whole game and lists every stretch with nothing new. The sixth is us, and so is everybody after.
 
 Saves from before this never stored the old places, so those come back fully taken over.
 

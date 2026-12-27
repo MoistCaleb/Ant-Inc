@@ -34,7 +34,7 @@ describe('moving into the pantry', () => {
   });
   it('cannot be done from the yard, or by the wrong door', () => {
     expect(ready({ region: 'yard' }).move('move')).toBe(false);
-    expect(ready({ food: 1e6 }).move('enter')).toBe(false);
+    expect(ready({ food: MOVE_COST.pantry - 1 }).move('enter')).toBe(false);
     expect(ready({ chapter: beatIndex('human') }).move('enter')).toBe(false);
   });
   it('keeps food between its walls and leaves the tub alone', () => {
