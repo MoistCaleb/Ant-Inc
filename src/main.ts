@@ -15,6 +15,7 @@ import { BUGS } from './sim/bugs';
 import { headline, sharePrice } from './news';
 import { View } from './render/view';
 import { portrait } from './portrait';
+import { Sound } from './sound';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const SAVE_KEY = 'queen-and-co';
@@ -118,6 +119,7 @@ const SHOUTS = ['AAAH!', 'NOPE', 'They have HATS', 'Not today', 'Take Gary!', 'I
 function boot(): void {
   const view = new View(canvas);
   let colony!: Colony;
+  const sound = new Sound();
   let speed = 1;
 
   const start = (c: Colony) => {
@@ -134,12 +136,15 @@ function boot(): void {
     };
     c.onTrouble = (at, over) => {
       const t = TROUBLES[at]!;
+      if (!over) sound.play('phone');
+      else if (over.ours) sound.play('sorted');
       if (!over) say(`${t.call} Divisions pay ${Math.round(colony.toll * 100)}% less, and goods stop moving through there, until it is sorted out.`, 9000);
       else if (over.ours) say(`${t.done} A bonus of ${fmt(over.food)} food${c.sorted <= LESSONS ? `, and divisions pay ${Math.round(LESSON * 100)}% more for good` : ''}.${c.bid && c.sorted - c.bid.sorted <= HAGGLES ? ` ${buyer(c.bought).firm} is now ${Math.round(HAGGLE * 100 * (c.sorted - c.bid.sorted))}% off.` : ''}`, 9000);
       else say(`${BEATS[beatIndex(c.managers[at]!)].who.name} has dealt with it: ${lower(t.title)}. No bonus, but no trip either.`, 7000);
       paint();
     };
     c.onMove = () => {
+      sound.play('lift');
       using = undefined;
       follow(false);
       if (view.inside) look(false);
@@ -692,8 +697,9 @@ function boot(): void {
     reading = undefined;
     $('memo').hidden = true;
   };
-  const openMemo = (b: Beat) => {
+  const openMemo = (b: Beat, fresh = true) => {
     reading = b;
+    if (fresh) sound.play(b.id === 'bid' ? 'offer' : 'memo');
     const d = deal(b);
     $('memoFace').innerHTML = portrait(b.who);
     $('memoWho').textContent = b.who.name;
@@ -738,7 +744,7 @@ function boot(): void {
   $('bidMemo').addEventListener('click', () => {
     if (!colony.bid) return;
     seenBid = colony.bought;
-    openMemo(bidMemo());
+    openMemo(bidMemo(), false);
   });
   $('nowMore').addEventListener('click', () => {
     if (colony.visiting) {
@@ -751,7 +757,7 @@ function boot(): void {
     }
     const start = colony.beat ? undefined : perkMemo();
     if (start) {
-      openMemo(start);
+      openMemo(start, false);
       return;
     }
     if (colony.beat?.offer === 'digging' && !colony.visitor) openDept('nest');
@@ -759,7 +765,7 @@ function boot(): void {
       if (view.inside) look(false);
       follow(false);
       view.watchGuest();
-    } else if (colony.beat) openMemo(colony.beat);
+    } else if (colony.beat) openMemo(colony.beat, false);
   });
   const paintDeal = (el: HTMLElement, b: Beat | undefined) => {
     const d = b && deal(b);
@@ -1097,6 +1103,7 @@ function boot(): void {
     press($('shadow'), on);
   };
   const look = (inside: boolean) => {
+    if (inside !== view.inside) sound.play('lift');
     view.setInside(inside);
     press($('inside'), inside);
     paint();
@@ -1114,6 +1121,21 @@ function boot(): void {
     follow(false);
     view.resetCamera();
   });
+
+  // -------------------------------------------------------------- sound
+  for (const [id, what] of [['sound', 'on'], ['music', 'music']] as const) {
+    press($(id), sound[what]);
+    $(id).addEventListener('click', () => {
+      sound.set(what, !sound[what]);
+      press($(id), sound[what]);
+    });
+  }
+  for (const kind of ['pointerup', 'keydown', 'click']) addEventListener(kind, () => sound.wake(), true);
+  document.addEventListener('visibilitychange', () => sound.wake());
+  addEventListener('click', (e) => {
+    const button = (e.target as Element).closest?.('button');
+    if (button) sound.play(button.getAttribute('aria-disabled') === 'true' ? 'no' : 'click');
+  }, true);
 
   // -------------------------------------------------------------- menu
   const menu = $<HTMLDialogElement>('menu');
@@ -1359,6 +1381,8 @@ function boot(): void {
     simMs += performance.now() - t0;
     view.inset = innerWidth > 760 && dept ? 352 : 0;
     view.render(colony, pending / CFG.dt, real, speed > 0);
+    const scene = { inside: view.inside, onHold: view.inside || !!reading || menu.open, far: view.camera.position.distanceTo(view.controls.target), running: speed > 0 };
+    sound.frame(colony, scene, real);
     const tag = $('tag');
     tag.hidden = !view.guestAt || view.inside;
     if (view.guestAt) {
@@ -1421,6 +1445,7 @@ function boot(): void {
       paintAt = now;
       paint();
       wire(now);
+      sound.watch(colony, scene);
     }
     if (now - statsAt > 1000) {
       $('perf').textContent = `${Math.round((frames * 1000) / (now - statsAt))} fps, ${(steps ? simMs / steps : 0).toFixed(1)} ms/step`;
