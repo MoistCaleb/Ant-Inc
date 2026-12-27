@@ -136,7 +136,7 @@ details p { font-size: 14px; padding-bottom: 9px; }
 #memoHead small { color: #cfdcf8; }
 #memo h2, #memo > p, #memo .row { grid-column: 1 / -1; margin: 0 18px; }
 #memo h2 { font-size: 31px; padding-top: 16px; }
-#memoText { font-size: 16px; line-height: 1.5; padding-top: 8px; }
+#memoText { white-space: pre-line; font-size: 16px; line-height: 1.5; padding-top: 8px; }
 #memoFact { padding-top: 10px; font-size: 14px; color: #40507a; }
 #memoFact:empty { display: none; }
 #memo .row { padding: 14px 0 18px; }

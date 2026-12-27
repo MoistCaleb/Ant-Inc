@@ -29,6 +29,14 @@ const DIVIDEND = 0.3;
 export const HATCH_SECONDS = 14;
 export const OFFLINE_CAP = 24 * 3600;
 export const OFFLINE_SHARE = 0.5;
+/** Time away pays at the full share to begin with, and less and less the longer it goes on. This sets how soon. */
+export const TAPER = 600;
+/** Seconds of income that so many seconds away are worth, before the share. */
+export const tapered = (s: number) => TAPER * Math.log(1 + s / TAPER);
+/** Staff who have had the place to themselves come back rested: this much more income, for a sixteenth of the time away, up to a limit. */
+export const RESTED = 0.5;
+export const RESTED_CAP = 1800;
+export const NAP = 1800;
 const CRUMB_CHARGES = 3;
 const CRUMB_REFILL = 15;
 const SAVE_VERSION = 4;
@@ -53,6 +61,9 @@ export interface Save {
   traits: string[];
   foodRate: number;
   soilRate: number;
+  /** Income smoothed over minutes, and seconds left of being rested. */
+  steady?: number;
+  rested?: number;
   played: number;
   chapter: number;
   offered: boolean;
@@ -160,6 +171,10 @@ export class Colony {
   private layClock = 0;
   foodRate = 0;
   soilRate = 0;
+  /** Income over the last few minutes. What time away pays by, so that one lucky catch before bed does not decide it. */
+  steady = 0;
+  /** Seconds left of everybody being well rested. */
+  rested = 0;
   played = 0;
 
   /** Index of the current story beat. */
@@ -283,6 +298,7 @@ export class Colony {
     this.bought++;
     this.nextBid = NEXT_BID;
     this.foodRate *= BIGGER;
+    this.steady *= BIGGER;
     this.applyTraits();
     return true;
   }
@@ -341,6 +357,7 @@ export class Colony {
     const was = this.paid;
     change();
     this.foodRate = Math.max(0, this.foodRate + this.paid - was);
+    this.steady = Math.max(0, this.steady + this.paid - was);
   }
   /** Seconds the manager on the spot needs for all of it. */
   get handling(): number | undefined {
@@ -676,9 +693,10 @@ export class Colony {
     this.ranks[id]++;
     // Only these change what is already coming in.
     if (PERKS.includes(id as PerkId)) {
-      const front = this.foodRate - paid;
+      const [front, usual] = [this.foodRate - paid, this.steady - paid];
       this.frontRate *= this.grown / grown;
       this.foodRate = Math.max(0, front) * (this.grown / grown) + this.paid;
+      this.steady = Math.max(0, usual) * (this.grown / grown) + this.paid;
     }
     if (id === 'soldier' && this.soldiers === 0) {
       this.diggers = Math.min(this.diggers, 0.65);
@@ -830,6 +848,12 @@ export class Colony {
     this.food += f;
     this.earned += f;
     this.soil += s;
+    if (this.rested > 0) {
+      // On top of income, and not counted as it.
+      this.rested = Math.max(0, this.rested - dt);
+      this.food += f * RESTED;
+      this.earned += f * RESTED;
+    }
     const treat = w.moon ?? w.space;
     if (treat?.bounty) {
       // A treat, not income.
@@ -853,6 +877,8 @@ export class Colony {
     const k = dt / 10;
     this.foodRate += (f / dt - this.foodRate) * k;
     this.soilRate += (s / dt - this.soilRate) * k;
+    // As quick as the other at first, then over about three minutes.
+    this.steady += (f / dt - this.steady) * (dt / Math.min(180, Math.max(10, this.played)));
 
     this.layClock = Math.min(1, this.layClock + this.layRate * dt);
     while (this.layClock >= 1 && this.laying && !this.full && this.food >= EGG_COST) {
@@ -906,7 +932,7 @@ export class Colony {
       v: SAVE_VERSION, seed: this.world.seed, at: now, ants: this.world.count, eggs: this.eggs.length,
       food: this.food, soil: this.soil, earned: this.earned, housing: this.housing, diggers: this.diggers,
       laying: this.laying, ranks: { ...this.ranks }, traits: [...this.traits],
-      foodRate: this.foodRate, soilRate: this.soilRate, played: this.played,
+      foodRate: this.foodRate, soilRate: this.soilRate, steady: this.steady, rested: this.rested, played: this.played,
       chapter: this.chapter, offered: this.offered,
       biscuit: this.biscuitGone ? 0 : this.biscuit ? this.biscuit.amount / this.biscuitFull : 1,
       soldiers: this.soldiers,
@@ -981,17 +1007,19 @@ export class Colony {
     const d = data as Partial<Save> | null;
     if (!d || typeof d !== 'object' || ![1, 2, 3, SAVE_VERSION].includes(d.v as number)) return undefined;
     const c = new Colony(Math.floor(num(d.seed, 1, 2 ** 31, 7)), Math.floor(num(d.ants, 1, CFG.maxAnts, 1)), typeof d.region === 'string' && Object.hasOwn(REGIONS, d.region) ? d.region : 'yard');
-    c.dividend = num(d.dividend, 0, 1e18, 0);
-    c.before = num(d.before, 0, 1e24, 0);
-    c.food = num(d.food, 0, 1e24, 0);
-    c.soil = num(d.soil, 0, 1e15, 0);
-    c.earned = num(d.earned, 0, 1e24, 0);
+    c.dividend = num(d.dividend, 0, 1e60, 0);
+    c.before = num(d.before, 0, 1e60, 0);
+    c.food = num(d.food, 0, 1e60, 0);
+    c.soil = num(d.soil, 0, 1e60, 0);
+    c.earned = num(d.earned, 0, 1e60, 0);
     c.housing = Math.floor(num(d.housing, 0, CFG.maxFloors, 0));
     c.crowd = num(d.crowd, 1, 1e6, 1);
     c.diggers = num(d.diggers, 0, 0.8, 0);
     c.laying = d.laying !== false;
-    c.foodRate = num(d.foodRate, 0, 1e18, 0);
-    c.soilRate = num(d.soilRate, 0, 1e13, 0);
+    c.foodRate = num(d.foodRate, 0, 1e60, 0);
+    c.soilRate = num(d.soilRate, 0, 1e60, 0);
+    c.steady = num(d.steady, 0, 1e60, c.foodRate);
+    c.rested = num(d.rested, 0, RESTED_CAP, 0);
     c.played = num(d.played, 0, 1e12, 0);
     for (const r of RANKS) c.ranks[r.id] = Math.floor(num(d.ranks?.[r.id], 0, r.max, 0));
     for (const t of TRAITS) if (Array.isArray(d.traits) && d.traits.includes(t.id)) c.traits.add(t.id);
@@ -1064,16 +1092,17 @@ export class Colony {
   }
 
   /** Pays out time spent away. Returns what was earned. */
-  awayFor(seconds: number): { seconds: number; food: number; soil: number } {
+  awayFor(seconds: number): { seconds: number; food: number; soil: number; handled: boolean } {
     const s = Math.max(0, Math.min(OFFLINE_CAP, Number.isFinite(seconds) ? seconds : 0));
     const share = this.traits.has('larder') ? 1 : OFFLINE_SHARE;
-    const food = this.foodRate * s * share;
-    const soil = this.soilRate * s * share;
+    const food = this.steady * tapered(s) * share;
+    const soil = this.soilRate * tapered(s) * share;
     this.food += food;
     this.earned += food;
     this.soil += soil;
+    if (s >= NAP) this.rested = Math.min(RESTED_CAP, this.rested + s / 16);
     // Managers do not stop for the night.
     if (this.trouble && this.handling && this.trouble.at !== this.world.region) this.trouble.work += s / this.handling;
-    return { seconds: s, food, soil };
+    return { seconds: s, food, soil, handled: !!this.trouble && this.trouble.work >= 1 };
   }
 }

@@ -317,7 +317,7 @@ export const TRAITS: Trait[] = [
   {
     id: 'larder', name: 'Living larder', species: 'Honeypot ant, Myrmecocystus',
     fact: 'Some honeypot ants are the pantry. They hang from the ceiling, filled until they are round as grapes, and feed the others when there is nothing else.',
-    cost: 9000000000, effect: 'Somebody has always put some by. Time away pays in full instead of half.',
+    cost: 9000000000, effect: 'Somebody has always put some by. Time away pays twice as much.',
   },
   {
     id: 'union', name: 'The merger', species: 'Argentine ant, Linepithema humile',

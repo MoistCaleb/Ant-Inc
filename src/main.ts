@@ -3,7 +3,7 @@ import { DOCKS, SUPPLY } from './sim/supply';
 import { LESSON, LESSONS, TROUBLES } from './sim/trouble';
 import './style.css';
 import { RANKS, TRAITS, type RankId, type TraitId } from './sim/abilities';
-import { Colony, EGG_COST, isDoor, MOVE_COST } from './sim/colony';
+import { Colony, EGG_COST, isDoor, MOVE_COST, NAP, RESTED } from './sim/colony';
 import { CRAFTS, MANAGERS, PERK, SUITED, UNSUITED, WANTS } from './sim/managers';
 import { CFG, COUNTRY, MOON, SPACE, type RegionId } from './sim/config';
 import { CONTINENTS } from './sim/earth';
@@ -15,6 +15,7 @@ import { BUGS } from './sim/bugs';
 import { headline, sharePrice } from './news';
 import { View } from './render/view';
 import { portrait } from './portrait';
+import { NAPS, NIGHT, nightAt } from './report';
 import { Sound } from './sound';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -125,14 +126,14 @@ function boot(): void {
   const start = (c: Colony) => {
     colony = c;
     traded = undefined;
-    c.onMemo = openMemo;
+    c.onMemo = bring;
     c.onPerk = () => {
       const b = perkMemo();
-      if (b) openMemo(b);
+      if (b) bring(b);
     };
     c.onBid = () => {
       seenBid = -1;
-      openMemo(bidMemo());
+      bring(bidMemo());
     };
     c.onTrouble = (at, over) => {
       const t = TROUBLES[at]!;
@@ -155,6 +156,7 @@ function boot(): void {
       if (scene) view.watch(scene);
       say(scene ? TROUBLES[c.world.region]!.text : c.visiting ? BACK[c.world.region] ?? 'Everybody here was sure you had forgotten.' : c.returned ? `Back at head office. ${WHERE[c.world.region][0]} did not notice you had gone.` : c.world.space ? 'Welcome to space. Legal has folded it. Tap a world to send everybody there.' : c.world.moon ? 'Welcome to the Moon. It is cheese. Tap a crater to send everybody there.' : c.world.campus ? 'Welcome to the office. Everybody is on two legs. Tap a meeting to break it up.' : c.world.earth ? 'Welcome to the Earth. One ant on screen is now 10 million of us.' : c.world.country ? 'Welcome to Antmerica. One ant on screen is now 100,000 of us.' : c.world.city ? 'Welcome to the City. One ant on screen is now a squad of 100.' : c.world.region === 'street' ? 'Welcome to the Street. Lunch has legs out here.' : c.world.region === 'pantry' ? 'Welcome to the pantry. Something smells of vanilla.' : 'Welcome to the kitchen. Mind the gap.', 7000);
     };
+    waiting = undefined;
     closeMemo();
     openDept('');
     using = undefined;
@@ -696,9 +698,17 @@ function boot(): void {
     }
     reading = undefined;
     $('memo').hidden = true;
+    if (waiting) openMemo(waiting);
+  };
+  /** Next in line, while somebody is reading what happened overnight. */
+  let waiting: Beat | undefined;
+  const bring = (b: Beat) => {
+    if (reading?.id === 'away') waiting = b;
+    else openMemo(b);
   };
   const openMemo = (b: Beat, fresh = true) => {
     reading = b;
+    waiting = undefined;
     if (fresh) sound.play(b.id === 'bid' ? 'offer' : 'memo');
     const d = deal(b);
     $('memoFace').innerHTML = portrait(b.who);
@@ -707,7 +717,7 @@ function boot(): void {
     $('memoTitle').textContent = b.title;
     $('memoText').textContent = b.memo;
     $('memoFact').textContent = d ? `True story: ${d.fact}` : b.offer === 'digging' ? 'Diggers haul soil out to the mound. Spend it on new floors in the Nest department.' : b.id === 'start' ? 'Tap the ground to drop a crumb for your ant to find.' : b.fact ? `True story: ${b.fact}` : '';
-    $('memoClose').textContent = d ? 'Later' : 'On it';
+    $('memoClose').textContent = d ? 'Later' : b.id === 'away' ? 'Back to work' : 'On it';
     $('memo').hidden = false;
     $('memo').scrollTop = 0;
     note.classList.add('off');
@@ -956,6 +966,14 @@ function boot(): void {
 
   const welcomeBack = (seconds: number) => {
     const got = colony.awayFor(seconds);
+    // Whoever is already talking gets to finish.
+    if (got.seconds >= NAP && got.food >= 1 && !reading) {
+      openMemo({
+        id: 'away', act: '', who: NIGHT, title: got.seconds > 4 * 3600 ? 'Night shift report' : 'While you were out', fact: NAPS, goal: '', progress: () => [1, 1],
+        memo: `${nightAt(colony.world.region)}${got.handled ? ' There was some trouble in one of the divisions. The manager has seen to it.' : ''}\n\nOut for: ${duration(got.seconds)}\nBrought in: ${fmt(got.food)} food and ${fmt(got.soil)} soil\nStaff: rested. ${Math.round(RESTED * 100)}% more income for the next ${duration(colony.rested)}`,
+      });
+      return;
+    }
     if (got.seconds > 60 && got.food >= 1)
       say(`While you were out for ${duration(got.seconds)}, the colony brought in ${fmt(got.food)} food and ${fmt(got.soil)} soil.`, 9000);
   };
@@ -1009,10 +1027,10 @@ function boot(): void {
     const c = colony;
     $('food').textContent = fmt(c.food);
     $('soil').textContent = fmt(c.soil);
-    $('foodRate').textContent = `+${fmt(c.foodRate)}/s`;
+    $('foodRate').textContent = `+${fmt(c.foodRate * (c.rested ? 1 + RESTED : 1))}/s`;
     $('soilRate').textContent = `+${fmt(c.soilRate)}/s`;
     $('ants').textContent = `${fmt(c.staff * c.each)} / ${fmt(c.capacity * c.each)}`;
-    $('eggs').textContent = c.staff < c.capacity && c.full && c.laying && c.food >= EGG_COST ? 'Hiring for new floors' : c.eggs.length ? `${c.eggs.length} egg${c.eggs.length === 1 ? '' : 's'}` : c.full ? 'Nest is full' : !c.laying ? 'Not laying' : c.food < EGG_COST ? 'Needs food' : 'Laying';
+    $('eggs').textContent = c.rested && c.food >= EGG_COST ? `Rested, ${Math.ceil(c.rested / 60)} min left` : c.staff < c.capacity && c.full && c.laying && c.food >= EGG_COST ? 'Hiring for new floors' : c.eggs.length ? `${c.eggs.length} egg${c.eggs.length === 1 ? '' : 's'}` : c.full ? 'Nest is full' : !c.laying ? 'Not laying' : c.food < EGG_COST ? 'Needs food' : 'Laying';
 
     const { each } = c;
     $('digEffect').textContent = c.housingMaxed ? 'The nest is as big as it gets' : `Room for ${fmt(c.capacity * each)} → ${fmt(Math.floor(c.capacity * 1.6) * each)} ants. More ants, bigger loads`;

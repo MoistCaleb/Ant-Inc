@@ -618,7 +618,9 @@ Interface panels appear only when they become relevant.
   laptop. Past that, one drawn ant can stand for several.
 - Upgrades are defined as data, so adding or repricing one does not mean new code unless it
   changes behaviour.
-- Offline progress uses the recently measured income at 50%, up to 24 hours.
+- **Time away** pays half of the income of the last few minutes, tapering off the longer it lasts (`tapered`, up to 24 hours). A night should be worth part of an
+  act, not skip three. After half an hour or more the staff are also rested: 50% more income for up to 30 minutes, so coming back is a good time to play. The night
+  manager writes a report first, and any story memo waits behind it.
 - Local versioned saves, with export and import.
 
 ## 14. Build order

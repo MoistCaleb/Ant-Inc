@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { PERKS, RANKS, TRAITS } from '../src/sim/abilities';
-import { Colony, OFFLINE_CAP } from '../src/sim/colony';
+import { Colony, OFFLINE_CAP, RESTED, RESTED_CAP } from '../src/sim/colony';
 import { BEATS } from '../src/sim/story';
 import { CFG } from '../src/sim/config';
 
@@ -68,11 +68,44 @@ it('rejects junk and repairs damaged saves', () => {
   expect(c.traits.size).toBe(0);
 });
 
-it('caps offline earnings and ignores clocks that ran backwards', () => {
+it('pays less and less the longer it is left, and ignores clocks that ran backwards', () => {
   const c = new Colony(1);
-  c.foodRate = 2;
-  expect(c.awayFor(100).food).toBe(100);
+  c.steady = 2;
+  const pay = (s: number) => c.awayFor(s).food;
+  // A moment away is nearly the full half.
+  expect(pay(20)).toBeGreaterThan(19);
+  const [hour, night, day] = [3600, 8 * 3600, 24 * 3600].map(pay);
+  expect(night).toBeGreaterThan(hour * 1.5);
+  expect(night).toBeLessThan(hour * 3);
+  expect(day).toBeGreaterThan(night * 1.2);
   expect(c.awayFor(1e9).seconds).toBe(OFFLINE_CAP);
-  expect(c.awayFor(-50).food).toBe(0);
-  expect(c.awayFor(NaN).food).toBe(0);
+  expect(pay(1e9)).toBeCloseTo(day);
+  expect(pay(-50)).toBe(0);
+  expect(pay(NaN)).toBe(0);
+});
+
+it('comes back rested from a long time away, and works it off', () => {
+  const c = new Colony(1);
+  c.awayFor(600);
+  expect(c.rested).toBe(0);
+  c.awayFor(3600);
+  expect(c.rested).toBe(225);
+  c.awayFor(1e6);
+  expect(c.rested).toBe(RESTED_CAP);
+  expect(Colony.load(JSON.parse(JSON.stringify(c.save(0))))!.rested).toBe(RESTED_CAP);
+  // The same colony, with and without: the bonus never counts as income.
+  const [a, b] = [c, new Colony(1)];
+  play(a, 240);
+  play(b, 240);
+  expect(a.rested).toBeCloseTo(RESTED_CAP - 240, 0);
+  expect(b.earned).toBeGreaterThan(0);
+  expect(a.earned).toBeCloseTo(b.earned * (1 + RESTED));
+});
+
+it('keeps very large numbers through a save', () => {
+  const c = new Colony(1);
+  c.food = 3e40;
+  c.foodRate = c.steady = 2e37;
+  const d = Colony.load(JSON.parse(JSON.stringify(c.save(0))))!;
+  expect([d.food, d.foodRate, d.steady]).toEqual([3e40, 2e37, 2e37]);
 });
