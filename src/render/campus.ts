@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { MOST, PARTS } from '../sim/campus';
+import { HOIST, LIFTED, MOST, PARTS, TEST } from '../sim/campus';
 import type { Address } from '../sim/city';
 import { CAMPUS, CITY } from '../sim/config';
 import { Rng } from '../sim/rng';
@@ -103,6 +103,9 @@ function boards(list: Address[]): THREE.Mesh {
   return new THREE.Mesh(mergeGeometries(geos)!, new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide }));
 }
 
+/** Where the next part is built, beside the pad, and how high the crane runs. */
+const BENCH = { x: 31, y: 9, rail: 88 };
+
 /** The whole floor, and a good deal more of it beyond. */
 export function buildCampus(world: World): THREE.Group {
   const g = new THREE.Group();
@@ -131,6 +134,11 @@ export function buildCampus(world: World): THREE.Group {
   const pad: Geo[] = [drum(17, 18.5, 2, 0, 1, 0, '#8b9197', 24), drum(9, 9, 0.3, 0, 2.1, 0, '#33383d', 20)];
   for (const [x, z] of [[-14, -4], [-20, -4], [-14, 4], [-20, 4]]) pad.push(box(0.8, 62, 0.8, x, 31, z, '#c4262e'));
   for (let k = 0; k < 10; k++) pad.push(box(7, 0.5, 9, -17, 3 + k * 6.4, 0, '#d9dee2'), paint(new THREE.BoxGeometry(0.4, 8.6, 0.4).rotateZ(k % 2 ? 0.75 : -0.75).translate(-17, 6 + k * 6, 4), '#c4262e'));
+  // What the crane stands on, and the bench where the next part is put together. High enough to walk under.
+  for (const [x, z] of [[-14, -4], [-20, -4], [-14, 4], [-20, 4]]) pad.push(box(0.8, 24, 0.8, x, 74, z, '#c4262e'));
+  for (const y of [66, 76, 85.6]) pad.push(box(7, 0.8, 9, -17, y, 0, '#c4262e'));
+  pad.push(box(19, 1, 17, BENCH.x, BENCH.y - 0.5, 0, '#d9b04c'), box(19.4, 0.5, 17.4, BENCH.x, BENCH.y - 1.2, 0, '#33383d'));
+  for (const [x, z] of [[-8, -7], [8, -7], [-8, 7], [8, 7]]) pad.push(box(1, BENCH.y, 1, BENCH.x + x, BENCH.y / 2, z, '#33383d'));
   for (const y of [18, 36, 52]) pad.push(box(8, 0.8, 1.6, -10, y, 0, '#ffc81f'));
   for (const [x, z] of [[-24, 24], [24, 24], [24, -24], [-24, -24]]) pad.push(drum(0.35, 0.6, 14, x, 7, z, '#33383d', 6), box(3.4, 2, 1, x, 14.6, z, '#fff6cf'));
   at(pad, CITY.hall.x, CITY.hall.y);
@@ -186,6 +194,12 @@ export class Floor {
   private readonly ship = new THREE.Group();
   private readonly parts = rocket();
   private readonly flame: THREE.Mesh;
+  /** What comes out sideways when it has nowhere to go. */
+  private readonly blast: THREE.Mesh;
+  private readonly jib = new THREE.Group();
+  private readonly trolley: THREE.Mesh;
+  private readonly rope: THREE.Mesh;
+  private readonly sparks: THREE.InstancedMesh;
   private readonly smoke: THREE.InstancedMesh;
   private readonly cabinet: THREE.Mesh;
   private readonly cable: THREE.Mesh;
@@ -212,7 +226,18 @@ export class Floor {
     for (const m of [this.walls, this.people, this.tables, this.smoke]) m.frustumCulled = false;
     this.ship.position.set(CITY.hall.x, 0, CITY.hall.y);
     this.ship.add(this.flame);
-    this.group.add(this.walls, this.staff.group, this.people, this.tables, this.arrow, this.ship, this.smoke, this.cabinet, this.cable);
+    this.blast = new THREE.Mesh(mergeGeometries(Array.from({ length: 10 }, (_, k) => cone(2.8, 17, 0, 0, 0, '#ffb52e', 7).rotateZ(-Math.PI / 2).translate(6, 4, 0).rotateY((k * Math.PI) / 5)))!, new THREE.MeshBasicMaterial({ color: '#ffb52e', transparent: true, opacity: 0.9 }));
+    this.blast.position.set(CITY.hall.x, 0, CITY.hall.y);
+    // The jib turns about the tower, so that it can get out of the way.
+    this.jib.position.set(CITY.hall.x - 17, BENCH.rail, CITY.hall.y);
+    const beam = new THREE.Mesh(mergeGeometries([...[-1.6, 1.6].map((z) => box(66, 0.9, 0.7, 23, 0, z, '#ffc81f')), ...Array.from({ length: 11 }, (_, k) => box(0.5, 0.5, 3.4, -8 + k * 6, 0, 0, '#e0a81f')), box(7, 5, 5, -11, -0.5, 0, '#8b9197'), box(4, 4, 4, 0, -2.4, 3.6, '#57c7e8')])!, solid());
+    beam.castShadow = true;
+    this.trolley = new THREE.Mesh(mergeGeometries([box(3.4, 1.4, 4.6, 0, -0.9, 0, '#33383d')])!, solid());
+    this.rope = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 1, 5).translate(0, -0.5, 0), new THREE.MeshLambertMaterial({ color: '#33383d' }));
+    this.jib.add(beam, this.trolley, this.rope);
+    this.sparks = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(0.55), new THREE.MeshBasicMaterial({ color: '#ffe27a' }), 14);
+    this.sparks.frustumCulled = false;
+    this.group.add(this.walls, this.staff.group, this.people, this.tables, this.arrow, this.ship, this.blast, this.jib, this.sparks, this.smoke, this.cabinet, this.cable);
   }
 
   update(world: World, alpha: number, time: number, near: boolean): void {
@@ -279,30 +304,72 @@ export class Floor {
 
   private fly(world: World, alpha: number, time: number): void {
     const campus = world.campus!;
+    const now = world.time + (alpha - 1) / 30;
     const done = campus.rocket * PARTS.length;
-    this.parts.forEach((_p, k) => {
+    const built = Math.floor(done + 1e-9);
+    // How far along the crane is: up off the bench, across, and down onto the rest of it.
+    const [up1, across, down] = HOIST;
+    const held = campus.hoisting ? Math.min(LIFTED, now - campus.raised!.at) : -1;
+    const ease = (k: number) => THREE.MathUtils.smootherstep(k, 0, 1);
+    const [lift, over, set] = [ease(held / up1), ease((held - up1) / across), ease((held - up1 - across) / down)];
+    this.parts.forEach((p, k) => {
       const m = this.ship.children[k];
-      const share = Math.max(0, Math.min(1, done - k));
+      const onHook = held >= 0 && k === campus.raised!.part;
+      const share = k < built ? 1 : k === built && held < 0 ? done - k : 0;
       m.visible = share > 0.02;
       m.scale.y = Math.max(0.02, share);
+      const high = Math.max(BENCH.y + 6, p.from + 9);
+      if (onHook) m.position.set(BENCH.x * (1 - over), THREE.MathUtils.lerp(THREE.MathUtils.lerp(BENCH.y, high, lift), p.from, set), 0);
+      else m.position.set(k < built ? 0 : BENCH.x, k < built ? p.from : BENCH.y, 0);
     });
-    const gone = campus.launched === undefined ? -1 : world.time + (alpha - 1) / 30 - campus.launched;
+    const hung = held >= 0 ? this.parts[campus.raised!.part] : undefined;
+    const top = hung ? this.ship.children[campus.raised!.part].position.y + hung.tall : BENCH.rail - 16;
+    this.trolley.position.x = this.rope.position.x = 17 + (hung ? BENCH.x * (1 - over) : BENCH.x);
+    this.rope.scale.y = Math.max(1, BENCH.rail - 1.5 - top);
+    // Out of the way of anything that is leaving.
+    const clear = THREE.MathUtils.clamp(this.jib.userData.turn + (built >= PARTS.length && !hung ? 0.006 : -1), 0, 1) || 0;
+    this.jib.userData.turn = clear;
+    this.jib.rotation.y = ease(clear) * 1.9;
+    // Somebody is welding.
+    this.sparks.visible = campus.pace > 0 && !hung && built < PARTS.length;
+    if (this.sparks.visible) {
+      const s = new THREE.Object3D();
+      const face = Math.floor(time * 0.7) * 2.4;
+      for (let k = 0; k < 14; k++) {
+        const t = (time * 1.8 + k / 14) % 1;
+        const a = face + (((k * 7) % 5) - 2) * 0.16;
+        s.position.set(CITY.hall.x + BENCH.x + Math.cos(a) * (6.4 + t * 4), BENCH.y + Math.max(0.4, this.parts[built].tall * (done - built)) + t * 3 - t * t * 8, CITY.hall.y + Math.sin(a) * (6.4 + t * 4));
+        s.scale.setScalar((1 - t) * (Math.sin(time * 23) > -0.4 ? 1 : 0));
+        s.updateMatrix();
+        this.sparks.setMatrixAt(k, s.matrix);
+      }
+      this.sparks.instanceMatrix.needsUpdate = true;
+    }
+    // A test: all the noise, and it stays where it is.
+    const burn = campus.lit === undefined ? -1 : now - campus.lit;
+    const hot = burn >= 0 && burn < TEST.burn;
+    this.blast.visible = hot;
+    this.blast.scale.setScalar(Math.min(1, burn * 3, (TEST.burn - burn) * 1.5) * (0.9 + Math.sin(time * 47) * 0.14));
+    this.blast.rotation.y = Math.floor(time * 20) * 0.31;
+    const gone = campus.launched === undefined ? -1 : now - campus.launched;
     const lit = gone >= 0 && gone < 26;
     const up = Math.max(0, gone - 4);
-    this.ship.visible = done > 0.02 && gone < 26;
+    this.ship.visible = gone < 26;
     this.ship.position.y = up * up * 2.2;
-    this.ship.position.x = CITY.hall.x + (lit && up < 1 ? Math.sin(time * 60) * 0.12 : 0);
+    this.ship.position.x = CITY.hall.x + ((lit && up < 1) || hot ? Math.sin(time * 60) * 0.12 : 0);
     this.flame.visible = lit && gone > 1.5;
     this.flame.scale.set(1, 0.7 + Math.sin(time * 40) * 0.12 + Math.min(0.6, up * 0.1), 1);
-    this.smoke.visible = lit && gone > 1;
+    // The smoke hangs about after a test.
+    const cloud = lit ? gone - 1 : burn >= 0 && burn < TEST.burn + 7 ? burn - 0.9 : -1;
+    this.smoke.visible = cloud > 0;
     if (!this.smoke.visible) return;
     const d = new THREE.Object3D();
     for (let k = 0; k < 90; k++) {
-      const age = gone - 1 - (k % 30) * 0.28;
+      const age = cloud - (k % 30) * (lit ? 0.28 : 0.12);
       const a = k * 2.4;
       const r = Math.max(0, age) * (4 + (k % 5));
-      d.position.set(CITY.hall.x + Math.cos(a) * (4 + r), 2 + Math.max(0, age) * (0.6 + (k % 3) * 0.5), CITY.hall.y + Math.sin(a) * (4 + r));
-      d.scale.setScalar(age > 0 ? Math.min(7, 1.5 + age * 1.3) * Math.max(0, 1 - Math.max(0, gone - 16) / 10) : 0);
+      d.position.set(CITY.hall.x + Math.cos(a) * (lit ? 4 + r : 17 + r), 2 + Math.max(0, age) * (0.6 + (k % 3) * 0.5), CITY.hall.y + Math.sin(a) * (lit ? 4 + r : 17 + r));
+      d.scale.setScalar(age > 0 ? Math.min(7, 1.5 + age * 1.3) * Math.max(0, 1 - Math.max(0, lit ? gone - 16 : cloud - TEST.burn) / (lit ? 10 : 7)) : 0);
       d.updateMatrix();
       this.smoke.setMatrixAt(k, d.matrix);
     }

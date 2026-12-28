@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest';
+import { LIFTED, TEST } from '../src/sim/campus';
 import { Colony } from '../src/sim/colony';
 import { beatIndex } from '../src/sim/story';
+import { CITY } from '../src/sim/config';
 import { State } from '../src/sim/state';
 
 const TRAITS = ['mob', 'acid', 'medics', 'snap', 'bomb', 'super', 'depot', 'counting', 'marks', 'alarm', 'grip', 'farm', 'sting', 'swarm', 'raft', 'propaganda', 'trunk', 'budding', 'bridges', 'shorts', 'candidates', 'union', 'drivers', 'bulldog'];
@@ -119,3 +121,53 @@ it('sees the whole of a room from the door, and nothing of one it has not reache
   for (const [x, y] of [[0, 0], [-9, -9], [9, 9]]) expect(w.isKnown(near.x + x, near.y + y)).toBe(true);
   expect(w.isKnown(far.x, far.y)).toBe(false);
 });
+
+it('bolts each part on, then lets somebody test the engines, which clears the floor', () => {
+  const c = office({ city: first(14), chapter: beatIndex('naps'), rocket: 0.3999, duty: 1 });
+  const { world } = c;
+  const campus = world.campus!;
+  expect(campus.test()).toBe(false);
+  run(c, 20, () => campus.hoisting);
+  expect(campus.raised!.part).toBe(1);
+  expect(campus.ready).toBeUndefined();
+  run(c, LIFTED + 1);
+  expect(campus.landed).toBe(1);
+  expect(campus.ready).toBeDefined();
+  run(c, 60, () => campus.meetings.length > 0);
+  const held = campus.held;
+  const [on, near] = [campus.meetings.length, () => Array.from({ length: world.count }, (_, i) => i).filter((i) => world.state[i] !== State.Inside && Math.hypot(world.x[i] - CITY.hall.x, world.y[i] - CITY.hall.y) < 45)];
+  expect(on).toBeGreaterThan(0);
+  // Somebody has to be standing there for it to be funny.
+  for (let i = 0; i < 40; i++) {
+    world.state[i] = State.Search;
+    world.x[i] = world.px[i] = CITY.hall.x + 20 + (i % 8);
+    world.y[i] = world.py[i] = CITY.hall.y + 24 + i / 8;
+  }
+  expect(campus.test()).toBe(true);
+  expect(campus.test()).toBe(false);
+  const before = near().length;
+  run(c, TEST.count + 0.5, () => campus.hot);
+  run(c, 1);
+  expect(campus.tests).toBe(1);
+  expect(campus.held).toBeGreaterThanOrEqual(held + on);
+  run(c, TEST.burn - 1.2);
+  expect(before).toBeGreaterThan(30);
+  expect(near().length).toBeLessThan(before * 0.2);
+  // And it stays quiet for a while.
+  run(c, TEST.quiet - TEST.burn - 2);
+  expect(campus.meetings).toHaveLength(0);
+  expect(campus.tests).toBe(1);
+}, 60000);
+
+it('tests the engines by itself if nobody presses the button, and never once it is finished', () => {
+  const c = office({ city: first(14), chapter: beatIndex('naps'), rocket: 0.1999, duty: 1 });
+  const campus = c.world.campus!;
+  run(c, 20, () => campus.hoisting);
+  run(c, LIFTED + TEST.patience + TEST.count + 3);
+  expect(campus.tests).toBe(1);
+  campus.rocket = 0.9999;
+  run(c, 20, () => campus.raised!.part === 4);
+  run(c, LIFTED + TEST.patience + 10);
+  expect(campus.landed).toBeGreaterThanOrEqual(2);
+  expect(campus.ready).toBeUndefined();
+}, 60000);

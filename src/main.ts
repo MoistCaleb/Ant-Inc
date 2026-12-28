@@ -356,6 +356,9 @@ function boot(): void {
   const paintOrders = () => {
     const { space } = colony.world;
     $('comet').hidden = !space?.streak;
+    const { campus: pad } = colony.world;
+    $('test').hidden = !pad || (pad.ready === undefined && !pad.hoisting);
+    if (pad) $('test').textContent = pad.hoisting ? 'Watch it go up' : 'Test the engines';
     const a = using === undefined ? undefined : space?.list[using];
     if (a?.state !== 'ours') using = undefined;
     $('use').hidden = using === undefined;
@@ -605,6 +608,16 @@ function boot(): void {
       if (a) putTo(a, Number(b.dataset.use));
     });
   $('comet').addEventListener('click', catchComet);
+  $('test').addEventListener('click', () => {
+    const { campus } = colony.world;
+    if (!campus) return;
+    if (view.inside) look(false);
+    follow(false);
+    openDept('');
+    view.watchPad();
+    if (campus.test()) say('Three. Two. One.', 3000);
+    paint();
+  });
   $('callOff').addEventListener('click', () => {
     colony.world.callOffStrike();
     paint();

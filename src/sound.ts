@@ -6,7 +6,7 @@ import type { Colony } from './sim/colony';
 import type { RegionId } from './sim/config';
 import type { Weather } from './sim/story';
 
-export type Cue = 'click' | 'no' | 'crumb' | 'ding' | 'hire' | 'floor' | 'memo' | 'phone' | 'offer' | 'lift' | 'stamp' | 'buyout' | 'kill' | 'scream' | 'sorted' | 'tok';
+export type Cue = 'click' | 'no' | 'crumb' | 'ding' | 'hire' | 'floor' | 'memo' | 'phone' | 'offer' | 'lift' | 'stamp' | 'buyout' | 'kill' | 'scream' | 'sorted' | 'tok' | 'clunk' | 'roar' | 'launch';
 /** Shortest time between two of the same, in seconds. */
 const APART: Partial<Record<Cue, number>> = { kill: 0.35, scream: 0.9, tok: 0.4, click: 0.04, stamp: 0.3 };
 
@@ -207,6 +207,22 @@ export class Studio {
         this.note(hz * 1.5, 0.11, 0.3, 0.1, 'sawtooth', hz * 0.9);
         break;
       }
+      case 'clunk':
+        this.note(75, 0, 0.35, 0.8, 'sine', 40);
+        this.puff(420, 0, 0.14, 1.2);
+        for (const hz of [311, 466, 739]) this.note(hz, 0.02, 0.7, 0.06, 'triangle');
+        for (let k = 0; k < 5; k++) this.puff(2600, 0.5 + k * 0.09, 0.04, 0.6, 2);
+        break;
+      case 'roar':
+      case 'launch': {
+        const long = cue === 'launch' ? 13 : 5;
+        for (let k = 0; k < long * 5; k++) {
+          const loud = Math.min(1, (k + 2) / 6) * Math.min(1, (long * 5 - k) / (cue === 'launch' ? 30 : 6));
+          this.puff(110 + Math.random() * 190, k * 0.2, 0.6, 1.3 * loud, 0.7, Math.random() * 0.6 - 0.3);
+          if (k % 2) this.note(46 + Math.random() * 14, k * 0.2, 0.5, 0.2 * loud, 'sawtooth', 38);
+        }
+        break;
+      }
       case 'tok':
         this.note(pitch([72, 74, 76, 79, 81][Math.floor(Math.random() * 5)]), 0, 0.09, 0.12, 'triangle');
         break;
@@ -275,6 +291,7 @@ const tally = (c: Colony) => {
   return {
     ranks: Object.values(c.ranks).reduce((a, b) => a + b, 0), traits: c.traits.size, floors: c.housing, crumbs: c.crumbs, bought: c.bought, sorted: c.sorted,
     held: w.city?.taken ?? 0, kills: (w.bugs?.kills ?? 0) + (w.war?.kills ?? 0), scared: w.bugs?.list.filter((b) => b.scared && b.seen).length ?? 0, earned: c.earned,
+    landed: w.campus?.landed ?? 0, tests: w.campus?.tests ?? 0, gone: Number((w.campus?.launched ?? -1) >= 0),
   };
 };
 
@@ -362,6 +379,9 @@ export class Sound {
     if (now.floors > was.floors) this.play('floor');
     if (now.crumbs < was.crumbs) this.play('crumb');
     if (now.held > was.held) this.play('stamp');
+    if (now.landed > was.landed) this.play('clunk');
+    if (now.tests > was.tests) this.play('roar');
+    if (now.gone > was.gone) this.play('launch');
     if (scene.inside) return;
     if (now.kills > was.kills) this.play('kill');
     if (now.scared > was.scared) this.play('scream');

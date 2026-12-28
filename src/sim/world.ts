@@ -7,7 +7,7 @@ import { Banks } from './banks';
 import { land } from './atlas';
 import { Country } from './country';
 import { Earth } from './earth';
-import { Campus } from './campus';
+import { Campus, TEST } from './campus';
 import { Moon } from './moon';
 import { Space } from './space';
 import { Rng } from './rng';
@@ -1384,6 +1384,10 @@ export class World {
       else this.reveal(x, y, CFG.antView);
     }
 
+    // Nobody has to be told twice when the engines light.
+    const pad = this.campus?.hot && Math.hypot(x - CITY.hall.x, y - CITY.hall.y) < TEST.reach;
+    if (pad) want = Math.atan2(y - CITY.hall.y, x - CITY.hall.x) + this.wob[i] * 0.4;
+
     // Slide around rocks.
     const rockId = this.rockNear[this.cell(x, y)];
     const rock = rockId ? this.rocks[rockId - 1] : undefined;
@@ -1398,7 +1402,7 @@ export class World {
     const maxTurn = CFG.turnRate * dt;
     const turn = Math.max(-maxTurn, Math.min(maxTurn, angleDelta(h, want)));
     const nh = h + turn;
-    let v = CFG.speed * this.pace[i] * this.traits.speed * (st === State.CarryHome ? 0.85 : this.traits.tandem && this.remembers[i] ? CFG.taughtBonus : 1) * this.road(x, y) * (this.wounded[i] ? 0.5 : 1) * chase * dt;
+    let v = CFG.speed * this.pace[i] * this.traits.speed * (st === State.CarryHome ? 0.85 : this.traits.tandem && this.remembers[i] ? CFG.taughtBonus : 1) * this.road(x, y) * (this.wounded[i] ? 0.5 : 1) * chase * (pad ? 2.6 : 1) * dt;
     const cos = Math.cos(nh);
     const sin = Math.sin(nh);
 

@@ -20,6 +20,12 @@ export const MOST = 8;
 /** What the rocket is made of, a fifth at a time. */
 export const PARTS = ['Engines', 'Fuel tank', 'Middle bit', 'Corner office', 'Pointy end'] as const;
 
+/** Seconds the crane takes to lift a finished part, carry it over and set it down. */
+export const HOIST = [2.5, 3.5, 2.5] as const;
+export const LIFTED = HOIST[0] + HOIST[1] + HOIST[2];
+/** Countdown, length of an engine test, and how long it waits for somebody to press the button, in seconds. */
+export const TEST = { count: 3, burn: 5, patience: 120, reach: 85, quiet: 45 } as const;
+
 export interface Meeting {
   id: number;
   title: string;
@@ -42,6 +48,15 @@ export class Campus extends City {
   /** Share of the staff on the rocket instead of on profit, and how much of it is built, 0 to 1. */
   duty = 0;
   rocket = 0;
+  /** The last part to be finished, and when the crane took hold of it. */
+  raised?: { part: number; at: number };
+  /** When the engines may be tested from. Nothing to test before the first part, or once it is all there. */
+  ready?: number;
+  /** When the engines light, or last lit, and how many times they have. */
+  lit?: number;
+  tests = 0;
+  /** Parts set down since this place was opened. */
+  landed = 0;
   /** When it left, if it has. */
   launched?: number;
   /** Meetings that ended, one way or another. */
@@ -181,6 +196,44 @@ export class Campus extends City {
     return this.meetings.reduce((n, m) => n + m.seats, 0);
   }
 
+  // --------------------------------------------------------------- the pad
+  /** Whether the crane has something on the hook. */
+  get hoisting(): boolean {
+    return !!this.raised && this.landed < this.lifts;
+  }
+  /** Whether the engines are running, on the ground. */
+  get hot(): boolean {
+    return this.lit !== undefined && this.world.time >= this.lit && this.world.time < this.lit + TEST.burn;
+  }
+  private lifts = 0;
+  /** Three, two, one. */
+  test(): boolean {
+    if (this.ready === undefined) return false;
+    this.ready = undefined;
+    this.lit = this.world.time + TEST.count;
+    return true;
+  }
+  private crane(): void {
+    const { time } = this.world;
+    if (this.hoisting && time >= this.raised!.at + LIFTED) {
+      this.landed = this.lifts;
+      const { part } = this.raised!;
+      if (part < PARTS.length - 1) this.ready = time;
+      this.news = part < PARTS.length - 1 ? `${PARTS[part]}: bolted on. Dr. Nova would like to test the engines.` : 'The rocket is finished. Nobody has read the manual.';
+    }
+    if (this.ready !== undefined && time > this.ready + TEST.patience) this.test();
+    if (this.hot && this.burnt !== this.lit) {
+      this.burnt = this.lit;
+      this.tests++;
+      const n = this.meetings.length;
+      for (const m of [...this.meetings]) this.adjourn(m);
+      this.soon = Math.max(this.soon, time + TEST.quiet);
+      this.news = n ? `Engine test. ${n === 1 ? 'The meeting has' : `All ${n} meetings have`} ended, at a run.` : 'Engine test. Everybody is awake now.';
+    }
+  }
+  /** The burn that everybody has already run from. */
+  private burnt?: number;
+
   // ---------------------------------------------------------------- steps
 
   override step(dt: number): void {
@@ -189,11 +242,17 @@ export class Campus extends City {
     this.meet();
     // Nobody walks through the walls, so whoever looks in at the door sees the whole room.
     for (const r of this.list) if (this.world.isKnown(r.dx, r.dy)) this.world.reveal(r.x, r.y, CITY.radius * 1.5);
-    if (this.world.isKnown(CITY.hall.x, CITY.hall.y + CITY.block)) this.world.reveal(CITY.hall.x, CITY.hall.y, CITY.block);
+    // Everybody can see a launch pad.
+    if (this.pad) this.world.reveal(CITY.hall.x, CITY.hall.y, CITY.block * 1.7);
     const part = Math.floor(this.rocket * PARTS.length);
     this.rocket = Math.min(1, this.rocket + this.pace * dt * 10);
     const now = Math.floor(this.rocket * PARTS.length + 1e-9);
-    if (now > part) this.news = now < PARTS.length ? `${PARTS[now - 1]}: finished. Next, the ${PARTS[now].toLowerCase()}.` : 'The rocket is finished. Nobody has read the manual.';
+    if (now > part) {
+      this.raised = { part: now - 1, at: this.world.time };
+      this.lifts++;
+      this.news = `${PARTS[now - 1]}: finished, and going up.`;
+    }
+    this.crane();
   }
 
   /** The old management, and anybody they can still get on the phone. */

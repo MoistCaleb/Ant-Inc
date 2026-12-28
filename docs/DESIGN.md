@@ -604,6 +604,8 @@ Interface panels appear only when they become relevant.
   intercom announces memos, the phone rings for trouble. Feet sound bare, then like shoes in the office, then like boots in space. Each place has its own background.
 - **The road ahead (built, `src/sim/road.ts`).** The card names the next place, and tapping it shows every stop: what is ours, where we are and how far along, what is
   next, and the rest blacked out with a hint. Nobody should wonder whether there is more to come.
+- **The rocket (built).** Each fifth is put together on a bench, then a crane carries it over and bolts it on. "Test the engines" after each part but the last: a
+  countdown, a roar, everybody near the pad runs, and every meeting on the floor ends. Left alone, it tests itself after two minutes.
 - **Hold music** plays down a telephone line whenever you are waiting: in memos, in the menu and inside the nest. It starts from the top every time.
 - Sound and hold music switch off separately in the menu. Nothing plays before the first touch, or in a hidden tab.
 

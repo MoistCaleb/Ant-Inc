@@ -79,6 +79,7 @@ p.continent.whole { color: var(--blue); font-weight: 700; }
 #manifest button { flex: 1; }
 #manifest small { flex-basis: 100%; padding: 3px 10px 1px; color: #fff; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
 #orders { position: fixed; left: var(--l); bottom: calc(var(--b) + 114px); display: grid; gap: 6px; justify-items: start; pointer-events: none; }
+body:has(#duty:not([hidden])) #orders { bottom: calc(var(--b) + 172px); }
 #orders > * { pointer-events: auto; }
 #comet { min-height: 44px; padding: 4px 18px; background: #ffc81f; color: #3a2a00; }
 #use { display: flex; flex-wrap: wrap; gap: 3px; width: 286px; padding: 3px; border-radius: 10px; background: var(--blue); color: #fff; }
