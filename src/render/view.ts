@@ -23,6 +23,7 @@ import { Nursery } from './nursery';
 import { Atlas } from './country';
 import { Globe, paintMap } from './earth';
 import { Floor } from './campus';
+import { Treats } from './treats';
 import { Lunar, RAIL } from './moon';
 import { Cosmos, homeward, LOOK, post, retreat } from './space';
 import type { Meeting } from '../sim/campus';
@@ -143,7 +144,7 @@ export class View {
     sc.left = sc.bottom = -125;
     sc.right = sc.top = 125;
     sc.far = 420;
-    this.scene.add(sun, this.sky, this.guest.group, this.biscuit.group, this.rain.lines, this.battle.group, this.depot.group, this.stores.group, this.unrest.group, this.beasts.group, this.shoes.group, this.paws.group, this.cars.group, this.skyline.group, this.atlas.group, this.globe.group, this.floor.group, this.lunar.group, this.cosmos.group, this.suited.group, this.sun.target, this.ants.group, this.chunks.mesh, this.chunks.bosses, this.brood.mesh, this.nursery.group);
+    this.scene.add(sun, this.sky, this.guest.group, this.biscuit.group, this.rain.lines, this.battle.group, this.depot.group, this.stores.group, this.unrest.group, this.beasts.group, this.shoes.group, this.paws.group, this.cars.group, this.skyline.group, this.atlas.group, this.globe.group, this.floor.group, this.treats.group, this.lunar.group, this.cosmos.group, this.suited.group, this.sun.target, this.ants.group, this.chunks.mesh, this.chunks.bosses, this.brood.mesh, this.nursery.group);
     this.nest = new NestView(canvas);
 
     this.controls = new MapControls(this.camera, canvas);
@@ -297,6 +298,19 @@ export class View {
     this.controls.target.set(RAIL.x + 4, 15, RAIL.from + 78);
     this.camera.position.set(RAIL.x + 40, 19, RAIL.from - 24);
     this.controls.update();
+  }
+
+  readonly treats = new Treats();
+  private knock = 0;
+  /** A thump you can feel, for a moment. */
+  jolt(power: number): void {
+    this.knock = Math.max(this.knock, power);
+  }
+  /** Where a place on the ground is on screen, if it is. */
+  spot(x: number, y: number, lift = 3): { x: number; y: number } | undefined {
+    const el = this.renderer.domElement;
+    const p = new THREE.Vector3(x, groundHeight(x, y) + lift, y).project(this.camera);
+    return p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1 ? { x: ((p.x + 1) / 2) * el.clientWidth, y: ((1 - p.y) / 2) * el.clientHeight } : undefined;
   }
 
   /** Whether the camera has gone off to see all of it. */
@@ -581,6 +595,8 @@ export class View {
       const p = new THREE.Vector3(bug.x, groundHeight(bug.x, bug.y) + bug.lift + (bug.type.person ? 10.5 : bug.type.city === 'boss' ? 24 : bug.type.radius * 1.6 + 1), bug.y).project(this.camera);
       if (p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1) this.tags.push({ bug, x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h });
     }
+    // Above everybody's hats, where everybody has a hat.
+    this.treats.update(colony.extras, world.campus || world.moon || world.space ? 6 : 0, this.camera, performance.now() / 1000, w, h);
     dress(this.ants.batch.look, colony);
     this.ants.update(world, alpha, this.camera.position.distanceTo(t));
     this.chunks.update(world, alpha);
@@ -595,7 +611,8 @@ export class View {
     // Footfalls shake the picture, never the name tags' idea of where things are.
     const near = world.human?.steps.find((s) => s.landed);
     const jolt = calm.matches || !near ? 0 : (feet.shake * (human?.paw ? 0.6 : 1)) ** 2 * Math.max(0, 1 - Math.hypot(near.x - t.x, near.y - t.z) / 260);
-    const hop = Math.sin(colony.played * 70) * jolt * this.camera.position.distanceTo(t) * 0.012;
+    this.knock *= Math.exp(-frameSeconds * 5);
+    const hop = Math.sin(performance.now() * 0.07) * (jolt + (calm.matches ? 0 : this.knock)) * this.camera.position.distanceTo(t) * 0.012;
     this.camera.position.y += hop;
     this.renderer.render(this.scene, this.camera);
     this.camera.position.y -= hop;

@@ -13,6 +13,34 @@ button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 8px; backg
 button:active { translate: 0 1px; }
 :focus-visible { outline: 3px solid #ffb300; outline-offset: 2px; }
 
+/* Something to do right now, and what happens when you do it */
+#gold { position: fixed; left: 0; top: 0; width: 104px; height: 104px; padding: 0; border-radius: 50%; background: radial-gradient(circle, #ffd95a99, #ffc21f40 45%, transparent 68%); animation: glow 0.9s ease-in-out infinite alternate; }
+@keyframes glow { to { background-size: 100% 100%; filter: brightness(1.35); } }
+#job { position: fixed; top: calc(112px + var(--t)); left: var(--l); width: 300px; padding: 9px 13px 10px; border-radius: 12px; background: #ffc81f; color: #2f2200; pointer-events: none; animation: arrive 0.35s cubic-bezier(.2, 1.5, .4, 1); }
+#job div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+#job b { font: 800 20px/1.1 var(--loud); }
+#job em { font: 900 22px/1 var(--loud); font-variant-numeric: tabular-nums; }
+#job p { font-size: 14px; font-weight: 700; line-height: 1.3; }
+#job i { display: block; height: 8px; margin: 5px 0 4px; border-radius: 4px; background: linear-gradient(90deg, var(--red) calc(var(--p) * 100%), #00000024 0); }
+#job small { display: block; line-height: 1.25; }
+#job.hurry em { color: #a11d22; animation: throb 0.5s infinite alternate; }
+#buff { position: fixed; top: calc(44px + var(--t)); left: 50%; translate: -50% 0; padding: 8px 16px; border-radius: 10px; background: var(--red); color: #fff; font-weight: 800; white-space: nowrap; pointer-events: none; }
+#party { position: fixed; inset: 0; z-index: 4; pointer-events: none; }
+#pops b { position: fixed; z-index: 1; translate: -50% -50%; color: #fff; font: 800 21px/1 var(--loud); text-shadow: 0 0 3px #0b1a3a, 0 2px 0 #0b1a3a; pointer-events: none; animation: rise 1.3s ease-out forwards; }
+#pops .gold { z-index: 4; font-size: 40px; color: #ffd23f; }
+#title { position: fixed; z-index: 4; left: 0; right: 0; top: 34%; padding: 14px 16px 18px; text-align: center; background: var(--red); color: #fff; pointer-events: none; animation: sweep 2.8s both; }
+#title small { display: block; font-size: 16px; font-weight: 700; }
+#title b { display: block; font: 900 clamp(38px, 9vw, 76px)/1 var(--loud); }
+body:has(#memo:not([hidden])) #note { bottom: auto; top: calc(48px + var(--t)); }
+body:has(#memo:not([hidden])) #title { top: calc(44px + var(--t)); }
+@keyframes arrive { from { opacity: 0; translate: 0 -14px; } }
+@keyframes throb { to { scale: 1.18; } }
+@keyframes rise { 0% { opacity: 0; scale: 0.6; } 15% { opacity: 1; scale: 1.12; } 30% { scale: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-70px); } }
+@keyframes sweep { 0% { clip-path: inset(0 100% 0 0); } 12%, 85% { clip-path: inset(0); } 100% { clip-path: inset(0 0 0 100%); } }
+.buy.can { animation: ready 2.6s infinite; }
+@keyframes ready { 0%, 88%, 100% { scale: 1; } 94% { scale: 1.025; } }
+#freshYes { background: var(--red); color: #fff; }
+
 /* The wire: share price and headlines */
 #wire { position: fixed; inset: 0 0 auto; padding: var(--t) var(--r) 0 0; height: calc(34px + var(--t)); display: flex; align-items: stretch; gap: 16px; background: #142b5cf5; color: #fff; font-size: 14px; white-space: nowrap; pointer-events: none; }
 #wire h1 { flex: none; padding: 0 16px 0 var(--l); background: var(--red); font-size: 23px; font-weight: 900; display: grid; place-items: center; }
@@ -201,8 +229,16 @@ textarea { width: 100%; padding: 8px; border: 1px solid #8798c0; border-radius: 
   #memo { grid-template-columns: 74px 1fr; }
   #memo h2 { font-size: 27px; }
 }
+@media (max-width: 760px) {
+  #job { top: auto; bottom: calc(var(--b) + 114px); right: 72px; width: auto; }
+  body.busy #orders { bottom: calc(var(--b) + 226px); }
+  body.busy #duty, body.busy #approach, body.busy #manifest { bottom: calc(var(--b) + 226px); }
+  body.open #job { display: none; }
+  #buff { top: auto; bottom: calc(var(--b) + 134px); }
+  body.busy #buff { bottom: calc(var(--b) + 226px); }
+}
 @media (max-height: 560px) { #sheet { max-height: calc(100% - 176px - var(--t)); } }
-@media (prefers-reduced-motion: reduce) { #note { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #note { transition: none; } #gold, #job, #job em, #pops b, #title, .buy.can { animation: none; } }
 
 /* Nothing in the way while everybody looks at all of it. */
 body.looking > :not(canvas, script, .keep) {

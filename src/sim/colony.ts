@@ -10,6 +10,7 @@ import { BIGGER, buyer, FIRST_BID, FIRST_DAY, HAGGLE, HAGGLES, HEADS, NEXT_BID, 
 import { blocked, LOAD, loads, suppliers, type Routes } from './supply';
 import { LESSON, LESSONS, REWARD, TROUBLE_AGAIN, TROUBLE_COST, TROUBLE_FIRST, TROUBLE_FROM, TROUBLE_REST, TROUBLE_SUITED, TROUBLE_UNSUITED, TROUBLES } from './trouble';
 import { ADDED_IN_3, ADDED_IN_4, BEATS, BISCUIT_CHUNKS, beatIndex, introducedBy, type Beat, type Door, type Weather } from './story';
+import { Extras, GOLD } from './extras';
 import { WAR, type War } from './war';
 import { World, type Source, type Crew } from './world';
 
@@ -98,6 +99,9 @@ export interface Save {
   /** How many ants each one on the map stands for. */
   crowd?: number;
   crew: Crew;
+  /** Side jobs done, and golden ants caught. */
+  stars?: number;
+  caught?: number;
   /** Places we have left, as we left them. */
   divisions?: Partial<Record<RegionId, Partial<Place>>>;
   /** Who runs each of them, by the beat that brought them in. */
@@ -162,6 +166,8 @@ export class Colony {
   /** How many ants each one on the map stands for, once the nest holds more than can be shown. */
   crowd = 1;
   laying = true;
+  /** Treats for whoever is watching. */
+  readonly extras: Extras;
   /** Seconds until each egg hatches, oldest first. */
   eggs: number[] = [];
   readonly ranks: Record<RankId, number> = { jaws: 0, stride: 0, queen: 0, dig: 0, antennae: 0, soldier: 0, size: 0, neck: 0, scaffold: 0, honeydew: 0, freight: 0, assembly: 0, drill: 0, garden: 0, ladder: 0, shared: 0, scent: 0, ambush: 0, remedies: 0, reign: 0 };
@@ -453,6 +459,7 @@ export class Colony {
   }
 
   constructor(seed: number, ants = 1, region: RegionId = 'yard') {
+    this.extras = new Extras(this, seed);
     this.world = new World(seed, region);
     this.world.setPopulation(ants);
   }
@@ -603,6 +610,7 @@ export class Colony {
     this.applyTraits();
     this.openYard();
     if (to === 'street') this.world.startTraffic();
+    this.extras.clear();
     this.onMove?.();
     return true;
   }
@@ -627,6 +635,7 @@ export class Colony {
     if (this.world.count !== from.count) this.world.setPopulation(from.count);
     this.applyTraits();
     this.plant();
+    this.extras.clear();
     this.onMove?.();
     return true;
   }
@@ -751,7 +760,31 @@ export class Colony {
     // Worth a few seconds of income, so it helps without replacing foragers.
     if (!this.world.addFood(x, y, Math.ceil((10 + this.foodRate * 6) / (this.world.traits.carry * this.world.traits.value * this.world.traits.squad * this.world.traits.crowd)))) return 'blocked';
     this.crumbs--;
+    this.extras.dropped++;
     return 'ok';
+  }
+  /** Food that is a present, not income. */
+  treat(food: number): void {
+    this.food += food;
+    this.earned += food;
+  }
+  /** Eggs from nowhere, on the house, about to hatch. */
+  boom(n: number): void {
+    for (let k = 0; k < n && !this.full; k++) this.eggs.push(1 + (k % 5) * 0.8);
+  }
+  /** Lunch, dropped round the nest. */
+  cater(piles: number): void {
+    const t = this.world.traits;
+    const each = Math.ceil((15 + this.foodRate * 5) / (t.carry * t.value * t.squad * t.crowd));
+    for (let k = 0, left = piles; k < 40 && left; k++) {
+      const [a, r] = [k * 2.4, 17 + (k % 7) * 2.5];
+      if (this.world.addFood(Math.cos(a) * r, Math.sin(a) * r, each)) left--;
+    }
+    this.crumbs = CRUMB_CHARGES;
+  }
+  /** Works out again what everybody can do. */
+  refresh(): void {
+    this.applyTraits();
   }
 
   private applyTraits(): void {
@@ -811,7 +844,7 @@ export class Colony {
     if (t.budding) this.world.city?.branchOut();
     t.sting = (this.traits.has('sting') ? 2 : 1) * (this.traits.has('bulldog') ? 2 : 1) * (whole[5] ? 1.5 : 1);
     t.carry = CARRY(this.ranks.jaws) * this.craft('haul') * t.size * (this.traits.has('crop') ? 1.5 : 1) * (whole[1] ? 1.5 : 1);
-    t.speed = SPEED(this.ranks.stride) * (this.traits.has('bridges') ? 1.4 : 1) * (this.traits.has('links') ? 1.1 : 1) * (whole[0] ? 1.15 : 1) * (this.traits.has('desk') ? 1.25 : 1) * (this.traits.has('hop') ? 1.3 : 1) * (this.weather === 'heat' ? 0.8 : 1);
+    t.speed = SPEED(this.ranks.stride) * (this.traits.has('bridges') ? 1.4 : 1) * (this.traits.has('links') ? 1.1 : 1) * (whole[0] ? 1.15 : 1) * (this.traits.has('desk') ? 1.25 : 1) * (this.traits.has('hop') ? 1.3 : 1) * (this.weather === 'heat' ? 0.8 : 1) * (this.extras.rush > 0 ? GOLD.pace : 1);
     t.marks = this.traits.has('marks');
     t.alarm = this.traits.has('alarm');
     t.grip = this.traits.has('grip') ? 2.5 : 1;
@@ -848,6 +881,10 @@ export class Colony {
     this.food += f;
     this.earned += f;
     this.soil += s;
+    this.extras.dug += s;
+    // On top of income, and not counted as it.
+    if (this.extras.boost) this.treat(f * this.extras.boost);
+    this.extras.step(dt);
     if (this.rested > 0) {
       // On top of income, and not counted as it.
       this.rested = Math.max(0, this.rested - dt);
@@ -938,7 +975,7 @@ export class Colony {
       soldiers: this.soldiers,
       region: this.world.region, dividend: this.dividend, before: this.before,
       ...(this.pack(this.world) as Place & Pick<Save, 'walks'>),
-      larder: this.world.larder, crowd: this.crowd, crew: this.world.packCrew(),
+      larder: this.world.larder, crowd: this.crowd, crew: this.world.packCrew(), stars: this.extras.stars, caught: this.extras.caught,
       divisions: this.divisions, managers: { ...this.managers },
       routes: { ...this.routes }, trouble: this.trouble && { ...this.trouble }, sorted: this.sorted, calm: this.calm,
       bought: this.bought, bid: this.bid && { ...this.bid }, nextBid: this.nextBid,
@@ -1021,6 +1058,8 @@ export class Colony {
     c.steady = num(d.steady, 0, 1e60, c.foodRate);
     c.rested = num(d.rested, 0, RESTED_CAP, 0);
     c.played = num(d.played, 0, 1e12, 0);
+    c.extras.stars = Math.floor(num(d.stars, 0, 1e9, 0));
+    c.extras.caught = Math.floor(num(d.caught, 0, 1e9, 0));
     for (const r of RANKS) c.ranks[r.id] = Math.floor(num(d.ranks?.[r.id], 0, r.max, 0));
     for (const t of TRAITS) if (Array.isArray(d.traits) && d.traits.includes(t.id)) c.traits.add(t.id);
     const eggs = Math.floor(num(d.eggs, 0, CFG.maxAnts, 0));

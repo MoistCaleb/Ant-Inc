@@ -1,3 +1,5 @@
+import { Party } from './party';
+import { GOLD, JOB } from './sim/extras';
 import { BIGGER, buyer, BUYERS, seller, HAGGLE, HAGGLES, HEADS, PRYING } from './sim/bids';
 import { DOCKS, SUPPLY } from './sim/supply';
 import { LESSON, LESSONS, TROUBLES } from './sim/trouble';
@@ -21,6 +23,8 @@ import { Sound } from './sound';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const SAVE_KEY = 'queen-and-co';
+/** The run before this one, for anybody who changes their mind. */
+const LAST_KEY = 'queen-and-co-last';
 const canvas = $<HTMLCanvasElement>('view');
 const note = $('note');
 let noteTimer = 0;
@@ -30,6 +34,8 @@ function say(text: string, ms = 4500): void {
   clearTimeout(noteTimer);
   noteTimer = window.setTimeout(() => note.classList.add('off'), ms);
 }
+
+const party = new Party();
 
 const press = (b: HTMLElement, on: boolean) => b.setAttribute('aria-pressed', String(on));
 const pressed = (b: HTMLElement) => b.getAttribute('aria-pressed') === 'true';
@@ -46,6 +52,12 @@ function fmt(n: number): string {
   }
   return `${n < 100 ? (Math.floor(n * 10) / 10).toFixed(1) : Math.floor(n)}${units[u]}`;
 }
+
+/** For numbers worth saying out loud: a one and this many noughts. */
+const sizeName = (noughts: number) => {
+  const name = ['thousand', 'million', 'billion', 'trillion', 'quadrillion', 'quintillion', 'sextillion', 'septillion', 'octillion', 'nonillion', 'decillion'][noughts / 3 - 1];
+  return name ? `One ${name}` : fmt(10 ** noughts);
+};
 
 function duration(s: number): string {
   const m = Math.floor(s / 60);
@@ -71,17 +83,17 @@ function decode(code: string): { colony: Colony; at: number } | undefined {
   }
 }
 /** Storage can be missing or refused. The game must play on without it. */
-function store(value: string): boolean {
+function store(value: string, key = SAVE_KEY): boolean {
   try {
-    localStorage.setItem(SAVE_KEY, value);
+    localStorage.setItem(key, value);
     return true;
   } catch {
     return false;
   }
 }
-function recall(): string {
+function recall(key = SAVE_KEY): string {
   try {
-    return localStorage.getItem(SAVE_KEY) ?? '';
+    return localStorage.getItem(key) ?? '';
   } catch {
     return '';
   }
@@ -122,6 +134,7 @@ function boot(): void {
   const view = new View(canvas);
   let colony!: Colony;
   const sound = new Sound();
+  // Only the screenshot build ever stops the clock.
   let speed = 1;
 
   const start = (c: Colony) => {
@@ -1045,7 +1058,7 @@ function boot(): void {
     const c = colony;
     $('food').textContent = fmt(c.food);
     $('soil').textContent = fmt(c.soil);
-    $('foodRate').textContent = `+${fmt(c.foodRate * (c.rested ? 1 + RESTED : 1))}/s`;
+    $('foodRate').textContent = `+${fmt(c.foodRate * (1 + (c.rested ? RESTED : 0) + c.extras.boost))}/s`;
     $('soilRate').textContent = `+${fmt(c.soilRate)}/s`;
     $('ants').textContent = `${fmt(c.staff * c.each)} / ${fmt(c.capacity * c.each)}`;
     $('eggs').textContent = c.rested && c.food >= EGG_COST ? `Rested, ${Math.ceil(c.rested / 60)} min left` : c.staff < c.capacity && c.full && c.laying && c.food >= EGG_COST ? 'Hiring for new floors' : c.eggs.length ? `${c.eggs.length} egg${c.eggs.length === 1 ? '' : 's'}` : c.full ? 'Nest is full' : !c.laying ? 'Not laying' : c.food < EGG_COST ? 'Needs food' : 'Laying';
@@ -1179,7 +1192,7 @@ function boot(): void {
   const reset = $('reset');
   $('menuOpen').addEventListener('click', () => {
     code.value = encodeShort(colony);
-    reset.textContent = 'Start over';
+    $('undo').hidden = !recall(LAST_KEY);
     $('history').replaceChildren(
       ...BEATS.slice(0, colony.chapter + (colony.offered ? 1 : 0)).map((b) => {
         const d = document.createElement('details');
@@ -1230,15 +1243,31 @@ function boot(): void {
     press($('scent'), !pressed($('scent')));
     view.showScent = pressed($('scent'));
   });
+  const fresh = $<HTMLDialogElement>('fresh');
   reset.addEventListener('click', () => {
-    if (reset.textContent === 'Start over') {
-      reset.textContent = 'Erase this colony?';
-      return;
-    }
+    menu.close();
+    const [people, places] = [colony.world.count * colony.crowd * colony.each, colony.chart.length];
+    $('freshText').textContent = `You go back to one ant and an empty yard. This run stops at ${duration(colony.played)} in, with ${fmt(people)} staff${places > 1 ? `, ${places} places` : ''} and ${fmt(colony.food)} food. It is kept, and the menu can bring it back until you start another.`;
+    fresh.showModal();
+  });
+  $('freshNo').addEventListener('click', () => fresh.close());
+  $('freshYes').addEventListener('click', () => {
+    const kept = store(encode(colony), LAST_KEY);
+    fresh.close();
     start(new Colony(1 + Math.floor(Math.random() * 1e6)));
     save();
+    party.title('A new run', 'One ant. No budget.');
+    say(kept ? 'A new queen has landed. Your last run is in the menu if you want it back.' : 'A new queen has landed.', 6000);
+  });
+  $('undo').addEventListener('click', () => {
+    const found = decode(recall(LAST_KEY));
+    if (!found) return say('The last run could not be read.');
+    // Swapped, not thrown away.
+    store(encode(colony), LAST_KEY);
+    start(found.colony);
+    save();
     menu.close();
-    say('A new queen has landed.');
+    say('Your last run is back. The other one has been put away in its place.', 6000);
   });
   $('copy').addEventListener('click', () => {
     code.select();
@@ -1260,20 +1289,6 @@ function boot(): void {
     menu.close();
     say('Colony loaded.');
   });
-  const speeds = [...document.querySelectorAll<HTMLButtonElement>('#speeds button')];
-  for (const b of speeds)
-    b.addEventListener('click', () => {
-      speed = Number(b.dataset.speed);
-      for (const o of speeds) press(o, o === b);
-    });
-  $('gift').addEventListener('click', () => {
-    const extra = 1000 + colony.food;
-    colony.food += extra;
-    colony.earned += extra;
-    colony.soil += 200 + colony.soil;
-    paint();
-  });
-
   // ------------------------------------------------------------ crumbs
   // A tap drops a crumb. A drag moves the camera.
   let down: { x: number; y: number; id: number } | undefined;
@@ -1300,6 +1315,11 @@ function boot(): void {
       using = undefined;
       paint();
     }
+    const sheet = view.treats.sheets.map((t, k) => ({ k, t, d: Math.hypot(t.x - e.clientX, t.y - e.clientY) })).sort((a, b) => a.d - b.d)[0];
+    if (sheet && sheet.d < 44 && colony.extras.pick(sheet.k)) {
+      party.burst(sheet.t.x, sheet.t.y, 10, 220);
+      return;
+    }
     const bug = view.tags.map((t) => ({ t, d: Math.hypot(t.x - e.clientX, t.y - e.clientY) })).sort((a, b) => a.d - b.d)[0];
     const p = view.pick(e.clientX, e.clientY);
     const w = colony.world;
@@ -1319,6 +1339,7 @@ function boot(): void {
     const table = view.tables.map((t) => ({ t, d: Math.min(Math.hypot(t.x - e.clientX, t.y - 14 - e.clientY), p ? Math.hypot(t.m.x - p.x, t.m.y - p.y) * 4 : 99) })).sort((a, b) => a.d - b.d)[0];
     if (table && table.d < 40 && w.campus) {
       const n = w.campus.adjourn(table.t.m);
+      colony.extras.adjourned++;
       say(n ? `Meeting adjourned. ${n} staff go back to work.` : 'Meeting adjourned. Nobody had come yet.');
       paint();
       return;
@@ -1343,6 +1364,140 @@ function boot(): void {
     if (result === 'blocked') say('No room for a crumb there.');
     paint();
   });
+
+  // -------------------------------------------------------- celebrations
+  const middle = () => ({ x: innerWidth / 2, y: innerHeight * 0.45 });
+  const PRIZES = {
+    windfall: ['Windfall!', 'She was carrying lunch.'], rush: ['Rush hour!', 'Everybody runs, and all income is doubled.'], boom: ['Baby boom!', 'Free eggs, about to hatch.'], catering: ['Free catering!', 'Lunch has been dropped round the nest.'],
+  } as const;
+  $('gold').addEventListener('click', () => {
+    colony.extras.catch();
+    cheer();
+  });
+  const cheer = () => {
+    const x = colony.extras;
+    for (const e of x.news.splice(0)) {
+      if (e.kind === 'flying') sound.play('shine');
+      else if (e.kind === 'offered') sound.play('job');
+      else if (e.kind === 'sheet') sound.play('pick', e.n / JOB.sheets);
+      else if (e.kind === 'late') say('Too late for that one. There will be another.');
+      else if (e.kind === 'caught') {
+        const at = view.treats.at ?? middle();
+        const [name, what] = PRIZES[e.prize];
+        sound.play('catch');
+        presents += e.food;
+        party.burst(at.x, at.y, 70);
+        party.pop(at.x, at.y, e.food ? `+${fmt(e.food)}` : name, 'gold');
+        view.jolt(0.5);
+        say(`${name} ${what}${e.streak > 1 ? ` ${e.streak} in a row: ${Math.round((e.streak - 1) * GOLD.more * 100)}% more.` : ''}`, 5000);
+        paint();
+      } else if (e.kind === 'done') {
+        sound.play('win');
+        presents += e.food;
+        const r = $('job').getBoundingClientRect();
+        const at = r.width ? { x: r.x + r.width / 2, y: r.y } : middle();
+        party.burst(at.x, at.y, 60);
+        party.pop(at.x, at.y - 10, `+${fmt(e.food)}`, 'gold');
+        say(`Done! ${fmt(e.food)} food${e.star ? `, and a gold star: all income up 1% for good. That makes ${x.stars}.` : '.'}`, 5000);
+        paint();
+      }
+    }
+  };
+  /** Prizes since last time, which have had their own fuss. */
+  let presents = 0;
+  /** What was true last time, so that only news is news. */
+  let seen: { c: Colony; act: string; food: number; earned: number; held: number; boss: number; kills: number; floors: number; at: RegionId } | undefined;
+  const notice = () => {
+    const c = colony;
+    const w = c.world;
+    const now = { c, act: c.beat?.act ?? '', food: Math.floor(Math.log10(Math.max(1, c.earned))), earned: c.earned, held: w.city?.taken ?? 0, boss: w.bugs?.bossDown ?? 0, kills: w.bugs?.kills ?? 0, floors: c.housing, at: w.region };
+    const was = seen;
+    seen = now;
+    const given = presents;
+    presents = 0;
+    if (!was || was.c !== c || was.at !== now.at) {
+      if (was?.c === c && !c.visiting && was.act !== now.act && now.act) heading(now.act);
+      return;
+    }
+    if (now.act !== was.act && now.act) heading(now.act);
+    // One, ten and a hundred of every size of number: 1K, 1M, 1B.
+    if (now.food > was.food && now.food >= 3 && now.food % 3 === 0) {
+      party.title('Earned in all', `${sizeName(now.food)} food`);
+      party.cannons();
+      sound.play('fanfare');
+    }
+    if (now.boss > was.boss) {
+      party.cannons();
+      view.jolt(1.6);
+      sound.play('fanfare');
+    }
+    if (view.inside) return;
+    if (now.held > was.held) {
+      const last = w.city!.list.filter((a) => a.state === 'ours').map((a) => view.spot(a.x, a.y, 12)).find((p) => p);
+      const at = last ?? middle();
+      party.burst(at.x, at.y, 80);
+      party.pop(at.x, at.y, 'OURS', 'gold');
+      view.jolt(1);
+    }
+    const nest = view.spot(0, 0, 5);
+    if (!nest) return;
+    if (now.floors > was.floors) party.burst(nest.x, nest.y, 40);
+    if (now.earned - was.earned - given > 0.5) party.pop(nest.x + (Math.random() - 0.5) * 60, nest.y, `+${fmt(now.earned - was.earned - given)}`);
+  };
+  const heading = (act: string) => {
+    const [small, big] = act.split(': ');
+    party.title(small, big ?? small);
+    party.cannons();
+    sound.play('fanfare');
+  };
+  /** Spots on the ground that nothing on screen is covering, in two rough rows. */
+  const scatter = (n: number) => {
+    const wide = innerWidth > 760;
+    const card = $('now').getBoundingClientRect();
+    const [left, right] = [wide ? 340 : 34, wide ? card.left - 30 : innerWidth - 90];
+    const [top, bottom] = [wide ? 150 : card.bottom + (['campus', 'moon', 'space'].includes(colony.world.region) ? 115 : 50), innerHeight - (wide ? 170 : 270)];
+    const row = Math.ceil(n / 2);
+    return Array.from({ length: n }, (_, k) => {
+      const x = left + ((right - left) * ((k % row) + 0.2 + Math.random() * 0.6)) / row;
+      const y = top + Math.max(60, bottom - top) * ((k < row ? 0.05 : 0.55) + Math.random() * 0.4);
+      return view.pick(x, y);
+    }).filter((p) => !!p);
+  };
+  /** The parts that move with the picture. */
+  const treat = (real: number) => {
+    const x = colony.extras;
+    const free = !view.inside && !view.looking && !reading && !document.querySelector('dialog[open]');
+    x.watched = free;
+    x.scatter = scatter;
+    const { target } = view.controls;
+    x.look.x = target.x;
+    x.look.y = target.z;
+    const span = Math.max(9, Math.min(60, view.camera.position.distanceTo(target) * 0.42));
+    x.look.wide = span * Math.min(1.1, (innerWidth / innerHeight) * 0.75);
+    x.look.deep = span * 0.6;
+    cheer();
+    party.frame(real);
+    const { at } = view.treats;
+    const gold = $('gold');
+    gold.hidden = !free || !at;
+    if (at) gold.style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -50%)`;
+  };
+  const paintJob = () => {
+    const { job, rush } = colony.extras;
+    $('job').hidden = !job;
+    document.body.classList.toggle('busy', !!job);
+    if (job) {
+      const done = Math.min(job.need, colony.extras.count(job));
+      $('jobTitle').textContent = job.title;
+      $('jobTime').textContent = `${Math.ceil(job.left)}s`;
+      $('jobTask').textContent = `${job.task}: ${fmt(done)} of ${fmt(job.need)}`;
+      $('job').style.setProperty('--p', String(done / job.need));
+      $('job').classList.toggle('hurry', job.left < 10);
+      $('jobPay').textContent = `Pays ${fmt(job.reward)} food and a gold star`;
+    }
+    $('buff').hidden = !rush;
+    if (rush) $('buff').textContent = `Rush hour: double income, ${Math.ceil(rush)}s`;
+  };
 
   // -------------------------------------------------------------- start
   const saved = decode(recall());
@@ -1382,6 +1537,7 @@ function boot(): void {
         view.controls.target.set(x, 4, y);
         view.camera.position.set(x + dx, up, y + dy);
       },
+      __c: () => colony,
       __banks: () => colony.world.banks,
       __globe: () => ({ w: colony.world, g: (view as unknown as { globe: unknown }).globe, a: view }),
       __boss: () => colony.world.bugs!.list.find((b) => b.type.boss),
@@ -1407,12 +1563,9 @@ function boot(): void {
     });
   let last = performance.now();
   let pending = 0;
-  let frames = 0;
-  let simMs = 0;
-  let steps = 0;
-  let statsAt = last;
   let paintAt = 0;
   let newsAt = 0;
+  let noticeAt = 0;
   let before = 0;
   const wire = (now: number) => {
     if (now - newsAt < 9000 && newsAt) return;
@@ -1436,16 +1589,15 @@ function boot(): void {
     const t0 = performance.now();
     while (pending >= CFG.dt) {
       colony.step();
-      steps++;
       pending -= CFG.dt;
       // Slow machine: run slower rather than freeze.
       if (performance.now() - t0 > 40) pending = Math.min(pending, CFG.dt * 0.99);
     }
-    simMs += performance.now() - t0;
     view.inset = innerWidth > 760 && dept ? 352 : 0;
     view.render(colony, pending / CFG.dt, real, speed > 0);
     const scene = { inside: view.inside, onHold: view.inside || !!reading || menu.open || $<HTMLDialogElement>('road').open, far: view.camera.position.distanceTo(view.controls.target), running: speed > 0 };
     sound.frame(colony, scene, real);
+    treat(real);
     const tag = $('tag');
     tag.hidden = !view.guestAt || view.inside;
     if (view.guestAt) {
@@ -1503,17 +1655,16 @@ function boot(): void {
       say(`A Consultant reached the nest and billed you ${fmt(colony.fee)} food.`);
       colony.fee = 0;
     }
-    frames++;
     if (now - paintAt > 200) {
       paintAt = now;
       paint();
       wire(now);
+      paintJob();
+      if (now - noticeAt > 1200) {
+        noticeAt = now;
+        notice();
+      }
       sound.watch(colony, scene);
-    }
-    if (now - statsAt > 1000) {
-      $('perf').textContent = `${Math.round((frames * 1000) / (now - statsAt))} fps, ${(steps ? simMs / steps : 0).toFixed(1)} ms/step`;
-      frames = simMs = steps = 0;
-      statsAt = now;
     }
     requestAnimationFrame(frame);
   };

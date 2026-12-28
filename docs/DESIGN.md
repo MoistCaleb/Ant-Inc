@@ -609,6 +609,15 @@ Interface panels appear only when they become relevant.
 - **Hold music** plays down a telephone line whenever you are waiting: in memos, in the menu and inside the nest. It starts from the top every time.
 - Sound and hold music switch off separately in the menu. Nothing plays before the first touch, or in a hidden tab.
 
+## 14. Something to do right now (built)
+
+Only while the game is open, and missing any of it costs nothing (`src/sim/extras.ts`).
+- **The golden ant** flies past every minute or two. Tap her: a windfall, rush hour (20 s of running and double income), a baby boom or free catering. Each one caught in a row is 15% better, up to five.
+- **Side jobs** have a clock: tap blowing paper, drop crumbs, hit a food or soil target, give a raise, see off bugs, break up meetings. Only what can be done here is asked for. Each pays about 35 s of income and a gold star: 1% more of all income for good, up to 50.
+- **Fuss** (`src/party.ts`): act titles, confetti, a thump and a fanfare for every place, boss and thousandfold. Reduced motion turns the movement off.
+- `scripts/treats.ts` measures it: somebody who catches everything earns about a third to two thirds more.
+- **A new run** starts from the menu. The old one is kept, and can be swapped back.
+
 ## 13. Technology
 
 - TypeScript, Vite and Three.js in the browser. HTML for menus and the upgrade tree.

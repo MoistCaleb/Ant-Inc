@@ -6,7 +6,7 @@ import type { Colony } from './sim/colony';
 import type { RegionId } from './sim/config';
 import type { Weather } from './sim/story';
 
-export type Cue = 'click' | 'no' | 'crumb' | 'ding' | 'hire' | 'floor' | 'memo' | 'phone' | 'offer' | 'lift' | 'stamp' | 'buyout' | 'kill' | 'scream' | 'sorted' | 'tok' | 'clunk' | 'roar' | 'launch';
+export type Cue = 'click' | 'no' | 'crumb' | 'ding' | 'hire' | 'floor' | 'memo' | 'phone' | 'offer' | 'lift' | 'stamp' | 'buyout' | 'kill' | 'scream' | 'sorted' | 'tok' | 'clunk' | 'roar' | 'launch' | 'shine' | 'catch' | 'pick' | 'job' | 'win' | 'fanfare';
 /** Shortest time between two of the same, in seconds. */
 const APART: Partial<Record<Cue, number>> = { kill: 0.35, scream: 0.9, tok: 0.4, click: 0.04, stamp: 0.3 };
 
@@ -207,6 +207,29 @@ export class Studio {
         this.note(hz * 1.5, 0.11, 0.3, 0.1, 'sawtooth', hz * 0.9);
         break;
       }
+      case 'shine':
+        for (const [k, n] of [88, 91, 95, 100].entries()) this.bell(n, k * 0.09, 0.05, 0.8);
+        break;
+      case 'catch':
+        for (const [k, n] of [72, 76, 79, 84, 88].entries()) this.note(pitch(n), k * 0.055, 0.22, 0.16, 'square');
+        for (let k = 0; k < 8; k++) this.bell(84 + ((k * 7) % 17), 0.28 + k * 0.05, 0.05, 0.5);
+        this.note(70, 0, 0.25, 0.5, 'sine', 40);
+        break;
+      case 'pick':
+        this.note(pitch(72 + Math.round(up * 12)), 0, 0.12, 0.2, 'triangle');
+        this.puff(3200, 0, 0.05, 0.4, 1);
+        break;
+      case 'job':
+        for (const [k, n] of [79, 79, 84].entries()) this.note(pitch(n), k * 0.11, 0.09, 0.11, 'square');
+        break;
+      case 'win':
+        for (const [k, n] of [67, 72, 76, 79].entries()) this.note(pitch(n), k * 0.08, k === 3 ? 0.5 : 0.1, 0.14, 'sawtooth');
+        this.bell(91, 0.3, 0.08, 0.9);
+        break;
+      case 'fanfare':
+        for (const [k, n] of [60, 60, 60, 67, 64, 67, 72].entries()) for (const add of [0, 7]) this.note(pitch(n + add), [0, 0.12, 0.24, 0.36, 0.6, 0.72, 0.84][k], k === 6 ? 1.1 : 0.14, 0.08, 'sawtooth');
+        this.note(60, 0.84, 0.9, 0.5, 'sine', 32);
+        break;
       case 'clunk':
         this.note(75, 0, 0.35, 0.8, 'sine', 40);
         this.puff(420, 0, 0.14, 1.2);

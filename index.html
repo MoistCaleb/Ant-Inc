@@ -14,6 +14,7 @@
 <div id="tags" aria-hidden="true"></div>
 <div id="meets" aria-hidden="true"></div>
 <div id="places" aria-hidden="true"></div>
+<button id="gold" class="keep" aria-label="Catch the golden ant" hidden></button>
 <header id="wire">
   <h1>Queen &amp; Co.</h1>
   <p id="quote"></p>
@@ -95,6 +96,8 @@
 <div id="approach" role="group" aria-label="How to take a city" hidden><button id="marchOn" aria-pressed="true">March</button><button id="campaign" aria-pressed="false">Campaign</button></div>
 <div id="duty" role="group" aria-label="What everybody works on" hidden><button data-duty="0" aria-pressed="true">Profit</button><button data-duty="0.5" aria-pressed="false">Half each</button><button data-duty="1" aria-pressed="false">Rocket</button></div>
 <div id="manifest" role="group" aria-label="What the station sends down" hidden><small id="nextCapsule"></small><button data-cargo="0" aria-pressed="true">Staff</button><button data-cargo="1" aria-pressed="false">Lunch</button><button data-cargo="2" aria-pressed="false" hidden>Rail</button></div>
+<section id="job" aria-label="Side job" hidden><div><b id="jobTitle"></b><em id="jobTime"></em></div><p id="jobTask"></p><i></i><small id="jobPay"></small></section>
+<p id="buff" hidden></p>
 <div id="orders"><button id="test" hidden></button><button id="comet" hidden>Catch the comet</button><div id="use" role="group" aria-labelledby="useName" hidden><b id="useName"></b><button data-use="0" aria-pressed="true">Mine</button><button data-use="1" aria-pressed="false">Shipyard</button><button data-use="2" aria-pressed="false">Fort</button><small id="useNote"></small></div></div>
 <p id="crumbs"><span id="crumbText"></span><i></i><i></i><i></i></p>
 <nav id="dock" aria-label="Departments">
@@ -109,6 +112,14 @@
   <button id="shadow" aria-pressed="false" aria-label="Follow an ant" title="Follow an ant"><svg class="ic" aria-hidden="true"><use href="#i-follow"/></svg></button>
   <button id="home" aria-label="Recentre the view" title="Recentre"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg></button>
 </nav>
+<canvas id="party" aria-hidden="true" hidden></canvas>
+<div id="pops" aria-hidden="true"></div>
+<div id="title" role="status" hidden><small></small><b></b></div>
+<dialog id="fresh" aria-labelledby="freshTitle">
+  <h2 id="freshTitle">Start a new run?</h2>
+  <p id="freshText"></p>
+  <div class="row"><button id="freshNo">Keep playing</button><button id="freshYes">Start a new run</button></div>
+</dialog>
 <dialog id="road" aria-labelledby="roadTitle">
   <h2 id="roadTitle">The road ahead</h2>
   <ol id="stops"></ol>
@@ -116,7 +127,7 @@
 </dialog>
 <dialog id="menu" aria-label="Menu">
   <h2>Menu</h2>
-  <div class="row"><button id="sound" aria-pressed="true">Sound</button><button id="music" aria-pressed="true">Hold music</button><button id="scent" aria-pressed="true">Show scent</button><button id="reset">Start over</button></div>
+  <div class="row"><button id="sound" aria-pressed="true">Sound</button><button id="music" aria-pressed="true">Hold music</button><button id="scent" aria-pressed="true">Show scent</button></div>
   <button id="roadOpen">The road ahead</button>
   <h3>Company history</h3>
   <div id="history"></div>
@@ -124,14 +135,9 @@
   <p>The game saves itself in this browser. Copy the code to keep a backup or move to another device.</p>
   <textarea id="code" rows="3" spellcheck="false" aria-label="Save code"></textarea>
   <div class="row"><button id="copy">Copy code</button><button id="load">Load pasted code</button></div>
-  <h3>Testing tools</h3>
-  <div class="row" id="speeds" role="group" aria-label="Speed">
-    <button data-speed="0" aria-pressed="false">Pause</button>
-    <button data-speed="1" aria-pressed="true">1×</button>
-    <button data-speed="2" aria-pressed="false">2×</button>
-    <button data-speed="4" aria-pressed="false">4×</button>
-  </div>
-  <div class="row"><button id="gift">Add food and soil</button><small id="perf"></small></div>
+  <h3>Start again</h3>
+  <p>Back to one ant and an empty yard. You can bring this run back until you start another.</p>
+  <div class="row"><button id="reset">Start a new run</button><button id="undo" hidden>Bring back my last run</button></div>
   <button id="menuClose">Back to work</button>
 </dialog>
 <script type="module" src="/src/main.ts"></script>
